@@ -1300,6 +1300,66 @@ class NativeFeatureTests(unittest.TestCase):
                     run_on_loop(light.async_turn_on(brightness=100, rgb_color=(255, 0, 0)))
                     self.assertNotEqual(["set_bright"], light._lamp_client.methods())
 
+    def test_turned_on_from_off_it_is_powered_on_dark_at_its_brightness(self):
+        # Off (powered down), then turned on at 1 %: a Cube Lite does not
+        # keep a set_bright sent while off, and whatever powers it on shows at
+        # its old brightness (100 % on camera: a flash before a set_bright
+        # after it, or 100 % kept with one before). It is powered on dark:
+        # direct mode (its last picture, black), a black frame, 1 % while
+        # black, then the content starts.
+        with instant_sleeps():
+            for mode in (CONST.MODE_CLOCK, CONST.MODE_NATIVE_EFFECT):
+                with self.subTest(mode=mode):
+                    light = make_light(_mode=mode, _native_effect="Rainbow", _is_on=False,
+                                       _brightness=255, _last_hardware_brightness=None)
+                    run_on_loop(light.async_turn_on(brightness=3))
+                    methods = light._lamp_client.methods()
+                    lit = methods.index("set_fx_effect")
+                    self.assertEqual("activate_fx_mode", methods[0])
+                    self.assertLess(methods.index("set_bright"), lit)
+                    self.assertLess(methods.index("activate_fx_mode"), methods.index("set_bright"))
+                    self.assertEqual(1, methods.count("set_bright"))
+                    self.assertEqual([1], light._lamp_client.params("set_bright"))
+                    self.assertEqual(1, light._last_hardware_brightness)
+                    self.assertFalse(light._lamp_powered_down)
+
+    def test_a_lamp_still_powered_takes_its_brightness_first(self):
+        # Off as a black picture (still powered): set_bright, while it shows
+        # black, before what lights it; sent once.
+        with instant_sleeps():
+            for mode in (CONST.MODE_CLOCK, CONST.MODE_NATIVE_EFFECT):
+                with self.subTest(mode=mode):
+                    light = make_light(_mode=mode, _native_effect="Rainbow", _is_on=False,
+                                       _brightness=255, _last_hardware_brightness=100,
+                                       _lamp_powered_down=False)
+                    run_on_loop(light.async_turn_on(brightness=3))
+                    methods = light._lamp_client.methods()
+                    self.assertEqual("set_bright", methods[0])
+                    self.assertEqual(1, methods.count("set_bright"))
+                    self.assertNotIn("set_scene", methods)
+                    self.assertIn("set_fx_effect", methods)
+
+    def test_a_lamp_not_powered_on_dark_takes_its_brightness_after(self):
+        # Direct mode refused: the brightness goes after set_fx_effect (one
+        # sent before would be lost on the lamp still off), for an effect too.
+        class Refusing(FakeCube):
+            async def send_raw_command(self, method, params, *args, **kwargs):
+                if method == "activate_fx_mode":
+                    from yeelight import BulbException
+                    raise BulbException({"code": -1, "message": "refused"})
+                await super().send_raw_command(method, params)
+
+        with instant_sleeps():
+            for mode in (CONST.MODE_CLOCK, CONST.MODE_NATIVE_EFFECT):
+                with self.subTest(mode=mode):
+                    light = make_light(cube=Refusing(), _mode=mode, _native_effect="Rainbow", _is_on=False,
+                                       _brightness=255, _last_hardware_brightness=None)
+                    run_on_loop(light.async_turn_on(brightness=3))
+                    methods = light._lamp_client.methods()
+                    self.assertEqual(["set_fx_effect", "set_bright"], methods[-2:])
+                    self.assertEqual(1, methods.count("set_bright"))
+                    self.assertEqual(1, light._last_hardware_brightness)
+
 
 
     def test_clock_style_inherits_mixer_effect_default_color(self):

@@ -396,6 +396,10 @@ class ClockAndSpeedTests(unittest.TestCase):
         sent = [entry for entry in light.log if entry[0] == "matter"]
         self.assertEqual((8, "MoveToLevel"), sent[-1][1:3])
         self.assertEqual(MATRIX_MODULE.matter_level(20), sent[-1][3]["level"])
+        # Execute If Off: taken while the lamp is off too (sent before what
+        # turns it on), which a light that is off otherwise ignores.
+        self.assertEqual(1, sent[-1][3]["optionsMask"])
+        self.assertEqual(1, sent[-1][3]["optionsOverride"])
         self.assertFalse([entry for entry in light.log if entry[0] == "set_bright"])
         self.assertEqual(254, MATRIX_MODULE.matter_level(100))
         self.assertEqual(1, MATRIX_MODULE.matter_level(0))

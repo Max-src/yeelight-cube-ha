@@ -592,7 +592,7 @@ STREAM_NAMES = {
     "_publish_stream_frame", "_preview_shows_drive", "streamed_preview_frame", "_lite_lan_gap",
     "_skips_unchanged_frames", "_drawn_payload", "_studio_routes", "_studio_resume_origin",
     "_studio_stream_ended", "_restart_studio_loop", "_stream_led_stuck", "_stream_recover_now",
-    "_clock_whole_hours",
+    "_clock_whole_hours", "_stream_lit",
 }
 CLOCK_FACE = import_pure_module("clock_face")
 LAMP_ERRORS = import_pure_module("lamp_protocol").LAMP_ERRORS
@@ -1061,6 +1061,49 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
         finally:
             timing["studio_frame_at"] = drawn
         self.assertIs(calls[0][-1], True)
+
+    async def test_turned_on_from_standby_it_stays_black_until_its_brightness_is_sent(self):
+        # Keep Streaming When Off: turned on, the effect's frames wait for the
+        # new brightness (light_onoff._brightness_before_power_on), or the
+        # first would show at the old one (100 % for a moment at 1 %).
+        self.light._studio_standby = True
+        self.light._standby_payload = lambda: tuple([(0, 0, 0)] * 100)
+        await self.light._start_studio_stream()
+        self.light._studio_waking = True
+        await self.run_for(0.03)
+        self.renders.clear()
+        await self.run_for(0.05)
+        self.assertEqual([], self.renders)  # black frames only
+        self.assertTrue(self.frames())
+        self.light._studio_waking = False
+        await self.run_for(0.05)
+        self.assertTrue(self.renders)
+        self.light.stop_studio_stream()
+
+    async def test_a_frame_drawn_before_a_change_of_state_is_not_sent(self):
+        # Turned off on standby while a lit frame was drawn: that frame is
+        # not sent (black is next).
+        self.light._studio_standby = True
+        self.light._standby_payload = lambda: tuple([(0, 0, 0)] * 100)
+        await self.light._start_studio_stream()
+        await self.run_for(0.03)
+        drawn = self.light._studio_payload
+
+        off_at = []
+
+        async def draw_then_off(render):
+            payload = await drawn(render)
+            if not off_at:
+                self.light._is_on = False
+                off_at.append(len(self.sent))
+            return payload
+
+        self.light._studio_payload = draw_then_off
+        await self.run_for(0.05)
+        self.light.stop_studio_stream()
+        after = [entry for entry in self.sent[off_at[0]:] if entry[0] == "update_leds"]
+        self.assertTrue(after)  # black frames
+        self.assertFalse([f for f in after if any(any(pixel) for pixel in f[1][0])])
 
     async def test_each_frame_is_the_next_render(self):
         # At the real pace (a test's 5 ms is below some systems' timer).

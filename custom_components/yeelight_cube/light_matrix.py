@@ -167,6 +167,8 @@ def matrix_effect_name(running: int) -> str | None:
 LEVEL_CONTROL_CLUSTER = 0x0008
 ON_OFF_CLUSTER = 0x0006
 LEVEL_ENDPOINT = 1
+# Level Control's options bit "Execute If Off".
+LEVEL_EXECUTE_IF_OFF = 0x01
 
 
 def matter_level(percent: int) -> int:
@@ -482,9 +484,14 @@ class MatrixMixin:
             try:
                 # Its own report of the new level is not a change on the lamp.
                 self._matrix_command_at = time.monotonic()
+                # Execute If Off (options bit 0): also taken while the lamp is
+                # off, so it comes on at this brightness (sent before what
+                # turns it on: light_onoff._brightness_before_power_on);
+                # without it a light that is off ignores the command.
                 await channel.async_command(
                     LEVEL_CONTROL_CLUSTER, "MoveToLevel",
-                    {"level": matter_level(level), "transitionTime": 0, "optionsMask": 0, "optionsOverride": 0},
+                    {"level": matter_level(level), "transitionTime": 0,
+                     "optionsMask": LEVEL_EXECUTE_IF_OFF, "optionsOverride": LEVEL_EXECUTE_IF_OFF},
                     endpoint_id=LEVEL_ENDPOINT,
                 )
                 self._matrix_command_at = time.monotonic()

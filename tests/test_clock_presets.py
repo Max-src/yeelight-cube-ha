@@ -88,6 +88,9 @@ class ClockPreviewTests(unittest.TestCase):
                     flags = LAMP["clock_digit_flags"](style["mixer"], CONSTANTS["clock_style_direct"](style))
                     shown = {t for index, pixel in enumerate(mask) if any(pixel) for t in CLOCK_DIGIT_TARGETS(index, flags)}
                     expected = [background[index] if index in shown else (0, 0, 0) for index in range(100)]
+                    # Each clock seen as the first one: a new clock starts
+                    # its background again (test_a_new_clock_starts_its_background_again).
+                    self.camera._clock_preview_key = None
                     for direction in (None, "Up", "Down", "Left", "Right"):
                         self.clock._native_effect_direction = direction
                         with self.subTest(style=style_id, mode=mode, override=override, direction=direction, elapsed=elapsed):

@@ -33,6 +33,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   discoveries of your lamps works as before (from your configured lamps).
 
 ### Fixed
+- **No flash at the old brightness when a Cube Lite is turned on.** Turned off (a brightness slider at 0 %) and then
+  on at 1 %, a Cube Lite showing its clock lit at its previous brightness (100 %) for a moment before dimming, and
+  one showing a lamp effect or a palette music effect stayed at its previous brightness: a Cube Lite that is off
+  does not keep a brightness sent to it. It is now powered on dark at the new brightness first, then its clock,
+  effect or stream starts (checked on camera: no bright frame at all). A Cube Matrix now takes its brightness over
+  Matter while it is off too.
+- **A streamed effect's last picture no longer comes back for a moment** when it is turned on again: it is blanked
+  before the lamp powers down, and a frame drawn just before the light went off or on is no longer sent.
 - **Trails look as short as on a dimmed Cube Lite.** Below full brightness the lamp dims the trail of some effects
   once more on every frame, so Particle path, Palette trails, Aqua-lime trails, Palette sparks, Drop and bounce,
   Dot with fading trail and the music bars show much shorter trails (at 20 %, Particle path is four lone dots, and

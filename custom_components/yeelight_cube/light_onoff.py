@@ -13,7 +13,8 @@ import asyncio
 import time
 from .matter_commands import MatterCommandsUnavailable
 from .const import LAMP_MODES, MODE_CLOCK, MODE_NATIVE_EFFECT
-from .lamp_protocol import LAMP_ERRORS, is_connection_error, is_quota_error
+from .lamp_protocol import LAMP_ERRORS, encode_rgb_frame, is_connection_error, is_quota_error
+from .light_color import hardware_brightness_for
 from .light_display import ACTIVATION_TIMING
 
 _LOGGER = logging.getLogger(__name__)
@@ -197,18 +198,76 @@ class OnOffMixin:
         # newest waiting one runs, like set_brightness's. One that turns the
         # lamp on, or changes anything else, always runs.
         brightness_only = was_on and set(kwargs) == {"brightness"}
-        await self._execute_hardware_op(
-            lambda: self._internal_turn_on(_was_on=was_on, **kwargs),
-            "turn_on",
-            coalesce="brightness" if brightness_only else None,
-        )
-    
+        # Off on standby (Keep Streaming When Off): the stream stays black
+        # until the new brightness is sent, or its first frame would show at
+        # the old one (_brightness_before_power_on).
+        waking = getattr(self, "_studio_standby", False)
+        if waking:
+            self._studio_waking = True
+        try:
+            await self._execute_hardware_op(
+                lambda: self._internal_turn_on(_was_on=was_on, **kwargs),
+                "turn_on",
+                coalesce="brightness" if brightness_only else None,
+            )
+        finally:
+            if waking:
+                self._studio_waking = False
+
+    async def _brightness_before_power_on(self) -> None:
+        """The brightness, when it changed, before what turns the lamp on
+        (an effect, the clock, palette music, a stream), so it never lights
+        at its old brightness first (100 % for a moment when turned on at 1 %
+        after 0 %).
+
+        A Cube Lite powered down (turned off in a lamp mode) does not keep a
+        set_bright sent while it is off: whatever powers it on next shows at
+        its old brightness (seen on camera). It is powered on dark at the
+        new brightness instead (_power_on_dark), then the content starts. A
+        lamp still powered (black on standby, or a black picture) takes
+        set_bright as usual while it shows black; so does a Cube Matrix (over
+        Matter, Execute If Off). A failure leaves the brightness due: it is
+        then sent once the content runs (_send_native)."""
+        try:
+            if getattr(self, "is_cube_matrix", False) or not getattr(self, "_lamp_powered_down", True):
+                await self._set_native_mode_brightness()
+            else:
+                await self._power_on_dark()
+        except (*LAMP_ERRORS, MatterCommandsUnavailable) as err:
+            if is_connection_error(err):
+                raise
+            _LOGGER.debug("[TURN_ON] [%s] Brightness before power on not taken: %s", self._ip, err)
+            self._brightness_after_power_on = True
+        finally:
+            self._studio_waking = False
+
+    async def _power_on_dark(self) -> None:
+        """Power a Cube Lite on dark, at its brightness: direct mode first
+        (it powers the lamp on showing its last direct-mode picture, black:
+        turning off and leaving direct mode blank it), a black frame to be
+        sure, then the brightness while it shows black. The clock, effect,
+        palette music or stream that follows starts at that brightness.
+        Seen on camera, turned on at 1 % after 100 %: no bright frame at all
+        (set_scene, which takes a brightness, lit the panel for a moment)."""
+        level = hardware_brightness_for(self._brightness)
+        if note_power := getattr(self, "_expect_lamp_power", None):
+            note_power(True)
+        await self.ensure_fx_ready()
+        blank = encode_rgb_frame(self.device_profile.to_wire([(0, 0, 0)] * len(self._layout.device_layout)))
+        await self._lamp_client.draw_matrices_fast(blank)
+        await self._lamp_client.send_command_fast("set_bright", [level])
+        self._note_hardware_brightness(level)
+        self._lamp_powered_down = False
+        # Not the effect it ran before: the next one is sent in full (no
+        # live update of its speed or direction).
+        self._lamp_client.forget_running_effect()
+
     async def _internal_turn_on(self, **kwargs):
         """Internal turn_on implementation -- runs under the global lock."""
         was_on = kwargs.pop("_was_on", False)
         # Standby over: the stream (if it still runs) shows the effect again,
         # at the brightness set meanwhile.
-        from_standby, self._studio_standby = self._studio_standby, False
+        self._studio_standby = False
         _LOGGER.debug("[TURN_ON] Executing - is_on: %s, custom_text: '%s', mode: '%s'", self._is_on, self._custom_text, self._mode)
 
         if self._music_flow_enabled:
@@ -229,8 +288,12 @@ class OnOffMixin:
             if was_on and set(kwargs) <= {"brightness"}:
                 await self._set_native_mode_brightness()
             else:
+                if not was_on:
+                    await self._brightness_before_power_on()
                 await self._activate_native_clock()
-                if from_standby:
+                self._brightness_after_power_on = False
+                if not was_on:
+                    # Still due (not taken before: sent now the lamp shows it).
                     await self._set_native_mode_brightness()
             if self.hass is not None:
                 self.async_schedule_update_ha_state()
@@ -245,8 +308,12 @@ class OnOffMixin:
             if was_on and set(kwargs) <= {"brightness"}:
                 await self._set_native_mode_brightness()
             else:
+                if not was_on:
+                    await self._brightness_before_power_on()
                 await self._activate_native_effect()
-                if from_standby:
+                self._brightness_after_power_on = False
+                if not was_on:
+                    # Still due (not taken before: sent now the lamp shows it).
                     await self._set_native_mode_brightness()
             if self.hass is not None:
                 self.async_schedule_update_ha_state()
@@ -344,14 +411,21 @@ class OnOffMixin:
             # The stream sends black frames until the lamp is turned on: a
             # Cube Lite is never left silent after a busy stream.
             _LOGGER.debug("[TURN_OFF] [%s] Off: streaming black frames", self._ip)
+            self._lamp_powered_down = False
         elif (was_music_flow_enabled or self._mode in LAMP_MODES) and not keep_powered:
-            self._lamp_client.close_fast_socket()
+            # A stream's last frame blanked first (light_native._leave_direct_mode):
+            # the lamp keeps it, and would show it again for a moment when
+            # direct mode is next activated (the stream turned on again).
+            await self._leave_direct_mode()
             if note_power := getattr(self, "_expect_lamp_power", None):
                 note_power(False)
             if getattr(self, "is_cube_matrix", False):
                 await self.matrix_send_power(False)
             else:
                 await self._lamp_client.send_raw_command("set_power", ["off"])
+                # Powered down: turned on again at its brightness, dark
+                # (_brightness_before_power_on).
+                self._lamp_powered_down = True
             # Powered off: its brightness is set again on the way back.
             self._forget_hardware_brightness()
             # A Cube Matrix: its effect is sent in full on the way back (a
@@ -362,6 +436,7 @@ class OnOffMixin:
                 await self._send_music_off()
             await self.erase_all()
             await self.apply(off_frame=True)
+            self._lamp_powered_down = False  # a black picture
         self._is_on = False
         self._music_flow_enabled = False
         self._music_flow_restore_power = None

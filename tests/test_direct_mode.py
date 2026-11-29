@@ -107,7 +107,9 @@ class TurnOffTests(unittest.IsolatedAsyncioTestCase):
     """light._internal_turn_off: an effect, clock or Music Flow powers the
     lamp down, unless a remote button must not wake it (Buttons: Wake Lamp
     When Off off): then, as for a drawing, a black picture on a powered
-    lamp, so the presses still reach the integration."""
+    lamp, so the presses still reach the integration. Before it powers
+    down, a stream's last frame is blanked (_leave_direct_mode), or the lamp
+    would show it again at the next activation."""
 
     def lamp(self, mode, music=False, keep_powered=False):
         fns = _load_standalone_functions(
@@ -131,6 +133,7 @@ class TurnOffTests(unittest.IsolatedAsyncioTestCase):
             ),
             _expect_lamp_power=lambda on: None,
             erase_all=record("erase"), apply=record("apply"),
+            _leave_direct_mode=record("blank"),
             _send_music_off=record("music_off"),
             _persist_music_flow_runtime_state=record("persist"),
             _refresh_music_flow_entities=lambda: None, _notify_camera_preview=lambda: None,
@@ -140,7 +143,7 @@ class TurnOffTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_off_powers_down_or_draws_black(self):
         for mode, music, keep, expected in (
-            ("Native Effect", False, False, [("raw", "set_power", ["off"])]),
+            ("Native Effect", False, False, ["blank", ("raw", "set_power", ["off"])]),
             ("Clock", False, True, ["erase", "apply"]),
             ("Native Effect", True, True, ["music_off", "erase", "apply", "persist"]),
             ("Custom Draw", False, False, ["erase", "apply"]),

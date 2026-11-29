@@ -239,6 +239,9 @@ class StudioStreamMixin:
         # Off, but still streaming, black (Keep Streaming When Off,
         # light_onoff): the effect's place is kept for when it is turned on.
         self._studio_standby = False
+        # Turned on from standby, its brightness not sent yet: the stream
+        # stays black meanwhile (light_onoff._brightness_before_power_on).
+        self._studio_waking = False
         # A Cube Lite's stream frame rate limit (number "Stream frame rate limit").
         self._lite_stream_fps = LITE_STREAM_FPS_DEFAULT
 
@@ -309,6 +312,11 @@ class StudioStreamMixin:
             and not self._display_frozen
             and not self._in_native_fw_mode
         )
+
+    def _stream_lit(self) -> bool:
+        """Whether the stream's frames show the effect (else black: off on
+        standby, or turned on and its brightness not sent yet)."""
+        return self._is_on and not getattr(self, "_studio_waking", False)
 
     def _studio_render_at(self, due: float) -> int:
         """The render a frame due at ``due`` (the event loop's clock) shows:
@@ -649,7 +657,7 @@ class StudioStreamMixin:
                 due += route.step
                 if loop.time() - due > route.step:
                     due = loop.time()  # late (a busy host): no catching up
-                on = self._is_on
+                on = self._stream_lit()
                 if not on:
                     # Off on standby: black frames, the effect held where it was.
                     standing_by = True
@@ -687,6 +695,14 @@ class StudioStreamMixin:
                     continue  # another command goes first
                 # Free: taken at once (nothing runs in between).
                 async with lock:
+                    # Turned off or on while this frame was drawn and waited
+                    # (turn_on and turn_off change the state at once): a lit
+                    # frame is not sent to a light now off, nor a black one
+                    # to one now lit; the next frame is drawn for the new state.
+                    if not self.studio_streaming():
+                        break
+                    if on != self._stream_lit():
+                        continue
                     if route.unavailable():
                         diag.count("unavailable")
                         held = True

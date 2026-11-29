@@ -717,9 +717,16 @@ class NativeModesMixin:
         if claim := getattr(self, "_claim_display", None):
             claim()
         await self._leave_direct_mode()
+        # A Cube Lite still powered down (light_onoff._brightness_before_power_on
+        # could not power it on dark): a brightness before set_fx_effect would
+        # be lost, so it goes after, as the clock's.
+        after = clock or getattr(self, "_brightness_after_power_on", False)
+        self._brightness_after_power_on = False
         if clock:
             self._hardware_operation_phase = "clock:set_fx_effect"
             await asyncio.sleep(0.1)
+        elif after:
+            pass
         elif await self._set_native_mode_brightness():
             await asyncio.sleep(0.1)
         # The lamp's answer is checked: a refused activation (rate limit)
@@ -730,7 +737,7 @@ class NativeModesMixin:
             "set_fx_effect", params, abortive_close=not clock, check_reply=True
         )
         self._lamp_client.note_running_effect(params)
-        if clock and self._native_brightness_due():
+        if after and self._native_brightness_due():
             self._hardware_operation_phase = "clock:brightness"
             await asyncio.sleep(0.1)
             await self._set_native_mode_brightness()
