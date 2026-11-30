@@ -83,6 +83,13 @@ class LightStateMixin:
         # The hardware brightness last sent to the lamp (None: unknown, sent
         # again with the next frame or mode).
         self._last_hardware_brightness = None
+        # Whether a Cube Lite may be powered down (turned off in a lamp mode,
+        # or by its button or app; at start, unknown): turned on again, it is
+        # powered on dark at its brightness first (light_onoff._power_on_dark).
+        self._lamp_powered_down = True
+        # The brightness could not be set before the lamp was powered on: it
+        # is sent once its clock or effect runs (light_native._send_native).
+        self._brightness_after_power_on = False
         # The light's controls, by topic (add_listener).
         self._listeners: dict[str, list[Callable]] = {}
 

@@ -27,6 +27,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Importing pixel arts refuses files over 16 MB**, as importing palettes refuses large files; a full collection
   stays well under it.
 
+- **Brightness changes are lighter on the previews.** Dragging a brightness slider no longer redraws from the start
+  the previews of effects that look the same at any brightness (about 20 times less work on the heaviest), and no
+  longer pushes the other lamps' previews out of the shared cache.
+
 ### Removed
 - **The `add_managed_device`, `remove_managed_device`, `is_device_managed` and `list_managed_devices` debug
   actions.** They only kept a list of addresses in memory that nothing else read; hiding the Yeelight integration's

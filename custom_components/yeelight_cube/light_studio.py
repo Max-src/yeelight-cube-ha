@@ -690,19 +690,17 @@ class StudioStreamMixin:
                     await asyncio.sleep(wait)
                 if not self.studio_streaming():
                     break
+                if on != self._stream_lit():
+                    # Turned off or on while this frame was drawn and waited
+                    # (turn_on and turn_off change the state at once): a lit
+                    # frame is not sent to a light now off, nor a black one
+                    # to one now lit; the next frame is drawn for the new state.
+                    continue
                 if lock.locked():
                     diag.count("locked")
                     continue  # another command goes first
                 # Free: taken at once (nothing runs in between).
                 async with lock:
-                    # Turned off or on while this frame was drawn and waited
-                    # (turn_on and turn_off change the state at once): a lit
-                    # frame is not sent to a light now off, nor a black one
-                    # to one now lit; the next frame is drawn for the new state.
-                    if not self.studio_streaming():
-                        break
-                    if on != self._stream_lit():
-                        continue
                     if route.unavailable():
                         diag.count("unavailable")
                         held = True

@@ -199,6 +199,10 @@ class LampRestoreMixin:
             if self._music_flow_enabled:
                 self._drop_music_flow()
         self._is_on = on
+        # Switched off on its own, it is powered down: turned on from Home
+        # Assistant, it is powered on dark at its brightness first
+        # (light_onoff._power_on_dark), as after this integration's own off.
+        self._lamp_powered_down = not on
         # Its brightness and drawing mode are set again by the next command.
         self._direct_mode_lost()
         self._forget_hardware_brightness()

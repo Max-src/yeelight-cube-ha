@@ -1323,6 +1323,21 @@ class NativeFeatureTests(unittest.TestCase):
                     self.assertEqual(1, light._last_hardware_brightness)
                     self.assertFalse(light._lamp_powered_down)
 
+    def test_a_lamp_switched_off_on_its_own_is_powered_on_dark_too(self):
+        # Its button or app powered it down (reported over Matter): turned on
+        # from Home Assistant at 1 %, it is powered on dark first, as after
+        # this integration's own off.
+        with instant_sleeps():
+            light = make_light(_mode=CONST.MODE_CLOCK, _is_on=True, _brightness=255,
+                               _last_hardware_brightness=100, _lamp_powered_down=False)
+            light._lamp_switched(False)
+            self.assertTrue(light._lamp_powered_down)
+            run_on_loop(light.async_turn_on(brightness=3))
+            self.assertEqual("activate_fx_mode", light._lamp_client.methods()[0])
+            light._lamp_switched(False)
+            light._lamp_switched(True)
+            self.assertFalse(light._lamp_powered_down)
+
     def test_a_lamp_still_powered_takes_its_brightness_first(self):
         # Off as a black picture (still powered): set_bright, while it shows
         # black, before what lights it; sent once.

@@ -306,12 +306,15 @@ export const hasRenderer = (mode) => REGISTRY.has(mode);
 
 /** The run of `settings`, the most recently used last. */
 export function timelineFor(settings) {
-  const { mode, selector, intensity, rate, direction, primary, coloured, colours, handover, variant, palette, seed, writer } = settings;
+  const { mode, selector, intensity, rate, direction, primary, coloured, colours, handover, variant, palette, seed } = settings;
+  const slot = slotFor(settings);
   // palette: a music mode's whole palette (musicPalette), its colour words
   // carry only the first ones; seed: a simulation's run (Lava Lamp), a new
-  // one for each; the segment drawn on (a Cube Matrix's columns).
-  const key = `${mode},${selector},${intensity},${rate},${direction},${primary},${Boolean(coloured)},${colours ?? ""},${Boolean(handover)},${variant ?? ""},${palette ?? ""},${seed ?? ""},${settingsLength(settings)},${writer ?? 255}`;
-  const timeline = effectTimelines.get(key) ?? new Timeline(slotFor(settings), settings);
+  // one for each; the segment drawn on (a Cube Matrix's columns); the writer
+  // level only for a slot that reads its strip back (readbackOf): the others
+  // run the same at any brightness.
+  const key = `${mode},${selector},${intensity},${rate},${direction},${primary},${Boolean(coloured)},${colours ?? ""},${Boolean(handover)},${variant ?? ""},${palette ?? ""},${seed ?? ""},${settingsLength(settings)},${readbackOf(slot, settings)[1]}`;
+  const timeline = effectTimelines.get(key) ?? new Timeline(slot, settings);
   effectTimelines.delete(key);
   effectTimelines.set(key, timeline);
   if (effectTimelines.size > EFFECT_TIMELINE_LIMIT)

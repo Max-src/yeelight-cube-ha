@@ -379,7 +379,11 @@ def has_renderer(mode: int) -> bool:
 
 
 def timeline_for(settings) -> Timeline:
-    """The run of ``settings``, the most recently used last."""
+    """The run of ``settings``, the most recently used last. The writer
+    level is in its key only for a slot that reads its strip back (_readback):
+    the others run the same at any brightness, so a brightness change keeps
+    their run (and the other lamps' runs in the cache)."""
+    slot = slot_for(settings)
     key = (
         colours_raw(),
         settings["mode"], settings["selector"], settings["intensity"], settings["rate"],
@@ -392,12 +396,12 @@ def timeline_for(settings) -> Timeline:
         # A simulation's run (Lava Lamp): a new one for each seed.
         settings.get("seed"),
         settings_length(settings),
-        settings.get("writer", 255),
+        _readback(slot, settings)[1],
     )
     with _EFFECT_TIMELINES_LOCK:
         timeline = _EFFECT_TIMELINES.pop(key, None)
         if timeline is None:
-            timeline = Timeline(slot_for(settings), settings)
+            timeline = Timeline(slot, settings)
         _EFFECT_TIMELINES[key] = timeline
         if len(_EFFECT_TIMELINES) > _TIMELINE_LIMIT_EFFECTS:
             del _EFFECT_TIMELINES[next(iter(_EFFECT_TIMELINES))]

@@ -13,7 +13,7 @@ import asyncio
 import time
 from .matter_commands import MatterCommandsUnavailable
 from .const import LAMP_MODES, MODE_CLOCK, MODE_NATIVE_EFFECT
-from .lamp_protocol import LAMP_ERRORS, encode_rgb_frame, is_connection_error, is_quota_error
+from .lamp_protocol import LAMP_ERRORS, is_connection_error, is_quota_error
 from .light_color import hardware_brightness_for
 from .light_display import ACTIVATION_TIMING
 
@@ -253,14 +253,38 @@ class OnOffMixin:
         if note_power := getattr(self, "_expect_lamp_power", None):
             note_power(True)
         await self.ensure_fx_ready()
-        blank = encode_rgb_frame(self.device_profile.to_wire([(0, 0, 0)] * len(self._layout.device_layout)))
-        await self._lamp_client.draw_matrices_fast(blank)
+        await self._lamp_client.draw_matrices_fast(self._standby_payload())
         await self._lamp_client.send_command_fast("set_bright", [level])
         self._note_hardware_brightness(level)
         self._lamp_powered_down = False
         # Not the effect it ran before: the next one is sent in full (no
         # live update of its speed or direction).
         self._lamp_client.forget_running_effect()
+
+    async def _turn_on_lamp_mode(self, was_on: bool, kwargs: dict) -> None:
+        """turn_on in the clock or a native effect. A brightness-only change
+        on what already runs only sends the brightness: activating again
+        would restart the animation from its first frame (mirrors
+        _internal_set_brightness). Turned on from off, the brightness goes
+        first (_brightness_before_power_on), else once it runs."""
+        self._is_on = True
+        if "brightness" in kwargs:
+            self._brightness = max(1, min(255, kwargs["brightness"]))
+        if was_on and set(kwargs) <= {"brightness"}:
+            await self._set_native_mode_brightness()
+        else:
+            if not was_on:
+                await self._brightness_before_power_on()
+            if self._mode == MODE_CLOCK:
+                await self._activate_native_clock()
+            else:
+                await self._activate_native_effect()
+            self._brightness_after_power_on = False
+            if not was_on:
+                # Still due (not taken before: sent now the lamp shows it).
+                await self._set_native_mode_brightness()
+        if self.hass is not None:
+            self.async_schedule_update_ha_state()
 
     async def _internal_turn_on(self, **kwargs):
         """Internal turn_on implementation -- runs under the global lock."""
@@ -279,44 +303,8 @@ class OnOffMixin:
                 self.async_schedule_update_ha_state()
             return
 
-        if self._mode == MODE_CLOCK:
-            self._is_on = True
-            if "brightness" in kwargs:
-                self._brightness = max(1, min(255, kwargs["brightness"]))
-            # Brightness-only change on the already-running clock: just push the
-            # brightness so the clock is not torn down and rebuilt.
-            if was_on and set(kwargs) <= {"brightness"}:
-                await self._set_native_mode_brightness()
-            else:
-                if not was_on:
-                    await self._brightness_before_power_on()
-                await self._activate_native_clock()
-                self._brightness_after_power_on = False
-                if not was_on:
-                    # Still due (not taken before: sent now the lamp shows it).
-                    await self._set_native_mode_brightness()
-            if self.hass is not None:
-                self.async_schedule_update_ha_state()
-            return
-        if self._mode == MODE_NATIVE_EFFECT:
-            self._is_on = True
-            if "brightness" in kwargs:
-                self._brightness = max(1, min(255, kwargs["brightness"]))
-            # Brightness-only change on an already-running effect: push the new
-            # brightness only. Re-activating here would restart the animation
-            # from the first frame (mirrors _internal_set_brightness).
-            if was_on and set(kwargs) <= {"brightness"}:
-                await self._set_native_mode_brightness()
-            else:
-                if not was_on:
-                    await self._brightness_before_power_on()
-                await self._activate_native_effect()
-                self._brightness_after_power_on = False
-                if not was_on:
-                    # Still due (not taken before: sent now the lamp shows it).
-                    await self._set_native_mode_brightness()
-            if self.hass is not None:
-                self.async_schedule_update_ha_state()
+        if self._mode in (MODE_CLOCK, MODE_NATIVE_EFFECT):
+            await self._turn_on_lamp_mode(was_on, kwargs)
             return
         
         # Direct mode first (apply() then sends the brightness, if it differs,

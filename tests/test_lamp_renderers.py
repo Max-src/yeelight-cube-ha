@@ -393,6 +393,35 @@ class DimmedTrailTests(unittest.TestCase):
                 effect,
             )
 
+    def test_a_brightness_change_keeps_the_run_of_an_effect_that_reads_nothing_back(self):
+        # Only the trails that read their strip back depend on the brightness:
+        # every other effect keeps its run (and the cache keeps the other
+        # lamps' runs) while a brightness slider is dragged.
+        def timeline(effect, brightness):
+            return LAMP["timeline_for"](LAMP["at_brightness"](
+                LAMP["lamp_settings"](effect, "Right", 66, intensity=161), brightness))
+
+        self.assertIs(timeline("Rainbow", 255), timeline("Rainbow", 51))
+        self.assertIs(timeline("Rainbow", 128), timeline("Rainbow", 51))
+        self.assertIsNot(timeline("Particle path", 255), timeline("Particle path", 51))
+        self.assertIs(timeline("Particle path", 51), timeline("Particle path", 51))
+
+    @unittest.skipUnless(shutil.which("node"), "Node is required for the JS port")
+    def test_the_js_port_keeps_the_same_runs(self):
+        module = (ROOT / "www" / "lamp-renderers.js").as_uri()
+        script = (
+            f"const m = await import({json.dumps(module)});"
+            "const t = (e, b) => m.timelineFor(m.atBrightness(m.lampSettings(e, 'Right', 66, null, null, null, 161), b));"
+            "process.stdout.write(JSON.stringify(["
+            " t('Rainbow', 255) === t('Rainbow', 51), t('Rainbow', 128) === t('Rainbow', 51),"
+            " t('Particle path', 255) === t('Particle path', 51), t('Particle path', 51) === t('Particle path', 51)]));"
+        )
+        result = subprocess.run(
+            [shutil.which("node"), "--input-type=module", "-e", script],
+            text=True, capture_output=True, check=True,
+        )
+        self.assertEqual([True, True, False, True], json.loads(result.stdout))
+
     @unittest.skipUnless(shutil.which("node"), "Node is required for the JS port")
     def test_the_js_port_dims_the_same(self):
         module = (ROOT / "www" / "lamp-renderers.js").as_uri()
