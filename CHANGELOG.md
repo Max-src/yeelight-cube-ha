@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.1.0] - 2026-11-30
 
 ### Added
 - **Actions can target areas and devices.** Every lamp action now takes a target: pick lamps, their devices or a
@@ -26,7 +26,6 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   instead of being ignored silently.
 - **Importing pixel arts refuses files over 16 MB**, as importing palettes refuses large files; a full collection
   stays well under it.
-
 - **Brightness changes are lighter on the previews.** Dragging a brightness slider no longer redraws from the start
   the previews of effects that look the same at any brightness (about 20 times less work on the heaviest), and no
   longer pushes the other lamps' previews out of the shared cache.
