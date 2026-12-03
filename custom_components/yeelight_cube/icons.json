@@ -79,6 +79,9 @@
             "font": {
                 "default": "mdi:format-font"
             },
+            "scroll_style": {
+                "default": "mdi:repeat"
+            },
             "device_orientation": {
                 "default": "mdi:screen-rotation"
             },

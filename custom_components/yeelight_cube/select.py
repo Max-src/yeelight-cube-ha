@@ -20,7 +20,9 @@ from .const import (
     DOMAIN,
     MATRIX_DISPLAY_MODES,
     DEFAULT_POWER_ON_STATE,
+    DEFAULT_SCROLL_STYLE,
     POWER_ON_STATES,
+    SCROLL_STYLES,
 )
 from .effect_catalog import (
     ALL_NATIVE_EFFECTS,
@@ -111,6 +113,12 @@ SETTING_SELECTS = (
         "alignment_select", "_alignment",
         {"left": "left", "center": "center", "right": "right"}, "center",
         "set_alignment", "alignment", translation_key="text_alignment",
+    ),
+    # How a text wider than the matrix scrolls: back and forth, or a loop.
+    SettingSelect(
+        "scroll_style", "_scroll_style", dict(SCROLL_STYLES), DEFAULT_SCROLL_STYLE,
+        "async_set_scroll_style", "scroll_style", translation_key="scroll_style",
+        category=EntityCategory.CONFIG,
     ),
     SettingSelect(
         "font_select", "_font",

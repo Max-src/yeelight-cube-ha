@@ -23,6 +23,10 @@ from .const import (
     MODE_NATIVE_EFFECT,
     ORIENTATION_NORMAL,
     PANEL_FULL_CHAR,
+    SCROLL_BOUNCE,
+    SCROLL_LOOP,
+    SCROLL_LOOP_AFTER_EXIT,
+    SCROLL_LOOP_GAP,
     TEXT_RENDER_MODES,
 )
 from .layout import FONT_MAPS, Layout, Module, TOTAL_COLUMNS, TOTAL_ROWS, char_advance, glyph_cells
@@ -113,8 +117,10 @@ class MatrixRenderMixin:
         alignment. Reads the scroll state, changes nothing (the card
         previews use it)."""
         if total_text_width > total_columns:
-            # Negative: the text moves left (0 at start).
-            return -max(0, min(self._scroll_offset, total_text_width - total_columns))
+            # Negative: the text moves left (0 at start; looping after
+            # its exit, it comes back from the right: a positive offset).
+            first, last = self._scroll_range(total_text_width, total_columns)
+            return -max(first, min(self._scroll_offset, last))
         if self._alignment == "center":
             return (total_columns - total_text_width) // 2
         if self._alignment == "right":
@@ -124,14 +130,45 @@ class MatrixRenderMixin:
     def calculate_text_offset(self, total_text_width: int, total_columns: int = TOTAL_COLUMNS) -> int:
         """text_offset for the text the lamp shows, with its scroll state
         (the range a text wider than the matrix scrolls) updated."""
-        self._max_scroll_offset = max(0, total_text_width - total_columns)
-        self._scroll_offset = max(0, min(self._scroll_offset, self._max_scroll_offset))
+        first, last = self._scroll_range(total_text_width, total_columns)
+        self._min_scroll_offset, self._max_scroll_offset = first, last
+        self._scroll_offset = max(first, min(self._scroll_offset, last))
         return self.text_offset(total_text_width, total_columns)
+
+    def _loops(self) -> bool:
+        """Whether a text wider than the matrix scrolls as a loop (always
+        right to left, repeated after SCROLL_LOOP_GAP columns) rather than
+        back and forth."""
+        return getattr(self, "_scroll_style", None) == SCROLL_LOOP
+
+    def _scrolls_one_way(self) -> bool:
+        """Whether a text wider than the matrix always scrolls right to
+        left (a loop, or a loop after its exit), starting again after its
+        last position instead of turning back."""
+        return getattr(self, "_scroll_style", SCROLL_BOUNCE) != SCROLL_BOUNCE
+
+    def _scroll_range(self, total_text_width: int, total_columns: int) -> tuple:
+        """The first and last scroll positions of a text of
+        ``total_text_width`` columns within ``total_columns`` ((0, 0): it
+        fits, it does not scroll). Bouncing, its end reaches the right
+        edge; looping, the step after the last one is the first again (the
+        copy after the gap is where the text began); looping after its
+        exit, the last one leaves the panel empty and the first shows the
+        text's first column on the right edge (it starts at 0, from its
+        beginning, as the other styles do)."""
+        if total_text_width <= total_columns:
+            return 0, 0
+        style = getattr(self, "_scroll_style", SCROLL_BOUNCE)
+        if style == SCROLL_LOOP:
+            return 0, total_text_width + SCROLL_LOOP_GAP - 1
+        if style == SCROLL_LOOP_AFTER_EXIT:
+            return -(total_columns - 1), total_text_width
+        return 0, total_text_width - total_columns
 
     def _end_scroll(self) -> None:
         """What the lamp shows is not a text that scrolls (a drawing, the
         full panel, the background): no scroll timer left redrawing it."""
-        self._max_scroll_offset = 0
+        self._min_scroll_offset = self._max_scroll_offset = 0
         self._set_scrolling(False)
         self.stop_scroll_timer()
 
@@ -416,12 +453,13 @@ class MatrixRenderMixin:
         (_text_lanes) on those columns only, as one strip: drawn on a strip
         that wide, each of its columns then placed on its frame column."""
         if not lanes:
-            return self._text_mode_frame_on(
+            width = self._panel_width()
+            return self._looped_text_frame(
                 mode, text, colors, angle, offset, text_width,
-                self._panel_width(), min(self._panel_width(), self._shown_columns()),
+                width, min(width, self._shown_columns()),
             )
         span = len(lanes)
-        strip = self._text_mode_frame_on(mode, text, colors, angle, offset, text_width, span, span)
+        strip = self._looped_text_frame(mode, text, colors, angle, offset, text_width, span, span)
         width = self._panel_width()
         frame = [None] * (width * TOTAL_ROWS)
         # Turned round (a flipped text: _place_frame turns the whole frame
@@ -434,6 +472,17 @@ class MatrixRenderMixin:
                 if turned:
                     column = shown - 1 - lanes[span - 1 - lane]
                 frame[row * width + column] = strip[row * span + lane]
+        return frame
+
+    def _looped_text_frame(self, mode, text, colors, angle, offset, text_width, width, columns):
+        """_text_mode_frame_on, and for a text that loops (_loops) wider than
+        ``columns``, its copy after the gap too where it shows: the text
+        that left on the left comes back from the right."""
+        frame = self._text_mode_frame_on(mode, text, colors, angle, offset, text_width, width, columns)
+        follow = offset + text_width + SCROLL_LOOP_GAP
+        if self._loops() and text_width > columns and follow < columns:
+            copy = self._text_mode_frame_on(mode, text, colors, angle, follow, text_width, width, columns)
+            frame = [color if color is not None else first for first, color in zip(frame, copy)]
         return frame
 
     def _text_mode_frame_on(self, mode, text, colors, angle, offset, text_width, width, columns):

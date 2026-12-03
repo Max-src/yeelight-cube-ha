@@ -316,7 +316,7 @@ class YeelightCubeGradientCard extends ModeSelectorMixin(
     this._pendingMode.settle(attrs.mode);
 
     // The gallery's previews follow what they are drawn from (the text, its
-    // angle, colors, font, alignment and scroll, the background, the
+    // angle, colors, font, alignment and scroll (and its style), the background, the
     // columns shown, the panel mode): reloaded after 500 ms without a
     // change. Not the lamp's frame itself: it changes at every step of a
     // scrolling text or a stream, and kept the reload waiting. Text
@@ -329,6 +329,7 @@ class YeelightCubeGradientCard extends ModeSelectorMixin(
         attrs.font,
         attrs.alignment,
         attrs.scroll_enabled,
+        attrs.scroll_style,
         valueKey(attrs.background_color),
         attrs.matrix_columns,
         attrs.full_panel || false,

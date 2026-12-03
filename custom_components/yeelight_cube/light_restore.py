@@ -21,6 +21,7 @@ from .const import (
     ORIENTATION_NORMAL,
     LEGACY_POWER_ON_STATES,
     POWER_ON_STATES,
+    SCROLL_STYLES,
 )
 from .effect_catalog import (
     ALL_NATIVE_EFFECTS,
@@ -219,6 +220,7 @@ SETTINGS = (
     # Scrolling
     Setting("scroll_speed", "_scroll_speed", float),
     Setting("scroll_enabled", "_scroll_enabled", bool),
+    Setting("scroll_style", "_scroll_style", _member_of(SCROLL_STYLES)),
     # Power
     Setting("power_limit", "_power_limit", _clamped(float, 0.4, 7.0)),
     # Streams: a Cube Lite's stream frame rate limit (a Cube Matrix has none).
@@ -474,7 +476,7 @@ class StateRestoreMixin:
         "_background_color", "_alignment", "_font", "_orientation",
         "_device_orientation", "_rgb_color",
         "_brightness", "_custom_pixels", "_custom_draw_active",
-        "_active_pixel_art_name", "_scroll_enabled", "_scroll_speed",
+        "_active_pixel_art_name", "_scroll_enabled", "_scroll_speed", "_scroll_style",
         "_preview_hue_shift", "_preview_temperature", "_preview_saturation",
         "_preview_vibrance", "_preview_contrast", "_preview_glow",
         "_preview_grayscale", "_preview_invert", "_preview_tint_hue",

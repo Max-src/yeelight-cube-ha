@@ -14,7 +14,7 @@ from yeelight import BulbException  # type: ignore
 
 from .color_utils import rgb_to_hex
 from .color_adjustments import adjust_color
-from .const import INTERNAL_REDRAW
+from .const import DEFAULT_SCROLL_STYLE, INTERNAL_REDRAW
 from .const import LAMP_MODES, MODE_NATIVE_EFFECT, ROTATION_KIND_MODES
 from .lamp_protocol import (
     trace_frame,
@@ -104,8 +104,13 @@ class DisplayMixin:
         self._scroll_enabled = True  # Whether to enable auto-scroll for long text
         self._scroll_offset = 0  # Current scroll position
         self._scroll_direction = 1  # 1 for right, -1 for left
+        # Back and forth, or a loop (const.SCROLL_STYLES).
+        self._scroll_style = DEFAULT_SCROLL_STYLE
         self._scroll_timer = None  # Timer for auto-scrolling
         self._max_scroll_offset = 0  # Maximum scroll offset for current text
+        # The first one (below 0 when the text comes back from the right
+        # edge: a loop after its exit).
+        self._min_scroll_offset = 0
 
     async def erase_all(self):
         background_color_hex = rgb_to_hex(self._background_color)
@@ -671,16 +676,24 @@ class DisplayMixin:
             self._lamp_client.stream_running("scroll", False)
             return
             
-        # Update scroll position
-        self._scroll_offset += self._scroll_direction
-        
-        # Check for direction change at boundaries
-        if self._scroll_offset >= self._max_scroll_offset:
-            self._scroll_offset = self._max_scroll_offset
-            self._scroll_direction = -1  # Start scrolling back
-        elif self._scroll_offset <= 0:
-            self._scroll_offset = 0
-            self._scroll_direction = 1  # Start scrolling forward
+        looping = self._scrolls_one_way()
+        if looping:
+            # Always right to left: after the last position, the first
+            # (where the copy after the gap began, or the text's first
+            # column on the right edge once it has left).
+            self._scroll_direction = 1
+            self._scroll_offset += 1
+            if self._scroll_offset > self._max_scroll_offset:
+                self._scroll_offset = getattr(self, "_min_scroll_offset", 0)
+        else:
+            self._scroll_offset += self._scroll_direction
+            # Check for direction change at boundaries
+            if self._scroll_offset >= self._max_scroll_offset:
+                self._scroll_offset = self._max_scroll_offset
+                self._scroll_direction = -1  # Start scrolling back
+            elif self._scroll_offset <= 0:
+                self._scroll_offset = 0
+                self._scroll_direction = 1  # Start scrolling forward
         
         _LOGGER.debug("[SCROLL_DEBUG] Scroll step: offset=%s, direction=%s, max=%s", self._scroll_offset, self._scroll_direction, self._max_scroll_offset)
         
@@ -693,7 +706,8 @@ class DisplayMixin:
         )
         
         # Determine timer delay - first and last positions pause longer
-        if self._scroll_offset == 0 or self._scroll_offset == self._max_scroll_offset:
+        # when bouncing (a loop runs on evenly).
+        if not looping and self._scroll_offset in (0, self._max_scroll_offset):
             # First or last position: pause for twice the scroll speed
             delay = self._scroll_speed * 2
             _LOGGER.debug("[SCROLL_DEBUG] Pausing at boundary position for %ss", delay)

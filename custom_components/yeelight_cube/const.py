@@ -68,6 +68,21 @@ DEFAULT_MATRIX_DISPLAY_MODE = "Solid Color"
 # renderer never falls through all branches and blanks the panel.
 TEXT_RENDER_MODES = tuple(m for m in MATRIX_DISPLAY_MODES if m != "Custom Draw")
 
+# How a text wider than the matrix scrolls (the Text scroll: Style select):
+# back and forth; always right to left with the text repeated after a gap
+# of SCROLL_LOOP_GAP columns, like a news ticker; or always right to left,
+# the text coming back from the right edge once its last letter has left.
+SCROLL_BOUNCE = "bounce"
+SCROLL_LOOP = "loop"
+SCROLL_LOOP_AFTER_EXIT = "loop_after_exit"
+SCROLL_STYLES = {
+    SCROLL_BOUNCE: "Bounce",
+    SCROLL_LOOP: "Loop",
+    SCROLL_LOOP_AFTER_EXIT: "Loop after exit",
+}
+DEFAULT_SCROLL_STYLE = SCROLL_BOUNCE
+SCROLL_LOOP_GAP = 3
+
 # Legacy 2-way content flip (kept for saved-state migration and the matrix/pixel
 # 180° flip). The 4-way DEVICE_ORIENTATIONS map onto these two values.
 ORIENTATION_NORMAL = "normal"

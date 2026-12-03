@@ -56,7 +56,7 @@ NAMESPACE = {
         name: CONSTANTS[name]
         for name in (
             "MODE_CLOCK", "MODE_NATIVE_EFFECT", "ORIENTATION_NORMAL",
-            "PANEL_FULL_CHAR", "TEXT_RENDER_MODES",
+            "PANEL_FULL_CHAR", "SCROLL_BOUNCE", "SCROLL_LOOP", "SCROLL_LOOP_AFTER_EXIT", "SCROLL_LOOP_GAP", "TEXT_RENDER_MODES",
         )
     },
     **{name: LAYOUT[name] for name in ("FONT_MAPS", "Module", "TOTAL_COLUMNS", "TOTAL_ROWS", "char_advance", "glyph_cells")},
@@ -72,12 +72,12 @@ NAMESPACE = {
     "KEEP": object(),
 }
 METHODS = {
-    "_apply_display_mode_internal", "_text_mode_frame", "_text_mode_frame_on", "_text_lanes", "_place_frame",
+    "_apply_display_mode_internal", "_text_mode_frame", "_looped_text_frame", "_text_mode_frame_on", "_text_lanes", "_place_frame",
     "_panel_gradient_place", "_letter_angle_place",
     # _apply_display_mode_internal's steps, one per kind of content.
     "_show_custom_drawing", "_show_panel_sequence", "_show_text", "_show_background",
     "_panel_sequence_frame", "place_pixels", "_char_advance", "get_positions_for_letter",
-    "calculate_multi_gradient_color", "calculate_text_offset", "text_offset", "_end_scroll",
+    "calculate_multi_gradient_color", "calculate_text_offset", "text_offset", "_loops", "_scrolls_one_way", "_scroll_range", "_end_scroll",
     "_flip_position", "_flip_positions", "_shown_columns", "_panel_width", "_glyph_cells", "gradient_preview",
     # light_state's transitions, which the renderer goes through.
     "_enter_mode", "_set_scrolling", "_set_display_frozen",

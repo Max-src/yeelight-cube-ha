@@ -267,7 +267,8 @@ class YeelightCubeClockColonBlinkSwitch(_YeelightCubeClockOptionSwitch):
 
 
 class YeelightCubeScrollSwitch(CubeControlEntity, SwitchEntity):
-    """Enable automatic ping-pong scrolling for text wider than the matrix."""
+    """Enable automatic scrolling for text wider than the matrix (back and
+    forth, or a loop: the Text scroll: Style select)."""
 
     _attr_should_poll = False
     _attr_translation_key = "scroll_enabled"

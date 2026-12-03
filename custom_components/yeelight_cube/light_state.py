@@ -33,7 +33,7 @@ TOPICS = frozenset({
     "text_input", "pixel_art", "display_mode", "content_mode", "clock_style",
     "clock_show_date", "clock_12_hour", "clock_colon_blink", "clock_content",
     "alignment", "font", "angle", "animation_layout", "device_orientation",
-    "scroll_enabled", "scroll_speed", "preview_adjustments",
+    "scroll_enabled", "scroll_speed", "scroll_style", "preview_adjustments",
     # Built-in mode controls.
     "native_effect", "native_effect_direction", "native_effect_speed",
     "native_effect_intensity", "music_flow_effect", "power_on_state",

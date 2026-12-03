@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Text that scrolls one way ([#16](https://github.com/Max-src/yeelight-cube-ha/issues/16)).** The new
+  "Text scroll: Style" setting has three choices: **Bounce**, the default, where a text wider than the lamp goes
+  back and forth as before; **Loop**, where it always scrolls right to left and comes back from the right after a
+  3-column gap, like a news ticker; and **Loop after exit**, where it scrolls right to left until its last letter
+  has left, then comes back in from the right edge. Both loops run at an even pace; on a Cube Matrix they run over
+  its Matrix modules.
+
 ## [2.1.0] - 2026-11-30
 
 ### Added

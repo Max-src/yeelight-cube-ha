@@ -1054,6 +1054,7 @@ Each lamp creates its own set of per-device entities, plus the integration creat
 | **Power-on behavior** | Select | After a power cut: **Restore**, **Always on** or **Always off** |
 | **Text scroll** | Switch | Enable scrolling for text wider than the matrix |
 | **Text scroll: Interval** | Number | Delay between scroll steps (0.05–2 seconds) |
+| **Text scroll: Style** | Select | **Bounce** (back and forth, the default), **Loop** (always right to left, the text coming back after a short gap, like a news ticker) or **Loop after exit** (always right to left, the text coming back from the right edge once its last letter has left) |
 | **Color: Hue Shift** | Number | Shift colors around the wheel (−180° to +180°) |
 | **Color: Temperature** | Number | Warm/cool adjustment (−100 to +100) |
 | **Effects: Grayscale** | Number | Grayscale intensity (0–100%) |

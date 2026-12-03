@@ -158,6 +158,7 @@ class ControlEntityTests(unittest.TestCase):
             "cube1_music_flow_effect": "Cube Music Flow effect",
             "cube1_power_on_state": "Cube Power-on behavior",
             "cube1_alignment_select": "Cube Matrix: Text Alignment",
+            "cube1_scroll_style": "Cube Text scroll: Style",
             "cube1_font_select": "Cube Matrix: Font",
             "cube1_animation_layout": "Cube Native effect: Animation layout",
             "cube1_device_orientation_select": "Cube Device Orientation",

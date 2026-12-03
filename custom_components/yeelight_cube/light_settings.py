@@ -20,6 +20,7 @@ from .const import (
     ORIENTATION_FLIPPED,
     ORIENTATION_NORMAL,
     POWER_ON_STATES,
+    SCROLL_STYLES,
 )
 from .effect_catalog import (
     clock_style_colors,
@@ -197,6 +198,24 @@ class SettingsMixin:
         if self.hass is not None:
             self.async_schedule_update_ha_state()
         self._notify("alignment")
+        await self.async_apply_display_mode(update_type='text_change')
+
+    async def async_set_scroll_style(self, style: str) -> None:
+        """How a text wider than the matrix scrolls (const.SCROLL_STYLES):
+        back and forth, or a loop. A text scrolling starts again from its
+        beginning in the new style."""
+        if style not in SCROLL_STYLES:
+            raise ValueError(f"Unsupported scroll style: {style}")
+        if style == self._scroll_style:
+            return
+        self._scroll_style = style
+        self._scroll_offset = 0
+        self._scroll_direction = 1
+        # Published before the redraw: a redraw that fails (an unreachable
+        # lamp) still leaves the choice shown.
+        if self.hass is not None:
+            self.async_schedule_update_ha_state()
+        self._notify("scroll_style")
         await self.async_apply_display_mode(update_type='text_change')
 
 
