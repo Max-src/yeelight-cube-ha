@@ -666,10 +666,6 @@ for _name, _spec in {**MATRIX_VERSION_EFFECTS, **STREAMED_EFFECTS}.items():
         "name": _name, "mixer": _spec["mode"], "background": _name,
     }
     _next_clock_style_id += 1
-# Every clock style beyond the lamp's 10 built-ins is experimental.
-EXPERIMENTAL_CLOCK_STYLE_IDS = frozenset(
-    style_id for style_id in NATIVE_CLOCK_STYLES if style_id > 10
-)
 
 
 def clock_style_effect(style: dict) -> str | None:

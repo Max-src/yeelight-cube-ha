@@ -244,12 +244,6 @@ def shown_effect_reads(light, setting: str) -> bool:
     return bool(spec and spec.get(setting))
 
 
-def write_effect_setting_entities(light) -> None:
-    """Publish the shared effect settings' entities (speed, intensity): their
-    value or availability follows the effect and the mode."""
-    light._notify("native_effect_speed", "native_effect_intensity")
-
-
 def intensity_config(light, spec: dict) -> dict:
     """The intensity key of a command running the effect ``spec``: the one
     chosen, within the slot's limits (lamp_intensity), or nothing for an effect

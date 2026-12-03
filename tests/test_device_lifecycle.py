@@ -84,7 +84,8 @@ class DeviceLifecycleTests(unittest.IsolatedAsyncioTestCase):
         await handler(SimpleNamespace(data={"style": "Violet twinkles"}))
         for task in pending:
             await task
-        self.assertIn(light._native_clock_style, CONSTANTS["EXPERIMENTAL_CLOCK_STYLE_IDS"])
+        # One of the styles beyond the lamp's 10 built-ins (drawn by Home Assistant).
+        self.assertGreater(int(light._native_clock_style), 10)
         self.assertEqual({"auto_turn_on": True}, light._config_entry.options)
         light.async_apply_display_mode.assert_awaited()
 

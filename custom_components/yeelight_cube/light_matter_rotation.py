@@ -176,8 +176,8 @@ class MatterRotationMixin:
                 written = await self._sync_lamp_rotation(self._device_orientation, force=True)
             if not written:
                 tried = self._mount_profile_tried
-                failures = self.__dict__.get("_mount_profile_failures", (None, 0))
-                count = failures[1] + 1 if failures[0] == tried else 1
+                failed, count = self._mount_profile_failures
+                count = count + 1 if failed == tried else 1
                 if getattr(self, "_rotation_write_failed", False) and count <= MOUNT_PROFILE_RETRIES:
                     # Timed out or failed: tried again at the next minute's
                     # check (_refresh_matter_link), a few times per node.

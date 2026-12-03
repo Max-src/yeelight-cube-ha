@@ -199,6 +199,9 @@ class MatterMixin:
         # yet (_check_mount_profile), and the (node, server) it was tried with.
         self._mount_profile_write = None
         self._mount_profile_tried: tuple | None = None
+        # Writes of it that failed for that (node, server), and how many
+        # (tried again up to MOUNT_PROFILE_RETRIES times).
+        self._mount_profile_failures: tuple = (None, 0)
 
     # ── The link ────────────────────────────────────────────────────────
     def _start_matter_link(self) -> None:

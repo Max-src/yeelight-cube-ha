@@ -141,8 +141,6 @@ class DeviceProfile:
     matter: bool
     # A microphone the lamp's music effects listen to.
     microphone: bool
-    # Answers get_prop over the LAN.
-    answers_get_prop: bool
     # Modules in the chain (Cube Matrix): how many 5 x 5 blocks update_leds fills.
     modules: int = 4
     # The LEDs of each topology slot in chain order (Cube Matrix: 25 a block,
@@ -371,7 +369,6 @@ class DeviceProfile:
 CUBE_LITE_PROFILE = DeviceProfile(
     key=CUBELITE, name="Cube Lite",
     native_effects=True, lamp_settings=True, matter=True, microphone=True,
-    answers_get_prop=False,
 )
 
 
@@ -450,7 +447,6 @@ def cube_matrix_profile(support=(), topology=None, strip_length=None, rotation=N
     return DeviceProfile(
         key=CUBEMATRIX, name="Cube Matrix",
         native_effects=False, lamp_settings=False, matter=False, microphone=False,
-        answers_get_prop=True,
         modules=modules,
         slots=slots,
         wire_length=max(length or 0, sum(slots)),

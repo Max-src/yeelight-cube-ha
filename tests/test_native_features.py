@@ -1881,7 +1881,6 @@ class NativeFeatureTests(unittest.TestCase):
         self.assertTrue({name for name in offered if CONSTANTS["ALL_NATIVE_EFFECTS"][name].get("extended")})
         styles = select.YeelightCubeClockStyleSelect(light, None).options
         self.assertIn(CONSTANTS["NATIVE_CLOCK_STYLES"][15]["name"], styles)
-        self.assertIn(15, CONSTANTS["EXPERIMENTAL_CLOCK_STYLE_IDS"])
         self.assertFalse(any("experimental_required" in spec for spec in CONSTANTS["ALL_NATIVE_EFFECTS"].values()))
         # An animation without the Yeelight commands is refused, with its reason.
         animation = next(iter(CONSTANTS["LAMP_ANIMATION_EFFECTS"]))
@@ -1893,7 +1892,6 @@ class NativeFeatureTests(unittest.TestCase):
     def test_experimental_clock_styles_mirror_native_effect_modes(self):
         clock_styles = CONSTANTS["NATIVE_CLOCK_STYLES"]
         all_effects = CONSTANTS["ALL_NATIVE_EFFECTS"]
-        experimental = CONSTANTS["EXPERIMENTAL_CLOCK_STYLE_IDS"]
         clock_mode = CONSTANTS["NATIVE_CLOCK_EFFECT_ID"]
 
         # Every native-effect mode is available as a clock background, except
@@ -1909,7 +1907,7 @@ class NativeFeatureTests(unittest.TestCase):
         # The clock renderer is never offered as its own background.
         self.assertNotIn(clock_mode, style_mixers)
 
-        # Styles beyond the lamp's 10 built-ins are experimental, each maps to
+        # Styles beyond the lamp's 10 built-ins (drawn by Home Assistant): each maps to
         # a distinct mixer (but a background with a style in each form,
         # CLOCK_FORM_TWINS: its handed-over style is named for its look), and
         # named modes never appear as a bare number.
@@ -1922,7 +1920,6 @@ class NativeFeatureTests(unittest.TestCase):
         for style_id, style in clock_styles.items():
             if style_id <= 10:
                 continue
-            self.assertIn(style_id, experimental)
             mixer = style["mixer"]
             direct = style.get("direct", False)
             self.assertNotIn((mixer, direct, style.get("background")), seen_mixers)
