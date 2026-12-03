@@ -98,7 +98,7 @@ class SettingNumber:
 
 SETTING_NUMBERS = (
     SettingNumber(
-        "scroll_speed", "_scroll_speed", 0.05, 2.0, 0.05, 0.2,
+        "scroll_speed", "_scroll_interval", 0.05, 2.0, 0.05, 0.2,
         unit="s", digits=2, translation_key="scroll_speed", category=EntityCategory.CONFIG,
         topic="scroll_speed", after=_restart_scroll,
     ),

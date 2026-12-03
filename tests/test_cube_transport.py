@@ -449,6 +449,23 @@ class CubeTransportTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.15)
         self.assertGreater(self.frames().count("CCCC"), 1)
 
+    async def test_the_text_scroll_gets_no_automatic_repeats(self):
+        # The scroll sends its frames on its own beat
+        # (light_display._handle_scroll_step): a re-send 0.25 s after a step
+        # would land just before the next one. Also one pending when the
+        # scroll starts.
+        self.short_stream_timings()
+        await self.cube.send_command_fast("update_leds", ["AAAA"])
+        await self.cube.send_command_fast("update_leds", ["BBBB"])
+        self.cube.stream_running("scroll", True)
+        self.cube.scroll_paces_itself = True
+        await asyncio.sleep(0.2)
+        await self.cube.send_command_fast("update_leds", ["CCCC"])
+        await asyncio.sleep(0.2)
+        self.assertEqual(["AAAA", "BBBB", "CCCC"], self.frames())
+        self.cube.stream_running("scroll", False)
+        self.cube.scroll_paces_itself = False
+
     def short_stream_timings(self):
         for name, value in (("FRAME_SETTLE_DELAY", 0.02), ("STREAM_KEEP_BUSY", 0.05), ("STREAM_HOLD", 0.4)):
             self.addCleanup(setattr, client_udp, name, getattr(client_udp, name))

@@ -20,6 +20,12 @@ from __future__ import annotations
 
 import logging
 
+# The least time between two frames a Cube Lite gets over the LAN: frames
+# 40 ms apart leave it stuck about 1 stream end in 5 (frames that reach it
+# back to back are too much at once); 200 ms apart, none in 50. Its streams
+# (light_studio) and its text scroll (light_display) keep to it.
+LITE_LAN_GAP = 0.2
+
 
 class LanPacer:
     """When a Cube Lite gets its next LAN frame. New pictures follow a

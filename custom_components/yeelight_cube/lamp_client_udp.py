@@ -70,7 +70,7 @@ FRAME_SETTLE_DELAY = 0.3
 # still moment or a slow producer (the text scroll's steps) included: never
 # closer than that to the frame before. 0.25 s, not every 40 ms: frames 40 ms
 # apart can leave a lamp stuck at a stream's end, 200 ms apart do not
-# (light_studio.LITE_LAN_GAP). Under 0.3 s: after 300 ms
+# (stream_routes.LITE_LAN_GAP). Under 0.3 s: after 300 ms
 # without a frame the lamp's network part sends again, in one block, every
 # frame its LED part has not confirmed. Over 0.2 s: the text scroll's default
 # step (0.2 s) is never doubled by a re-send. A single frame (a picture, the clock) gets no repeats:
@@ -266,7 +266,7 @@ class UdpChannelMixin:
         if command != "update_leds" or not self._udp_usable():
             return
         self._cancel_frame_settle()
-        if self.stream_changes_only:
+        if self.stream_changes_only or self.scroll_paces_itself:
             return  # the stream sends its frames again itself, or changed ones only
         now = time.monotonic()
         streaming = (
@@ -292,8 +292,10 @@ class UdpChannelMixin:
                 # Mid-stream the next frame's moment; a lone frame's re-send
                 # once the burst is over.
                 await asyncio.sleep(STREAM_KEEP_BUSY if streaming else FRAME_SETTLE_DELAY)
-                if not self._udp_usable():
-                    return  # UDP failed meanwhile: TCP took over
+                if not self._udp_usable() or self.scroll_paces_itself:
+                    # UDP failed meanwhile (TCP took over), or the text
+                    # scroll that started meanwhile sends its own frames.
+                    return
                 await resend()
                 trace_frame(self._ip, "re-sent frame", params[0])
                 while streaming:
@@ -310,7 +312,7 @@ class UdpChannelMixin:
                                 self._ip, paused, ", ".join(sorted(self._stream_owners)),
                             )
                         break
-                    if not self._udp_usable():
+                    if not self._udp_usable() or self.scroll_paces_itself:
                         return
                     await resend()
             except UdpUnavailable:

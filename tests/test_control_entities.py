@@ -75,7 +75,7 @@ def _load_platform(name, source, extra):
 # light_native's helpers the platforms call, without Home Assistant.
 NATIVE_HELPERS = _load_standalone_functions(
     LIGHT_SOURCE,
-    {"write_effect_setting_entities", "shown_effect_reads", "shown_effect_spec", "palette_music"},
+    {"shown_effect_reads", "shown_effect_spec", "palette_music"},
     {name: CONSTANTS[name] for name in (
         "ALL_NATIVE_EFFECTS", "CLOCK_MIXER_EFFECTS", "clock_style_effect", "DEFAULT_NATIVE_CLOCK_STYLE",
         "DEFAULT_NATIVE_EFFECT", "NATIVE_CLOCK_STYLES",
@@ -83,7 +83,6 @@ NATIVE_HELPERS = _load_standalone_functions(
 )
 SELECT = _load_platform("select", SELECT_SOURCE, {
     "SelectEntity": _Base,
-    "write_effect_setting_entities": NATIVE_HELPERS["write_effect_setting_entities"],
     "FONT_MAPS": LAYOUT["FONT_MAPS"],
     "get_builtin_pixel_art_map": lambda: {},
 })
@@ -256,7 +255,7 @@ class ControlEntityTests(unittest.TestCase):
     def test_a_setting_slider_keeps_its_range_and_reacts(self):
         spec = {s.unique_suffix: s for s in (*NUMBER["SETTING_NUMBERS"], *NUMBER["PREVIEW_ADJUSTMENTS"])}
         light = make_light(
-            _scroll_speed=0.2, _is_scrolling=True,
+            _scroll_interval=0.2, _is_scrolling=True,
             start_scroll_timer=Mock(), _preview_contrast=100,
             async_apply_display_mode=AsyncMock(), lamp_draws_matrix=False,
             _music_flow_enabled=False,
@@ -267,7 +266,7 @@ class ControlEntityTests(unittest.TestCase):
         light.async_write_ha_state = Mock()
         scroll = NUMBER["CubeSettingNumber"](light, None, spec["scroll_speed"])
         asyncio.run(scroll.async_set_native_value(0.333))
-        self.assertEqual(light._scroll_speed, 0.33)
+        self.assertEqual(light._scroll_interval, 0.33)
         light.start_scroll_timer.assert_called_once()  # restarted while scrolling
 
         async def contrast_change():

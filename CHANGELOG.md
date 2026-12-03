@@ -13,6 +13,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   has left, then comes back in from the right edge. Both loops run at an even pace; on a Cube Matrix they run over
   its Matrix modules.
 
+### Fixed
+- **Scrolling text no longer gets a Cube Lite stuck so quickly.** The lamp now gets exactly one frame per scroll
+  step, on a steady beat. Before, the last frame was also sent again every 0.25 s between steps, so with a slow
+  Interval (0.9 s: about 4 frames a second instead of 1) a new step often came just after a repeat, which a Cube
+  Lite handles worst. A pause longer than a second (a slow Interval, the pause at each end of a bounce) gets the
+  same picture again on even beats. With an Interval under 0.2 s, a Cube Lite gets a frame every 0.2 s, each
+  moving the text as far as the Interval asks, so the text keeps its speed.
+- **While a lamp is stuck or out of reach, its scrolling text waits** instead of trying a frame at every step (and
+  logging a warning for each); it goes on from where it was once the lamp is back.
+
 ## [2.1.0] - 2026-11-30
 
 ### Added

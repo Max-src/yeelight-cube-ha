@@ -168,7 +168,7 @@ class MatrixRenderMixin:
     def _end_scroll(self) -> None:
         """What the lamp shows is not a text that scrolls (a drawing, the
         full panel, the background): no scroll timer left redrawing it."""
-        self._min_scroll_offset = self._max_scroll_offset = 0
+        self._clear_scroll_range()
         self._set_scrolling(False)
         self.stop_scroll_timer()
 
@@ -355,7 +355,7 @@ class MatrixRenderMixin:
             total_columns = self._shown_columns()
             total_text_width = total_columns  # fills the shown width
             current_offset = 0  # no alignment shift -- it already covers everything
-            self._max_scroll_offset = 0  # a full panel does not scroll
+            self._clear_scroll_range()  # a full panel does not scroll
             _LOGGER.debug(
                 "[DISPLAY] [%s] Panel mode: rendering virtual full-panel character "
                 "(mode='%s', colors=%s stops)",
@@ -385,16 +385,22 @@ class MatrixRenderMixin:
 
         # Every scroll step comes here: no log per module (up to 100 calls a
         # step, even with debug off); the frame is the light's matrix_colors.
-
-        # Skip post-delay when scrolling to maintain smooth animation timing
         await self.apply()
         _LOGGER.debug("[DISPLAY] Text apply() completed successfully")
         
         # Start scroll timer if text is longer than display and scrolling is enabled
         if self._max_scroll_offset > 0 and self._scroll_enabled:
-            _LOGGER.debug("[SCROLL] Starting scroll timer for long text (max_offset: %s)", self._max_scroll_offset)
             self._set_scrolling(True)
-            self.start_scroll_timer()
+            # One of the scroll's steps keeps its beat (starting the timer
+            # again would put the next step one interval after this frame's
+            # end). Any other redraw (a new colour, font or style while it
+            # scrolls) was a frame of its own: the beat starts again from it,
+            # so the next step is never closer to it than the interval.
+            beat_frame = getattr(self, "_scroll_frame_due", False)
+            self._scroll_frame_due = False
+            if self._scroll_timer is None or not beat_frame:
+                _LOGGER.debug("[SCROLL] Starting scroll timer for long text (max_offset: %s)", self._max_scroll_offset)
+                self.start_scroll_timer()
         else:
             # Stop scrolling if text fits or scrolling is disabled
             self._set_scrolling(False)
@@ -660,16 +666,13 @@ class MatrixRenderMixin:
             _LOGGER.error("[PLACE_PIXELS] Stack trace:\n%s", ''.join(traceback.format_stack()))
         
         current_colors = [color]
-        pixels_placed = 0
         for pos in positions:
+            # (A position out of bounds was logged above.)
             if 0 <= pos < len(self._layout.device_layout):
                 if isinstance(self._layout.device_layout[pos], Module):
                     self._layout.device_layout[pos].set_colors(current_colors)
-                    pixels_placed += 1
                 else:
                     _LOGGER.warning("[PLACE_PIXELS] Position %s is not a Module: %s", pos, type(self._layout.device_layout[pos]))
-            else:
-                _LOGGER.warning("[PLACE_PIXELS] Position %s is out of bounds (0-%s)", pos, len(self._layout.device_layout)-1)
 
     def _char_advance(self, letter: str) -> int:
         """Columns to advance the cursor after ``letter`` in the current font.

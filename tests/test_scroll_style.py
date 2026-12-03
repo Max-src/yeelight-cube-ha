@@ -19,6 +19,8 @@ SELECT = module("select")
 
 LONG_TEXT = "HELLO WORLD 1234"
 GAP = CONST.SCROLL_LOOP_GAP
+DISPLAY = module("light_display")
+SCROLL_HOLD = DISPLAY.SCROLL_HOLD_RECHECK
 
 
 class _Timer:
@@ -27,11 +29,20 @@ class _Timer:
 
 
 class _Loop:
+    """An event loop whose clock moves to each timer's moment when the test
+    runs it (offsets)."""
+
     def __init__(self):
         self.delays = []
+        self.now = 0.0
+        self.due = 0.0
+
+    def time(self):
+        return self.now
 
     def call_later(self, delay, callback, *args):
         self.delays.append(delay)
+        self.due = self.now + delay
         return _Timer()
 
 
@@ -68,7 +79,9 @@ def lit(light, offset):
 
 def offsets(light, steps):
     seen = []
+    loop = light.hass.loop
     for _ in range(steps):
+        loop.now = loop.due  # the timer's moment
         light._handle_scroll_step()
         seen.append(light._scroll_offset)
     return seen
@@ -83,7 +96,7 @@ class BounceTests(unittest.TestCase):
         seen = offsets(light, last + 2)
         self.assertEqual(list(range(1, last + 1)) + [last - 1, last - 2], seen)
         # It waits at both ends.
-        self.assertEqual(light._scroll_speed * 2, loop.delays[last])
+        self.assertAlmostEqual(light._scroll_interval * 2, loop.delays[last])
 
     def test_a_bouncing_text_shows_no_copy(self):
         light, _ = scrolling_light(CONST.SCROLL_BOUNCE)
@@ -99,7 +112,7 @@ class LoopTests(unittest.TestCase):
         seen = offsets(light, period + 2)
         self.assertEqual(list(range(1, period)) + [0, 1, 2], seen)
         # No wait at either end: every step at the same pace.
-        self.assertEqual({light._scroll_speed}, set(loop.delays[1:]))
+        self.assertEqual({light._scroll_interval}, {round(delay, 9) for delay in loop.delays[1:]})
 
     def test_the_text_comes_back_from_the_right_after_the_gap(self):
         light, _ = scrolling_light(CONST.SCROLL_LOOP)
@@ -144,7 +157,7 @@ class LoopAfterExitTests(unittest.TestCase):
         # ...then its first column on the right edge, and on to the left.
         self.assertEqual([-19, -18, -17], seen[width:])
         # Every step at the same pace.
-        self.assertEqual({light._scroll_speed}, set(loop.delays[1:]))
+        self.assertEqual({light._scroll_interval}, {round(delay, 9) for delay in loop.delays[1:]})
 
     def test_one_empty_frame_then_the_text_enters_alone(self):
         light, _ = scrolling_light(CONST.SCROLL_LOOP_AFTER_EXIT)
@@ -172,6 +185,122 @@ class LoopAfterExitTests(unittest.TestCase):
         self.assertTrue(lit_columns)
         self.assertTrue(all(column >= 15 for column in lit_columns))
         self.assertEqual(-15, light._scroll_offset)
+
+
+class ScrollBeatTests(unittest.TestCase):
+    """The scroll's frames on one steady beat, nothing between them, and
+    none while the lamp cannot take them."""
+
+    def test_a_step_s_frame_keeps_the_beat(self):
+        # A step's frame drawn: the timer set by the step is kept, not
+        # started again from the frame's end.
+        light, loop = scrolling_light(CONST.SCROLL_LOOP)
+        light._queue_scroll_frame = lambda: setattr(light, "_scroll_frame_due", True)
+        offsets(light, 1)
+        timer, scheduled = light._scroll_timer, len(loop.delays)
+        loop.now += 0.15  # the frame took its time
+        run(light._apply_display_mode_internal())
+        self.assertIs(timer, light._scroll_timer)
+        self.assertEqual(scheduled, len(loop.delays))
+
+    def test_another_redraw_starts_the_beat_again_from_its_frame(self):
+        # A new colour while the text scrolls: its frame goes at once, and
+        # the next step a full interval after it (never just after it).
+        light, loop = scrolling_light(CONST.SCROLL_LOOP)
+        offsets(light, 1)
+        light._scroll_frame_due = False  # the step's frame was drawn
+        loop.now += 0.11
+        run(light._apply_display_mode_internal())
+        self.assertAlmostEqual(light._scroll_interval, loop.delays[-1])
+        self.assertAlmostEqual(loop.now + light._scroll_interval, loop.due)
+
+    def test_a_late_step_does_not_move_the_beat(self):
+        light, loop = scrolling_light(CONST.SCROLL_LOOP)
+        offsets(light, 1)
+        loop.now = loop.due + 0.05  # the step ran 50 ms late
+        light._handle_scroll_step()
+        self.assertAlmostEqual(light._scroll_interval - 0.05, loop.delays[-1])
+
+    def test_the_lamp_connection_sends_no_repeat_of_its_own(self):
+        light, _ = scrolling_light(CONST.SCROLL_LOOP)
+        self.assertTrue(light._lamp_client.scroll_paces_itself)
+        light.stop_scroll_timer()
+        self.assertFalse(light._lamp_client.scroll_paces_itself)
+        self.assertFalse(light._lamp_client.streams_running)
+
+    def test_a_long_pause_gets_the_same_picture_on_equal_beats(self):
+        # An Interval of 2.5 s: three beats, the same picture twice then the
+        # step, never more than SCROLL_MAX_SILENCE apart.
+        light, loop = scrolling_light(CONST.SCROLL_LOOP, _scroll_interval=2.5)
+        drawn = []
+        light._queue_scroll_frame = lambda: drawn.append(light._scroll_offset)
+        seen = offsets(light, 6)
+        # The first picture's pause too: twice again, then the step.
+        self.assertEqual([0, 0, 1, 1, 1, 2], seen)
+        self.assertEqual([0, 0, 1, 1, 1, 2], drawn)
+        self.assertTrue(all(abs(delay - 2.5 / 3) < 1e-9 for delay in loop.delays[1:]))
+
+    def test_the_bounce_pause_is_silent_when_short(self):
+        # 2 x 0.2 s at each end: under SCROLL_MAX_SILENCE, no repeat.
+        light, _ = scrolling_light(CONST.SCROLL_BOUNCE)
+        drawn = []
+        light._queue_scroll_frame = lambda: drawn.append(light._scroll_offset)
+        last = text_width(light) - 20
+        offsets(light, last + 1)
+        self.assertEqual(list(range(1, last + 1)) + [last - 1], drawn)
+
+    def test_a_fast_interval_moves_more_columns_a_frame_on_a_cube_lite(self):
+        # 0.05 s a column: frames 0.2 s apart (never closer on a Cube
+        # Lite), each 4 columns further: the same speed.
+        light, loop = scrolling_light(CONST.SCROLL_LOOP, _scroll_interval=0.05)
+        seen = offsets(light, 3)
+        self.assertEqual([4, 8, 12], seen)
+        self.assertTrue(all(abs(delay - 0.2) < 1e-9 for delay in loop.delays))
+        # 0.15 s: 2 columns every 0.3 s.
+        light, loop = scrolling_light(CONST.SCROLL_LOOP, _scroll_interval=0.15)
+        self.assertEqual([2, 4], offsets(light, 2))
+        self.assertAlmostEqual(0.3, loop.delays[-1])
+        self.assertEqual(module("stream_routes").LITE_LAN_GAP, DISPLAY.LITE_LAN_GAP)
+
+    def test_a_bounce_stops_at_its_end_within_a_frame(self):
+        light, _ = scrolling_light(CONST.SCROLL_BOUNCE, _scroll_interval=0.05)
+        last = text_width(light) - 20
+        seen = offsets(light, last // 4 + 2)
+        self.assertIn(last, seen)  # reached, not jumped over
+        self.assertLessEqual(max(seen), last)
+
+    def test_a_cube_matrix_keeps_one_column_a_frame(self):
+        light, loop = scrolling_light(
+            CONST.SCROLL_LOOP, profile=PROFILES.cube_matrix_profile(topology="2,2,2,2"), _scroll_interval=0.05,
+        )
+        self.assertEqual([1, 2], offsets(light, 2))
+        self.assertAlmostEqual(0.05, loop.delays[-1])
+
+    def test_no_step_while_the_lamp_cannot_take_frames(self):
+        light, loop = scrolling_light(CONST.SCROLL_LOOP)
+        drawn = []
+        light._queue_scroll_frame = lambda: drawn.append(light._scroll_offset)
+        for name, hold, release in (
+            ("stuck, being brought back", lambda: setattr(light, "_link_recovery_running", True),
+             lambda: setattr(light, "_link_recovery_running", False)),
+            ("checks unanswered", lambda: setattr(light._lamp_client, "stream_silent", True),
+             lambda: setattr(light._lamp_client, "stream_silent", False)),
+            ("not reached", lambda: setattr(light._lamp_client, "is_connected", lambda: False),
+             lambda: delattr(light._lamp_client, "is_connected")),
+        ):
+            with self.subTest(name):
+                offset = light._scroll_offset
+                hold()
+                offsets(light, 3)
+                self.assertEqual(offset, light._scroll_offset)
+                self.assertEqual([], drawn)
+                self.assertEqual(SCROLL_HOLD, loop.delays[-1])
+                release()
+                offsets(light, 1)
+                self.assertEqual([offset + 1], drawn)
+                drawn.clear()
+        # Silent: direct mode again for the next frame.
+        self.assertFalse(light._fx_mode_is_direct)
 
 
 class StyleSettingTests(unittest.TestCase):

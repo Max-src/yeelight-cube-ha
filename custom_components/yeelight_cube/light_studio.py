@@ -90,7 +90,7 @@ from .light_color import hardware_brightness_for
 from .light_connection import _get_device_lock
 from .light_display import ACTIVATION_TIMING
 from .light_render import fit_frame
-from .stream_routes import LanPacer, LanStreamRoute, MatterStreamRoute, StreamDiag
+from .stream_routes import LITE_LAN_GAP, LanPacer, LanStreamRoute, MatterStreamRoute, StreamDiag
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -98,16 +98,13 @@ _LOGGER = logging.getLogger(__name__)
 # so a faster stream would only have frames it never shows.
 STUDIO_FRAME_SECONDS = 1 / STUDIO_FPS
 # A Cube Lite's LAN stream gets a frame when the picture changed, never
-# sooner than LITE_LAN_GAP after the last one, and the last one again after
-# LITE_LAN_RESEND without a change (direct mode is never left silent).
-# Frames 40 ms apart leave a Cube Lite stuck about 1 stream end in 5 (frames
-# that reach it back to back are too much at once); 200 ms apart, none in 50.
-# Every LAN frame is shown at once and in full. The repeat stays under the
+# sooner than LITE_LAN_GAP (stream_routes) after the last one, and the last
+# one again after LITE_LAN_RESEND without a change (direct mode is never
+# left silent). Every LAN frame is shown at once and in full. The repeat stays under the
 # 300 ms after which the lamp's network part sends again, in one block, every
 # frame its LED part has not confirmed (old frames shown again, and enough at
 # once to get it stuck): with frames 0.2-0.24 s apart that never happens
 # mid-stream, only at a stream's end.
-LITE_LAN_GAP = 0.2
 LITE_LAN_RESEND = 0.2
 # The rate LITE_LAN_GAP is the gap of (frames a second).
 LITE_LAN_GAP_FPS = 5

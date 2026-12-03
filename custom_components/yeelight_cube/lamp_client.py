@@ -152,6 +152,12 @@ class LampClient(UdpChannelMixin, TcpSocketMixin, BulbCommandsMixin, ConnectionH
         # The lamp left a stream's last check unanswered: the effect stream
         # sends no new frame until it answers again.
         self.stream_silent = False
+        # The text scroll sends its frames on its own steady beat, the same
+        # picture again included where a pause would be too long
+        # (light_display.SCROLL_MAX_SILENCE): no re-send of the last frame
+        # meanwhile (_settle_frame), which would put a frame right before
+        # the next step's.
+        self.scroll_paces_itself = False
         # The pending re-send of the last frame (FRAME_SETTLE_DELAY, then
         # STREAM_KEEP_BUSY while frames keep coming), and when the last frame
         # was sent (time.monotonic(); 0: none yet).

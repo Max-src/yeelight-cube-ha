@@ -22,6 +22,9 @@ class _Timer:
 
 
 class _Loop:
+    def time(self):
+        return 0.0
+
     def call_later(self, delay, callback, *args):
         return _Timer()
 

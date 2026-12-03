@@ -244,8 +244,7 @@ class DisplayActionsMixin:
         self._notify("text_input", "pixel_art")
         if self.hass is not None:
             self.async_schedule_update_ha_state()
-        self._scroll_offset = 0
-        self._scroll_direction = 1
+        self._reset_scroll()
         self.stop_scroll_timer()
         await self.async_apply_display_mode(update_type="text_change")
         _LOGGER.debug("[SET_TEXT] Display mode applied successfully for entity %s", self.entity_id)
@@ -286,8 +285,7 @@ class DisplayActionsMixin:
         self._enter_mode("Custom Draw", matrix_mode="Custom Draw", custom_draw=True)
         # An image, not one of the pixel arts (the Pixel Art select).
         self._active_pixel_art_name = None
-        self._scroll_offset = 0
-        self._scroll_direction = 1
+        self._reset_scroll()
         await self.async_apply_display_mode(update_type="pixel_art")
         self._notify("display_mode", "content_mode", "pixel_art")
 

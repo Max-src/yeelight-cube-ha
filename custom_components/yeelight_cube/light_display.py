@@ -8,6 +8,7 @@ the text scroll timer. Reads/writes state via ``self`` (the concrete
 """
 import asyncio
 import logging
+import math
 import time
 
 from yeelight import BulbException  # type: ignore
@@ -25,6 +26,7 @@ from .lamp_protocol import (
 )
 from .lamp_power import NO_LIMIT_W, estimated_power
 from .light_color import hardware_brightness_for
+from .stream_routes import LITE_LAN_GAP
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +56,23 @@ ACTIVATION_TIMING = {
     "tcp": {"native_exit_settle": 0.3, "direct_mode_settle": 0.15, "native_exit_resend": 0.12,
             "staleness": 90.0, "blank_repeat": None},
 }
+# The text scroll's frames (_handle_scroll_step) go on one steady beat, one
+# per step at the Text scroll: Interval, with nothing between them: the
+# lamp's connection does not send the last frame again meanwhile
+# (LampClient.scroll_paces_itself), which put a frame just before the next
+# step's whenever a step came after its 0.25 s re-send (a slow frame, the
+# pause at each end of a bounce, an Interval over 0.25 s): a new picture
+# right after a repeat hangs a Cube Lite within minutes. A pause longer than
+# this is cut into equal beats with the same picture again (a Cube Lite
+# streamed at 1 frame a second runs for hours; a long silence mid-stream
+# can hang it).
+SCROLL_MAX_SILENCE = 1.0
+# While the lamp cannot take frames (stuck, being brought back, not
+# reached), the scroll asks again this often instead of sending its steps.
+SCROLL_HOLD_RECHECK = 1.0
+# A Cube Lite's scroll frames are never closer than LITE_LAN_GAP
+# (stream_routes): with a shorter Interval each frame moves the text as many
+# columns as that Interval would in the time, so it keeps its speed.
 # The longest text shown (set_custom_text, the Display text control): a state
 # is at most 255 characters, and the text control's state is the text.
 MAX_TEXT_LENGTH = 255
@@ -100,10 +119,12 @@ class DisplayMixin:
         self._frame_publish_cameras = False
 
         # Text scrolling functionality
-        self._scroll_speed = 0.2  # Scroll speed in seconds per step
+        # Seconds per step (the Text scroll: Interval; saved as scroll_speed).
+        self._scroll_interval = 0.2
         self._scroll_enabled = True  # Whether to enable auto-scroll for long text
         self._scroll_offset = 0  # Current scroll position
-        self._scroll_direction = 1  # 1 for right, -1 for left
+        # 1: the text moves left (its offset grows), -1: back right (Bounce).
+        self._scroll_direction = 1
         # Back and forth, or a loop (const.SCROLL_STYLES).
         self._scroll_style = DEFAULT_SCROLL_STYLE
         self._scroll_timer = None  # Timer for auto-scrolling
@@ -646,37 +667,134 @@ class DisplayMixin:
 
     # Text scrolling functionality
     def start_scroll_timer(self, delay=None):
-        """Start the auto-scroll timer for long text"""
+        """Start the text scroll's beat: its next step ``delay`` from now
+        (the Text scroll: Interval by default)."""
         if self._scroll_timer is not None:
             self._scroll_timer.cancel()
         
         if self._max_scroll_offset <= 0:
             self._scroll_timer = None
-            self._lamp_client.stream_running("scroll", False)
+            self._scroll_streams(False)
             return
-        # Scrolling streams frames: the transport keeps its pauses (each
-        # step's, longer at both ends) busy (LampClient.stream_running).
-        self._lamp_client.stream_running("scroll", True)
-            
-        # Use custom delay or default scroll speed
-        scroll_delay = delay if delay is not None else self._scroll_speed
-            
-        # Schedule the next scroll step
-        self._scroll_timer = self.hass.loop.call_later(
-            scroll_delay,
-            self._handle_scroll_step
+        # Scrolling streams frames, on its own steady beat
+        # (_schedule_scroll_step): the lamp is checked meanwhile and its
+        # connection sends no frame again of its own (LampClient.stream_running,
+        # scroll_paces_itself).
+        self._scroll_streams(True)
+        self._scroll_due = self.hass.loop.time()
+        self._schedule_scroll_step(delay if delay is not None else self._scroll_interval)
+
+    def _scroll_streams(self, running: bool) -> None:
+        """The scroll's frames start or stop (LampClient.stream_running and
+        scroll_paces_itself)."""
+        if (lamp_client := self._lamp_client) is None:
+            return
+        lamp_client.stream_running("scroll", running)
+        lamp_client.scroll_paces_itself = running
+
+    def _scroll_columns_per_frame(self) -> int:
+        """How many columns the text moves a frame: one, or on a Cube Lite
+        with an Interval shorter than LITE_LAN_GAP, as many as fit
+        in that gap (the text keeps its speed, the lamp gets no frame
+        closer than the gap). A Cube Matrix draws over Matter: one."""
+        interval = self._scroll_interval
+        if getattr(self, "is_cube_matrix", False) or interval <= 0 or interval >= LITE_LAN_GAP:
+            return 1
+        return math.ceil(LITE_LAN_GAP / interval - 1e-9)
+
+    def _schedule_scroll_step(self, delay: float) -> None:
+        """The next step ``delay`` after the last one was due, whatever the
+        time its frame took (one steady beat), never closer than
+        LITE_LAN_GAP on a Cube Lite. A pause longer than
+        SCROLL_MAX_SILENCE (a slow Interval, the pause at each end of a
+        bounce) is cut into equal beats where the same picture goes again
+        (_scroll_repeats_left)."""
+        if not getattr(self, "is_cube_matrix", False):
+            delay = max(delay, LITE_LAN_GAP)
+        beats = max(1, math.ceil(delay / SCROLL_MAX_SILENCE - 1e-9))
+        self._scroll_beat = delay / beats
+        self._scroll_repeats_left = beats - 1
+        self._next_scroll_beat()
+
+    def _next_scroll_beat(self) -> None:
+        """The scroll timer at the next beat (_scroll_beat after the last
+        one was due; now when that has passed: no burst to catch up)."""
+        loop = self.hass.loop
+        now = loop.time()
+        due = max(getattr(self, "_scroll_due", now) + self._scroll_beat, now)
+        self._scroll_due = due
+        self._scroll_timer = loop.call_later(due - now, self._handle_scroll_step)
+        _LOGGER.debug("[SCROLL] Next beat in %.3fs", due - now)
+
+    def _scroll_held(self) -> bool:
+        """Whether the lamp cannot take the scroll's frames now: it is
+        being brought back over the LAN (light_link_recovery), it left the
+        stream's checks unanswered (stream_silent: direct mode again for
+        the next frame), or it is not reached (the connection's cooldown).
+        The steps wait meanwhile instead of each being refused."""
+        client = self._lamp_client
+        if getattr(client, "stream_silent", False):
+            self._direct_mode_lost()
+            return True
+        return bool(getattr(self, "_link_recovery_running", False)) or not client.is_connected()
+
+    def _queue_scroll_frame(self) -> None:
+        """Draw the scroll's frame (fire-and-forget: the queue coalesces a
+        step still waiting, the beat never waits for the lamp). The redraw
+        knows it is the beat's (light_render._show_text keeps the beat)."""
+        self._scroll_frame_due = True
+        self._create_tracked_task(
+            self.async_apply_display_mode(),
+            name=f"yeelight_cube_scroll_step_{self._ip}"
         )
-        _LOGGER.debug("[SCROLL] Timer started, next step in %ss", scroll_delay)
 
     def _handle_scroll_step(self):
-        """Handle a single scroll step"""
-        _LOGGER.debug("[SCROLL_DEBUG] _handle_scroll_step called - text: '%s'", self._custom_text)
+        """One beat of the scroll: the next step, or the same picture again
+        within a long pause; none while the lamp cannot take frames."""
         if self._max_scroll_offset <= 0:
             self._scroll_timer = None
-            self._lamp_client.stream_running("scroll", False)
+            self._scroll_streams(False)
+            return
+        loop = self.hass.loop
+        if self._scroll_held():
+            # Asked again a little later; the text goes on from where it
+            # was once the lamp takes frames again.
+            self._scroll_due = loop.time()
+            self._scroll_timer = loop.call_later(SCROLL_HOLD_RECHECK, self._handle_scroll_step)
+            return
+        if getattr(self, "_scroll_repeats_left", 0) > 0:
+            # Within a pause longer than SCROLL_MAX_SILENCE: the same
+            # picture again, on the beat.
+            self._scroll_repeats_left -= 1
+            self._queue_scroll_frame()
+            self._next_scroll_beat()
             return
             
         looping = self._scrolls_one_way()
+        moved = 0
+        for _ in range(self._scroll_columns_per_frame()):
+            moved += 1
+            self._scroll_one_column(looping)
+            if not looping and self._scroll_offset in (0, self._max_scroll_offset):
+                break  # an end of the bounce: its pause starts here
+        
+        _LOGGER.debug("[SCROLL] Scroll step: offset=%s, direction=%s, max=%s", self._scroll_offset, self._scroll_direction, self._max_scroll_offset)
+        self._queue_scroll_frame()
+        
+        # Determine timer delay - first and last positions pause longer
+        # when bouncing (a loop runs on evenly).
+        if not looping and self._scroll_offset in (0, self._max_scroll_offset):
+            # First or last position: pause for twice the scroll speed
+            delay = self._scroll_interval * 2
+            _LOGGER.debug("[SCROLL] Pausing at boundary position for %ss", delay)
+        else:
+            # Normal position: the scroll speed for each column moved
+            delay = self._scroll_interval * moved
+        
+        self._schedule_scroll_step(delay)
+
+    def _scroll_one_column(self, looping: bool) -> None:
+        """The text one column further (_handle_scroll_step)."""
         if looping:
             # Always right to left: after the last position, the first
             # (where the copy after the gap began, or the text's first
@@ -694,34 +812,15 @@ class DisplayMixin:
             elif self._scroll_offset <= 0:
                 self._scroll_offset = 0
                 self._scroll_direction = 1  # Start scrolling forward
-        
-        _LOGGER.debug("[SCROLL_DEBUG] Scroll step: offset=%s, direction=%s, max=%s", self._scroll_offset, self._scroll_direction, self._max_scroll_offset)
-        
-        # Update display and continue scrolling (fire-and-forget to avoid blocking scroll timer)
-        # Don't await here - let the queue handle it asynchronously
-        # This prevents queue processing delays from slowing down the scroll animation
-        self._create_tracked_task(
-            self.async_apply_display_mode(),
-            name=f"yeelight_cube_scroll_step_{self._ip}"
-        )
-        
-        # Determine timer delay - first and last positions pause longer
-        # when bouncing (a loop runs on evenly).
-        if not looping and self._scroll_offset in (0, self._max_scroll_offset):
-            # First or last position: pause for twice the scroll speed
-            delay = self._scroll_speed * 2
-            _LOGGER.debug("[SCROLL_DEBUG] Pausing at boundary position for %ss", delay)
-        else:
-            # Normal position: use the scroll speed
-            delay = self._scroll_speed
-        
-        self.start_scroll_timer(delay)
 
     def stop_scroll_timer(self):
         """Stop the auto-scroll timer"""
         if self._scroll_timer is not None:
             self._scroll_timer.cancel()
             self._scroll_timer = None
+        # (As _scroll_streams: other parts of the light stop the scroll on
+        # their own.)
         if (lamp_client := self._lamp_client) is not None:
             lamp_client.stream_running("scroll", False)
+            lamp_client.scroll_paces_itself = False
         _LOGGER.debug("[SCROLL] Timer stopped")

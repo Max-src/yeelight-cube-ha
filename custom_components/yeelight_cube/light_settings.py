@@ -209,8 +209,7 @@ class SettingsMixin:
         if style == self._scroll_style:
             return
         self._scroll_style = style
-        self._scroll_offset = 0
-        self._scroll_direction = 1
+        self._reset_scroll()
         # Published before the redraw: a redraw that fails (an unreachable
         # lamp) still leaves the choice shown.
         if self.hass is not None:

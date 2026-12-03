@@ -68,13 +68,6 @@ SETUP_STEP_SLOW = 10.0
 PARALLEL_UPDATES = 0
 _LOGGER.debug("Yeelight Cube Lite light.py module loaded")
 
-# NOTE: Per-entity and global pixel art throttle REMOVED.
-# The gradient card sends identical update_leds commands rapidly without
-# any throttle and works perfectly.  The throttle was actually causing
-# sticking: multi-second delays let sockets go stale -> RST + reconnect
-# timeout -> retry storm -> lamp stuck for 20-30s.
-# JS 300ms debounce provides sufficient rate limiting.
-
 # The services find a lamp through the loaded config entries (each one's
 # runtime_data.light), by its *live* entity_id (light_services_common.
 # _lamp_for), never by a stored id, so a renamed lamp (in place from Home
@@ -361,8 +354,7 @@ class YeelightCubeLight(
         if not self._custom_text:
             self._custom_text = "HELLO"
         # A drawing does not scroll.
-        self._scroll_offset = 0
-        self._scroll_direction = 1
+        self._reset_scroll()
         self.stop_scroll_timer()
         self._set_scrolling(False)
         # Written now: a lamp that is off keeps the drawing for when it is

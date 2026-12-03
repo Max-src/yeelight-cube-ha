@@ -80,7 +80,7 @@ METHODS = {
     "calculate_multi_gradient_color", "calculate_text_offset", "text_offset", "_loops", "_scrolls_one_way", "_scroll_range", "_end_scroll",
     "_flip_position", "_flip_positions", "_shown_columns", "_panel_width", "_glyph_cells", "gradient_preview",
     # light_state's transitions, which the renderer goes through.
-    "_enter_mode", "_set_scrolling", "_set_display_frozen",
+    "_enter_mode", "_set_scrolling", "_set_display_frozen", "_reset_scroll", "_clear_scroll_range",
 }
 FUNCTIONS = _load_standalone_functions(
     LIGHT_SOURCE, METHODS, dict(NAMESPACE)

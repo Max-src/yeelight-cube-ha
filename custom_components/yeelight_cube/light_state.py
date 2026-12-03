@@ -109,6 +109,17 @@ class LightStateMixin:
         """Whether a text scrolls now (scroll_text's timer)."""
         self._is_scrolling = scrolling
 
+    def _reset_scroll(self) -> None:
+        """The text starts again from its beginning (a new text, style or
+        drawing, a restored state)."""
+        self._scroll_offset = 0
+        self._scroll_direction = 1
+
+    def _clear_scroll_range(self) -> None:
+        """Nothing scrolls: no range (light_render.calculate_text_offset
+        sets it again)."""
+        self._min_scroll_offset = self._max_scroll_offset = 0
+
     def _set_display_frozen(self, frozen: bool, at=KEEP) -> None:
         """Whether the panel holds its frame (freeze_display), and since when
         (wall clock) when given."""
