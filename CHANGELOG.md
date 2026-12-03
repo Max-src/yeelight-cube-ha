@@ -3,15 +3,16 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.2.0] - 2026-12-04
 
 ### Added
-- **Text that scrolls one way ([#16](https://github.com/Max-src/yeelight-cube-ha/issues/16)).** The new
+- **Text that scrolls one way ([#16](https://github.com/Max-src/yeelight-cube-ha/issues/16), asked for by
+  roofuskit).** The new
   "Text scroll: Style" setting has three choices: **Bounce**, the default, where a text wider than the lamp goes
   back and forth as before; **Loop**, where it always scrolls right to left and comes back from the right after a
   3-column gap, like a news ticker; and **Loop after exit**, where it scrolls right to left until its last letter
   has left, then comes back in from the right edge. Both loops run at an even pace; on a Cube Matrix they run over
-  its Matrix modules.
+  its Matrix modules. The Gradient card's gallery previews follow the style chosen.
 
 ### Fixed
 - **Scrolling text no longer gets a Cube Lite stuck so quickly.** The lamp now gets exactly one frame per scroll
