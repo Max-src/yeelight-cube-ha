@@ -167,15 +167,15 @@ class ControlEntityTests(unittest.TestCase):
         spec = {s.unique_suffix: s for s in SELECT["SETTING_SELECTS"]}
         light = make_light(_font="fat", set_font=AsyncMock())
         font = SELECT["CubeSettingSelect"](light, None, spec["font_select"])
-        self.assertEqual(font.options, ["Basic", "Fat", "Italic", "Native"])
+        self.assertEqual(font.options, ["Basic", "Fat", "Native", "Comic", "Clear", "Bold", "Compact", "Tiny", "Thumb", "Micro", "Wide", "Soft"])
         self.assertEqual(font.current_option, "Fat")
-        asyncio.run(font.async_select_option("Italic"))
-        light.set_font.assert_awaited_once_with("italic")
+        asyncio.run(font.async_select_option("Comic"))
+        light.set_font.assert_awaited_once_with("comic")
         # An unknown value shows the default; an unknown option is refused.
         light._font = "gone"
         self.assertEqual(font.current_option, "Basic")
         with self.assertRaises(ValueError) as refused:
-            asyncio.run(font.async_select_option("Comic"))
+            asyncio.run(font.async_select_option("Gothic"))
         self.assertEqual("unknown_option", refused.exception.translation_key)
 
     def test_a_dropdown_never_drops_a_change_because_the_lamp_is_off(self):

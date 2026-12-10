@@ -10,6 +10,8 @@
         "build:lit": "node scripts/build-lit.mjs",
         "check": "node scripts/check.mjs",
         "check:quick": "node scripts/check.mjs --quick",
+        "test:py": "node scripts/python-tests.mjs",
+        "test:browser": "node scripts/browser-checks.mjs",
         "lint": "ruff check . && eslint ."
     },
     "devDependencies": {

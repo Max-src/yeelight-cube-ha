@@ -324,6 +324,9 @@
         "set_font": {
             "service": "mdi:format-font"
         },
+        "set_scroll_style": {
+            "service": "mdi:arrow-left-right"
+        },
         "set_alignment": {
             "service": "mdi:format-align-center"
         },

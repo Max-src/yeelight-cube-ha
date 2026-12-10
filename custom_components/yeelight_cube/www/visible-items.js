@@ -16,6 +16,7 @@ export const VISIBILITY_KEYS = Object.freeze({
   clockStyles: { visible: "visible_styles", hidden: "hidden_styles" },
   colorModes: { visible: "visible_color_modes", hidden: "hidden_color_modes" },
   gradientModes: { visible: "visible_modes", hidden: "hidden_modes" },
+  fonts: { visible: "visible_fonts", hidden: "hidden_fonts" },
   effects: { visible: "visible_effects", hidden: "hidden_effects" },
   pixelArts: { visible: "visible_pixel_arts", hidden: "hidden_pixel_arts" },
 });

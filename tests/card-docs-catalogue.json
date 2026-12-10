@@ -404,14 +404,15 @@
         }
     },
     "gradient": {
-        "title": "Gradient",
+        "title": "Text",
         "variations": {
             "overview": {
                 "title": "Mode buttons, active mode and a rectangle angle control",
                 "config": {
                     "style_selector_style": "filled",
                     "show_active_mode_label": true,
-                    "rotary_unified_style": "rectangle"
+                    "rotary_unified_style": "rectangle",
+                    "show_font_selector": false
                 }
             },
             "chips": {
@@ -423,7 +424,7 @@
                 }
             },
             "dark": {
-                "title": "Dark theme: dropdown, wheel and panel tabs",
+                "title": "Dark theme: dropdowns, wheel and panel tabs",
                 "dark": true,
                 "config": {
                     "style_selector_style": "dropdown",
@@ -435,8 +436,9 @@
         "editors": {
             "global": "Global Settings",
             "preview_appearance": "Preview Appearance",
-            "label": "Active Mode Label",
-            "mode": "Mode Selector",
+            "text": "Text",
+            "label": "Active Mode and Font Label",
+            "mode": "Color Mode and Font Selector",
             "panel": "Apply to Whole Panel",
             "angle": "Angle Selector"
         }

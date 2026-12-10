@@ -526,21 +526,20 @@ const _CLOCK_FONT = {
   " ": [],
 };
 
+// A glyph's width: up to its last column, holes included (as in ").
 function _clockGlyphWidth(glyph) {
-  return new Set(glyph.map((p) => p % 20)).size;
+  return glyph.length ? Math.max(...glyph.map((p) => p % 20)) + 1 : 0;
 }
 
 // Columns the cursor advances after a character.  Mirrors layout.char_advance:
-// monospace fonts (the lamp's own "native" clock font) use a fixed advance with
-// per-char overrides; otherwise proportional (glyph width + 1 gap).
+// a font's monospace characters (the "native" clock digits) use its fixed
+// advance; every other character its glyph width + 1 gap.
 function _clockCharAdvance(letter, glyph, metrics) {
-  if (metrics && metrics.monospace) {
-    const ov = metrics.advance_overrides || {};
-    return Object.prototype.hasOwnProperty.call(ov, letter)
-      ? ov[letter]
-      : (metrics.advance ?? 4);
+  const width = _clockGlyphWidth(glyph || []);
+  if (metrics && metrics.monospace && (metrics.monospace_chars || "").includes(letter)) {
+    return Math.max(metrics.advance ?? 4, width + 1);
   }
-  return _clockGlyphWidth(glyph) + 1;
+  return width + 1;
 }
 
 function _clockGradientColor(palette, factor) {

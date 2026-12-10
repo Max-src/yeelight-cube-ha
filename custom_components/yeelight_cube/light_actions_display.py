@@ -21,12 +21,15 @@ from .const import (
     DEFAULT_MATRIX_DISPLAY_MODE,
     MODE_CLOCK,
     MODE_NATIVE_EFFECT,
+    MODE_RANDOM_COLORS,
+    MODE_REPEATING_COLORS,
     PANEL_FULL_CHAR,
     TEXT_RENDER_MODES,
+    display_mode_name,
 )
 from .effect_catalog import NATIVE_CLOCK_APPLY, NATIVE_CLOCK_EFFECT_ID
 from .errors import invalid
-from .layout import TOTAL_ROWS
+from .layout import FONT_MAPS, TOTAL_ROWS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,8 +44,8 @@ GRADIENT_PREVIEW_MODES = (
     "Radial Gradient",
     "Letter Angle Gradient",
     "Letter Vertical Gradient",
-    "Text Color Sequence",
-    "Panel Color Sequence",
+    MODE_RANDOM_COLORS,
+    MODE_REPEATING_COLORS,
 )
 
 
@@ -138,7 +141,7 @@ class DisplayActionsMixin:
         self._active_pixel_art_name = None
         self._notify("pixel_art")
         # Route every palette change through the display state machine. This
-        # lets Music Flow exit cleanly before Panel Color Sequence activates
+        # lets Music Flow exit cleanly before the text mode activates
         # direct matrix mode and keeps the switch/device state synchronized.
         await self.async_apply_display_mode(update_type="color_change")
 
@@ -187,10 +190,7 @@ class DisplayActionsMixin:
             # A Cube Matrix's Matrix modules only (light_render._text_lanes).
             lanes = self._text_lanes()
             offset = self.text_offset(width, len(lanes) if lanes else columns) if text else 0
-        if mode == "Panel Color Sequence":
-            # The whole panel, whatever the text (as on the lamp).
-            frame = self._panel_sequence_frame(self._text_colors)
-        elif text:
+        if text:
             frame = self._text_mode_frame(
                 mode, text, self._text_colors, self._angle, offset, width, lanes=lanes,
             )
@@ -205,6 +205,26 @@ class DisplayActionsMixin:
             mode: [list(color) for color in self.gradient_preview(mode)]
             for mode in GRADIENT_PREVIEW_MODES
         }
+
+    def font_previews(self) -> dict:
+        """The Gradient card's font tiles: the lamp's text in each font, as
+        the lamp draws it now (its text mode, colors, angle, background and
+        scroll position). The text itself even when the lamp shows the whole
+        panel, so the fonts can be compared."""
+        mode = next(
+            (m for m in (self._mode, self._matrix_mode) if m in GRADIENT_PREVIEW_MODES),
+            "Solid Color",
+        )
+        font, full_panel = self._font, self._full_panel
+        try:
+            self._full_panel = False
+            previews = {}
+            for key in FONT_MAPS:
+                self._font = key
+                previews[key] = [list(color) for color in self.gradient_preview(mode)]
+            return previews
+        finally:
+            self._font, self._full_panel = font, full_panel
 
     def preview_details(self) -> dict:
         """What preview_gradient_modes's event tells besides the previews."""
@@ -271,7 +291,6 @@ class DisplayActionsMixin:
         # starting) or refuse.
         if self.hass is not None:
             self.async_write_ha_state()
-        # (Panel Color Sequence included: the display render colors it.)
         await self.async_apply_display_mode(update_type=update_type)
         # Push the updated state so consumers watching the `text_colors`
         # attribute (e.g. the gradient card's live preview) refresh
@@ -292,6 +311,7 @@ class DisplayActionsMixin:
     async def async_set_display_mode(self, mode: str, full_panel=None) -> None:
         """set_mode: a Matrix render mode or a lamp mode (and full_panel when
         given)."""
+        mode = display_mode_name(mode)
         if full_panel is not None:
             self._full_panel = full_panel
             _LOGGER.debug("[set_mode] Also setting full_panel to %s", full_panel)

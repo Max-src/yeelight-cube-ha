@@ -15,9 +15,13 @@ from homeassistant.helpers import config_validation as cv  # type: ignore
 from .color_utils import hex_to_rgb
 from .const import (
     DEVICE_ORIENTATIONS,
+    SCROLL_STYLES,
     MODE_CLOCK,
     MODE_NATIVE_EFFECT,
     DOMAIN,
+    MATRIX_DISPLAY_MODES,
+    RENAMED_DISPLAY_MODES,
+    display_mode_name,
 )
 from .errors import failed, invalid, invalid_input
 from .image_utils import MAX_IMAGE_B64_LENGTH, image_pixels, image_to_matrix
@@ -58,6 +62,8 @@ def async_register_display_services(hass: HomeAssistant) -> None:
                 "previews": previews,
                 "rows": 5,
                 "cols": target_entity.frame_width,
+                # The font selector's tiles, drawn the same way.
+                "font_previews": target_entity.font_previews(),
                 **target_entity.preview_details(),
             }
         )
@@ -180,6 +186,22 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         handle_set_font,
         schema=vol.Schema({
             vol.Required("font"): vol.In(list(FONT_MAPS.keys())),
+            **LAMP_TARGET_FIELDS,
+        })
+    )
+
+    async def handle_set_scroll_style(service_call):
+        style = service_call.data.get("style")
+        targets = _resolve_entities(service_call, "SET_SCROLL_STYLE")
+
+        await asyncio.gather(*(target.async_set_scroll_style(style) for target in targets))
+
+    hass.services.async_register(
+        DOMAIN,
+        "set_scroll_style",
+        handle_set_scroll_style,
+        schema=vol.Schema({
+            vol.Required("style"): vol.In(list(SCROLL_STYLES)),
             **LAMP_TARGET_FIELDS,
         })
     )
@@ -363,21 +385,11 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         "set_mode",
         handle_set_mode,
         schema=vol.Schema({
-            vol.Required("mode", description="Display mode for text/gradients"): vol.In([
-                MODE_CLOCK,
-                MODE_NATIVE_EFFECT,
-                "Solid Color",
-                "Letter Gradient", 
-                "Column Gradient",
-                "Row Gradient",
-                "Angle Gradient",
-                "Radial Gradient",
-                "Letter Vertical Gradient",
-                "Letter Angle Gradient",
-                "Text Color Sequence",
-                "Panel Color Sequence",
-                "Custom Draw",
-            ]),
+            # (A former mode name: its new one.)
+            vol.Required("mode", description="Display mode for text/gradients"): vol.All(
+                vol.In([MODE_CLOCK, MODE_NATIVE_EFFECT, *MATRIX_DISPLAY_MODES, *RENAMED_DISPLAY_MODES]),
+                display_mode_name,
+            ),
             vol.Optional("full_panel", description="Whether to apply gradients to entire panel (true) or just text areas (false). If provided, sets full_panel and mode in one call."): cv.boolean,
             **LAMP_TARGET_FIELDS,
         })

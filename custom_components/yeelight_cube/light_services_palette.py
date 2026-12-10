@@ -52,8 +52,7 @@ def async_register_palette_services(hass: HomeAssistant) -> None:
         async def _apply_one(target_entity):
             # Copy as tuples (like every other color setter): sharing the
             # stored list would let later color edits change the saved
-            # palette. (Panel Color Sequence included: the display render
-            # colors it.)
+            # palette.
             await target_entity.async_set_text_colors(
                 [tuple(c) for c in palette["colors"]], update_type="pixel_art"
             )

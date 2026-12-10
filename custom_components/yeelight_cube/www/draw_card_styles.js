@@ -255,13 +255,6 @@ export const drawCardStyles = css`
     justify-content: space-between;
   }
 
-  /* The color sections' swatches fill a side card. */
-  .ys-side-card yc-swatches {
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
   .upload-label {
     display: inline-flex;
     align-items: center;

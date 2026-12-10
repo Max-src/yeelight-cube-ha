@@ -40,6 +40,18 @@ class NativeEffectCardTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(RuntimeError, "Offline"):
             await handler(call)
 
+    async def test_scroll_style_is_set_on_every_target(self):
+        # set_scroll_style (the Text card's scroll buttons): every lamp.
+        targets = [light_state(async_set_scroll_style=AsyncMock()) for _ in range(2)]
+        handler = _load_standalone_functions(
+            SERVICES_SOURCE,
+            {"handle_set_scroll_style"},
+            {"asyncio": asyncio, "_resolve_entities": lambda *args: targets},
+        )["handle_set_scroll_style"]
+        await handler(SimpleNamespace(data={"entity_id": ["light.a", "light.b"], "style": "loop_after_exit"}))
+        for target in targets:
+            target.async_set_scroll_style.assert_awaited_once_with("loop_after_exit")
+
     def setUp(self):
         self.target = light_state(
             _native_effect="Ribbon", _native_effect_speed=50,

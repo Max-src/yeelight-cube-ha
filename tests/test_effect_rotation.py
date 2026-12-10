@@ -1290,7 +1290,7 @@ class EffectRotationTransportTests(unittest.IsolatedAsyncioTestCase):
         methods = {
             "async_apply_display_mode", "_native_mode_suppresses", "_retry_limit_blocks",
             "_execute_hardware_op",
-            "_apply_display_mode_internal", "_show_custom_drawing", "_show_panel_sequence",
+            "_apply_display_mode_internal", "_show_custom_drawing",
             "_show_text", "_show_background",
             "_resolve_native_clock_color", "_set_native_mode_brightness",
             "_native_clock_data_bytes", "stop_scroll_timer",

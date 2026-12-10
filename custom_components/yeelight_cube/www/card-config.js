@@ -28,10 +28,10 @@ import { EFFECT_FAMILIES } from "./effect-families.js";
 // Size, Thickness), after the card's own aliases.
 const SLIDER_CARDS = new Set(["clock", "native", "lamp-preview"]);
 
-// The cards whose config names native effects or clock styles (visible and
-// hidden items, item labels): a former name is read as today's
+// The cards whose config names native effects, clock styles or color modes
+// (visible and hidden items, item labels): a former name is read as today's
 // (effect-names.js), and an editor saves today's.
-const NAMED_ITEMS = Object.freeze({ clock: "clock", native: "native" });
+const NAMED_ITEMS = Object.freeze({ clock: "clock", native: "native", gradient: "gradient" });
 
 const OPTION_ALIASES = Object.freeze({
   clock: {

@@ -168,16 +168,35 @@ export function canonicalClockStyleName(name) {
     : name;
 }
 
-/** A card config (`kind`: "native" or "clock") with the effect or clock style
- * names it lists (visible / hidden items, item labels) in today's names; the
- * same object when nothing changes. */
+// const.py RENAMED_DISPLAY_MODES: the Text card's color modes' former names.
+export const DISPLAY_MODE_ALIASES = Object.freeze({
+  "Text Color Sequence": "Random Colors",
+  "Panel Color Sequence": "Repeating Colors",
+});
+
+/** A color mode's name today (const.py display_mode_name). */
+export function canonicalModeName(name) {
+  return typeof name === "string" && hasOwn(DISPLAY_MODE_ALIASES, name)
+    ? DISPLAY_MODE_ALIASES[name]
+    : name;
+}
+
+// Each kind of named item: its names today, and the config keys listing them.
+const NAMED_KINDS = {
+  native: { canonical: canonicalEffectName, keys: ["visible_effects", "hidden_effects"] },
+  clock: {
+    canonical: canonicalClockStyleName,
+    keys: ["visible_styles", "hidden_styles", "hidden_clock_styles"],
+  },
+  gradient: { canonical: canonicalModeName, keys: ["visible_modes", "hidden_modes"] },
+};
+
+/** A card config (`kind`: "native", "clock" or "gradient") with the effect,
+ * clock style or color mode names it lists (visible / hidden items, item
+ * labels) in today's names; the same object when nothing changes. */
 export function withCanonicalNames(config, kind) {
   if (!config || typeof config !== "object") return config;
-  const canonical = kind === "clock" ? canonicalClockStyleName : canonicalEffectName;
-  const keys =
-    kind === "clock"
-      ? ["visible_styles", "hidden_styles", "hidden_clock_styles"]
-      : ["visible_effects", "hidden_effects"];
+  const { canonical, keys } = NAMED_KINDS[kind];
   let result = config;
   for (const key of keys) {
     const names = canonicalNames(config[key], canonical);

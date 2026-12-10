@@ -42,7 +42,7 @@ module.exports = async (t) => {
           await mount(tag, { ...config, entity: "light.b", target_entities: ["light.b", "light.a"] });
           calls.length = 0;
           if (send === "tab")
-            card.shadowRoot.querySelectorAll('.yc-tabs [role="tab"]')[1]?.click();
+            card.shadowRoot.querySelectorAll('.panel-toggle-tabs .yc-tabs [role="tab"]')[1]?.click();
           else if (send === "_applyPalette") await card._applyPalette(0);
           else if (send === "saveColors") await card.saveColors([[0, 0, 255]]);
           else if (send === "handleEffectChange")

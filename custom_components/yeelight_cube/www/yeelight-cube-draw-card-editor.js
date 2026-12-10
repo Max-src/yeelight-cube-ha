@@ -24,7 +24,13 @@ import {
   buttonGroupStyles,
 } from "./button-group-utils.js";
 import { createToggleRow, createSliderRow } from "./form-row-utils.js";
-import { TOOL_CONFIG } from "./draw_card_const.js";
+import {
+  TOOL_CONFIG,
+  COLOR_SECTION_DEFAULTS,
+  COLOR_SECTION_KEYS,
+  PIXEL_ART_GROUP_DEFAULTS,
+  PIXEL_ART_GROUP_KEYS,
+} from "./draw_card_const.js";
 import { defineOnce } from "./card-registration.js";
 import {
   builtinArtKey,
@@ -357,20 +363,8 @@ class YeelightCubeDrawCardEditor extends YeelightEditorMixin(LitElement) {
             ${renderSectionLayoutSettings({
               config: this._config,
               set: (key, value) => this._setOption(key, value),
-              keys: {
-                layout: "palette_card_mode",
-                style: "colors_section_style",
-                border: "colors_card_border",
-                width: "side_card_width",
-                zoom: "side_click_zoom",
-                radius: "colors_item_radius",
-                buttonShape: "colors_button_shape",
-                wrap: "colors_wrap_navigation",
-                overlay: "colors_preview_overlay",
-                tabIcons: "colors_tab_icons",
-                headers: "colors_compact_headers",
-              },
-              defaults: { layout: "side", border: "auto", tabIcons: false, headers: true },
+              keys: COLOR_SECTION_KEYS,
+              defaults: COLOR_SECTION_DEFAULTS,
               styled: ["grouped", "compact"],
             })}
             ${renderSwatchSettings(
@@ -513,20 +507,8 @@ class YeelightCubeDrawCardEditor extends YeelightEditorMixin(LitElement) {
             ${renderSectionLayoutSettings({
               config: this._config,
               set: (key, value) => this._setOption(key, value),
-              keys: {
-                layout: "pixel_art_groups_layout",
-                style: "pixel_art_groups_style",
-                border: "pixel_art_groups_border",
-                width: "pixel_art_groups_width",
-                zoom: "pixel_art_groups_zoom",
-                radius: "pixel_art_groups_radius",
-                buttonShape: "pixel_art_groups_button_shape",
-                wrap: "pixel_art_groups_wrap",
-                overlay: "pixel_art_groups_overlay",
-                tabIcons: "pixel_art_groups_tab_icons",
-                headers: "pixel_art_groups_headers",
-              },
-              defaults: { layout: "tabs", border: "auto", tabIcons: false, headers: true },
+              keys: PIXEL_ART_GROUP_KEYS,
+              defaults: PIXEL_ART_GROUP_DEFAULTS,
               styled: ["grouped", "compact"],
             })}
         `)}

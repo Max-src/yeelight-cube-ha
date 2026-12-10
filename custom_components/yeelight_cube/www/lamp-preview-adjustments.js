@@ -2,7 +2,29 @@
 // effects, change tracking, the compact layout and the adjustment categories
 // in the shared section layouts (<yc-sections>, section-layouts.js). Mixed
 // into YeelightCubeLampPreviewCard.
-import "./section-layouts.js";
+import { sectionLayoutFromConfig } from "./section-layouts.js";
+
+// The adjustment categories' section layout: the option names the editor
+// stores (renderSectionLayoutSettings) and the card reads.
+export const ADJUSTMENT_SECTION_KEYS = Object.freeze({
+  layout: "adjustments_layout",
+  style: "section_style",
+  border: "adjustments_card_border",
+  width: "adjustments_side_width",
+  zoom: "adjustments_click_zoom",
+  radius: "adjustments_item_radius",
+  buttonShape: "adjustments_button_shape",
+  wrap: "adjustments_wrap_navigation",
+  overlay: "adjustments_preview_overlay",
+  tabIcons: "adjustments_tab_icons",
+  headers: "adjustments_compact_headers",
+});
+export const ADJUSTMENT_SECTION_DEFAULTS = Object.freeze({
+  layout: "grouped",
+  border: "none",
+  tabIcons: true,
+  headers: false,
+});
 import {
   EFFECT_NAMES,
   EFFECT_ATTR_MAP,
@@ -270,10 +292,18 @@ export const AdjustmentControlsMixin = (Base) => class extends Base {
   _adjustmentControlsTemplate(effects) {
     const cfg = this.config;
     const sections = this._adjustmentSections(effects);
-    const layout = cfg.adjustments_layout || "grouped";
     const showIndicators = cfg.show_change_indicators ?? true;
-    const border = cfg.adjustments_card_border || "none";
-    const dark = isDarkTheme(this, this._hass);
+    const { layout, options } = sectionLayoutFromConfig(
+      cfg,
+      ADJUSTMENT_SECTION_KEYS,
+      ADJUSTMENT_SECTION_DEFAULTS,
+      {
+        dark: isDarkTheme(this, this._hass),
+        style: this._sectionStyle(),
+        contentStyles: this.constructor.styles,
+        label: "Adjustments",
+      },
+    );
     return html`<yc-sections
       layout=${layout}
       .sections=${sections.map((section) => ({
@@ -285,20 +315,7 @@ export const AdjustmentControlsMixin = (Base) => class extends Base {
         action: (shown) => this._sectionReset(section, shown),
         content: (shown) => this._sectionRows(section, shown),
       }))}
-      .options=${{
-        style: this._sectionStyle(),
-        bordered: border === "always" || (border === "auto" && dark),
-        width: cfg.adjustments_side_width || 100,
-        zoom: cfg.adjustments_click_zoom === "on",
-        radius: cfg.adjustments_item_radius,
-        buttonShape: cfg.adjustments_button_shape || "rounded",
-        wrap: cfg.adjustments_wrap_navigation === true,
-        overlay: cfg.adjustments_preview_overlay === true,
-        contentStyles: this.constructor.styles,
-        tabIcons: cfg.adjustments_tab_icons !== false,
-        headers: cfg.adjustments_compact_headers === true,
-        label: "Adjustments",
-      }}
+      .options=${options}
     ></yc-sections>`;
   }
 

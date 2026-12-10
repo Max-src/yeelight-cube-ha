@@ -84,15 +84,39 @@ const launchBrowser = async () =>
   );
 
 /**
+ * The shard of the section files a run takes (YC_CHECK_SHARD="2/4": the
+ * second of four, scripts/browser-checks.mjs), or null for all of them. The
+ * first file (the page) and the last (its summary: no page error) are in
+ * every shard; the others are dealt out in turn.
+ */
+function checkShard() {
+  const match = /^(\d+)\/(\d+)$/.exec(process.env.YC_CHECK_SHARD || "");
+  if (!match) return null;
+  const [index, count] = [Number(match[1]), Number(match[2])];
+  return index >= 1 && index <= count && count > 1 ? { index, count } : null;
+}
+
+/**
  * Runs the section files of `dir` in name order, each `async (t) => {}`
  * with the shared context `t` (a section may add to it, like the page).
  * The sections share the page, so they always run in order, from the
  * first; `stopAfter` (a file name without .cjs) ends the run after it.
+ * With a shard (checkShard), only its files: `t.shard` says which; a file
+ * left to another shard still applies its exported `fixtures(t)` (the state
+ * later sections rely on), in its place.
  */
 async function runChecks(dir, t, { stopAfter } = {}) {
   const files = fs.readdirSync(dir).filter((file) => file.endsWith(".cjs")).sort();
-  for (const file of files) {
-    await require(path.join(dir, file))(t);
+  const shard = checkShard();
+  const inShard = (i) =>
+    !shard || i === 0 || i === files.length - 1 || (i - 1) % shard.count === shard.index - 1;
+  if (shard) t.shard = { ...shard, files: files.filter((_, i) => inShard(i)).length - 2 };
+  for (const [i, file] of files.entries()) {
+    const check = require(path.join(dir, file));
+    // A section another shard runs: only the state it leaves for the later
+    // ones (its `fixtures`, when it has some).
+    if (!inShard(i)) await check.fixtures?.(t);
+    else await check(t);
     if (file === `${stopAfter}.cjs`) return;
   }
 }

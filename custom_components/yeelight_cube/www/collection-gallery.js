@@ -12,6 +12,12 @@
  *     .active=${key}                    // the item the lamp shows (or null)
  *     .model=${this._controls}          // mode-controls model: favourites
  *     .revealKey=${key}                 // turn to this item once (optional)
+ *     .memory=${this._galleryMemory(k)} // where the gallery keeps its view
+ *                                       //   (page, carousel or wheel item,
+ *                                       //   search) while it is not shown:
+ *                                       //   a section layout's tab switched
+ *                                       //   away and back (optional; card-
+ *                                       //   base.js _galleryMemory)
  *     heading="Clock style"             // title above the items (optional)
  *     searchLabel="Search clock modes"
  *     emptyLabel="No palettes yet."     // shown when there are no items
@@ -365,6 +371,7 @@ class YcCollectionGallery extends LitElement {
     active: {},
     model: { attribute: false },
     revealKey: { attribute: false },
+    memory: { attribute: false },
     heading: {},
     searchLabel: {},
     emptyLabel: {},
@@ -474,6 +481,19 @@ class YcCollectionGallery extends LitElement {
   }
 
   willUpdate(changed) {
+    // Its view as it was left (a gallery drawn again, or shown for another
+    // section): the page, item and search; only an item made active since
+    // turns to its page.
+    // A memory not used yet (another collection in the same gallery): its
+    // first view, as a new gallery's.
+    if (changed.has("memory") && (this.memory?.view || changed.get("memory"))) {
+      const view = this.memory?.view || { page: 0, index: null, query: "" };
+      this.page = view.page;
+      this.index = view.index;
+      this.query = view.query;
+      this._signature = view.signature;
+      this._lastActive = view.lastActive;
+    }
     if (changed.has("revealKey") && this.revealKey != null)
       this.updateComplete.then(() => this.reveal(this.revealKey));
     if (changed.has("filter") && this._revealAfterFilter != null) {
@@ -694,6 +714,14 @@ class YcCollectionGallery extends LitElement {
   }
 
   updated() {
+    if (this.memory)
+      this.memory.view = {
+        page: this.page,
+        index: this.index,
+        query: this.query,
+        signature: this._signature,
+        lastActive: this._lastActive,
+      };
     if (this.model !== this._subscribed) {
       this._subscribed?.listeners.delete(this._refresh);
       this._refresh ||= () => this.requestUpdate();

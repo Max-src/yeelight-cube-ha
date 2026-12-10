@@ -119,6 +119,17 @@ export const YeelightCardMixin = (Base) =>
       this._commands = new CardCommandController(() => this._commandsChanged());
     }
 
+    /**
+     * A gallery's memory (<yc-collection-gallery .memory>), one per `key`
+     * for the card's life: its page, item and search come back when it is
+     * drawn again (a section layout's tab switched away and back).
+     */
+    _galleryMemory(key) {
+      const memories = (this.__galleryMemories ||= new Map());
+      if (!memories.has(key)) memories.set(key, {});
+      return memories.get(key);
+    }
+
     /** Called when the command queue's busy/error state changes. */
     _commandsChanged() {}
 

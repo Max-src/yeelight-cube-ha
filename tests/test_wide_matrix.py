@@ -148,8 +148,8 @@ class TextTests(unittest.TestCase):
                 expected[(4 - row) * width + lanes[len(lanes) - 1 - lanes.index(col)]] = rgb
         self.assertEqual(expected, shown(flipped))
 
-    def test_panel_color_sequence_fills_the_whole_frame(self):
-        light = light_on(matrix("2,2,2,2,3"), _mode="Panel Color Sequence",
+    def test_repeating_colors_fill_the_whole_frame_on_the_whole_panel(self):
+        light = light_on(matrix("2,2,2,2,3"), _mode="Repeating Colors", _full_panel=True,
                          _text_colors=[(255, 0, 0), (0, 0, 255)])
         run(light._apply_display_mode_internal())
         frame = shown(light)

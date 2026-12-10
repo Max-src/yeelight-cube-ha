@@ -98,3 +98,45 @@ export const TOOL_CONFIG = {
     title: "Rotate the drawing area: landscape, or vertical for a lamp standing on its end",
   },
 };
+
+// The Draw card's two section layouts (<yc-sections>): its color sections
+// and its pixel-art collections. The option names the editor stores
+// (renderSectionLayoutSettings) and the card reads (sectionLayoutFromConfig).
+export const COLOR_SECTION_KEYS = Object.freeze({
+  layout: "palette_card_mode",
+  style: "colors_section_style",
+  border: "colors_card_border",
+  width: "side_card_width",
+  zoom: "side_click_zoom",
+  radius: "colors_item_radius",
+  buttonShape: "colors_button_shape",
+  wrap: "colors_wrap_navigation",
+  overlay: "colors_preview_overlay",
+  tabIcons: "colors_tab_icons",
+  headers: "colors_compact_headers",
+});
+export const COLOR_SECTION_DEFAULTS = Object.freeze({
+  layout: "side",
+  border: "auto",
+  tabIcons: false,
+  headers: true,
+});
+export const PIXEL_ART_GROUP_KEYS = Object.freeze({
+  layout: "pixel_art_groups_layout",
+  style: "pixel_art_groups_style",
+  border: "pixel_art_groups_border",
+  width: "pixel_art_groups_width",
+  zoom: "pixel_art_groups_zoom",
+  radius: "pixel_art_groups_radius",
+  buttonShape: "pixel_art_groups_button_shape",
+  wrap: "pixel_art_groups_wrap",
+  overlay: "pixel_art_groups_overlay",
+  tabIcons: "pixel_art_groups_tab_icons",
+  headers: "pixel_art_groups_headers",
+});
+export const PIXEL_ART_GROUP_DEFAULTS = Object.freeze({
+  layout: "tabs",
+  border: "auto",
+  tabIcons: false,
+  headers: true,
+});

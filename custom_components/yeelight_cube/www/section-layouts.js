@@ -66,6 +66,40 @@ const SECTION_LAYOUTS = Object.freeze([
   "compact",
 ]);
 
+/**
+ * A card's section layout and its <yc-sections> options from its config:
+ * one reading for every card, under the option names its editor stores
+ * (the `keys` and `defaults` it gives renderSectionLayoutSettings,
+ * section-layout-settings.js).
+ *
+ *   const { layout, options } = sectionLayoutFromConfig(config, keys, defaults, {
+ *     dark,       // the theme is dark (border "auto")
+ *     ...extra,   // more options (label, emptyLabel, contentStyles...)
+ *   });
+ */
+export function sectionLayoutFromConfig(config, keys, defaults = {}, { dark = false, ...extra } = {}) {
+  const cfg = config || {};
+  const border = cfg[keys.border] || defaults.border || "none";
+  // A switch: on unless switched off (default on), or only when switched on.
+  const flag = (key, on) => (on ? cfg[key] !== false : cfg[key] === true);
+  return {
+    layout: SECTION_LAYOUTS.includes(cfg[keys.layout]) ? cfg[keys.layout] : defaults.layout,
+    options: {
+      style: cfg[keys.style] || defaults.style || "subtle",
+      bordered: border === "always" || (border === "auto" && dark),
+      width: cfg[keys.width] || 100,
+      zoom: cfg[keys.zoom] === "on",
+      radius: cfg[keys.radius],
+      buttonShape: cfg[keys.buttonShape] || "rounded",
+      wrap: cfg[keys.wrap] === true,
+      overlay: cfg[keys.overlay] === true,
+      tabIcons: flag(keys.tabIcons, defaults.tabIcons === true),
+      headers: flag(keys.headers, defaults.headers === true),
+      ...extra,
+    },
+  };
+}
+
 // The half-wheel of the radial layout (viewBox units).
 const WHEEL = { cx: 0, cy: 80, outer: 70, inner: 36 };
 
@@ -563,7 +597,9 @@ export const sectionLayoutStyles = `
     padding: 10px;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    /* Each section's content fills the card's width (a gallery, swatches,
+       a selector in its own wrapper), as in every other layout. */
+    align-items: stretch;
     width: var(--ys-side-width, 100%);
     flex-shrink: 0;
     box-sizing: border-box;

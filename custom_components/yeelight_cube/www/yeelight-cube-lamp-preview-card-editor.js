@@ -20,6 +20,10 @@ import {
 } from "./form-row-utils.js";
 import { renderLightSliderSettings } from "./slider-settings-ui.js";
 import { renderSectionLayoutSettings } from "./section-layout-settings.js";
+import {
+  ADJUSTMENT_SECTION_DEFAULTS,
+  ADJUSTMENT_SECTION_KEYS,
+} from "./lamp-preview-adjustments.js";
 import { normalizeCardOptions } from "./card-config.js";
 import { defineOnce } from "./card-registration.js";
 
@@ -152,25 +156,8 @@ class YeelightCubeLampPreviewCardEditor extends YeelightEditorMixin(LitElement) 
                     ${renderSectionLayoutSettings({
                       config: cfg,
                       set: (key, value) => this._setOption(key, value),
-                      keys: {
-                        layout: "adjustments_layout",
-                        style: "section_style",
-                        border: "adjustments_card_border",
-                        width: "adjustments_side_width",
-                        zoom: "adjustments_click_zoom",
-                        radius: "adjustments_item_radius",
-                        buttonShape: "adjustments_button_shape",
-                        wrap: "adjustments_wrap_navigation",
-                        overlay: "adjustments_preview_overlay",
-                        tabIcons: "adjustments_tab_icons",
-                        headers: "adjustments_compact_headers",
-                      },
-                      defaults: {
-                        layout: "grouped",
-                        border: "none",
-                        tabIcons: true,
-                        headers: false,
-                      },
+                      keys: ADJUSTMENT_SECTION_KEYS,
+                      defaults: ADJUSTMENT_SECTION_DEFAULTS,
                       // The rows' style: every layout with its own rows.
                       styled: ["compact", "tabs", "grouped", "radial", "categories"],
                     })}

@@ -22,15 +22,17 @@ const MODE_LABELS = {
   "Radial Gradient": "Radial Grad",
   "Letter Vertical Gradient": "Letter Vert",
   "Letter Angle Gradient": "Letter Angle",
-  "Text Color Sequence": "Color Seq",
-  "Panel Color Sequence": "Panel Seq",
+  "Random Colors": "Random",
+  "Repeating Colors": "Repeating",
 };
 
 export const ModeSelectorMixin = (Base) => class extends Base {
   /** The shared gallery, declared like on the Clock and Native cards. */
   _galleryTemplate() {
     return html`<yc-collection-gallery
+      class="mode-gallery"
       .config=${this.config}
+      .memory=${this._galleryMemory("modes")}
       .items=${this._galleryItems()}
       .active=${this._getCurrentMode()}
       searchLabel="Search modes"
@@ -46,7 +48,13 @@ export const ModeSelectorMixin = (Base) => class extends Base {
    * swatches follow it live while the card's renders wait).
    */
   _refreshGallery(angle) {
-    const gallery = this.shadowRoot?.querySelector("yc-collection-gallery");
+    // The modes' gallery (the font selector has its own); grouped as
+    // Preview Hover, it is drawn in that layout's own shadow root.
+    const selector = "yc-collection-gallery.mode-gallery";
+    const root = this.shadowRoot;
+    const gallery =
+      root?.querySelector(selector) ??
+      root?.querySelector("yc-preview-hover")?.shadowRoot?.querySelector(selector);
     if (!gallery) return;
     gallery.config = this.config;
     gallery.items = this._galleryItems(angle);
@@ -99,10 +107,10 @@ export const ModeSelectorMixin = (Base) => class extends Base {
       });
   }
 
-  // A chip's swatch: Text Color Sequence as a pie of up to 4 colors (its
+  // A chip's swatch: Random Colors as a pie of up to 4 colors (its
   // randomness), every other mode as its gradient.
   _modeSwatch(mode, colors, angle) {
-    if (mode !== "Text Color Sequence")
+    if (mode !== "Random Colors")
       return this.getModeGradientColors(mode, colors, angle);
     const stops = colors.slice(0, 4);
     while (stops.length < 4) stops.push(stops[stops.length - 1] || [200, 200, 200]);
@@ -210,8 +218,10 @@ export const ModeSelectorMixin = (Base) => class extends Base {
     ).subscribe(this._primaryEntity(), () => {
       if (!this.isConnected) return;
 
-      // New previews: the gallery repaints them in place.
+      // New previews: the gallery repaints them in place; the font tiles
+      // with the card.
       this._refreshGallery();
+      if (this._fontTilesShown?.()) this._renderCard();
       // The matrix angle control can show the text from the same previews.
       if (this.config?.matrix_rotary_text_preview === true) this._renderCard();
     });
@@ -363,7 +373,7 @@ export const ModeSelectorMixin = (Base) => class extends Base {
           ", ",
         )})`;
 
-      case "Text Color Sequence":
+      case "Random Colors":
         // Random/shuffled colors - create discrete color blocks that fill the button
         if (colors.length === 1) return rgbToCss(colors[0]);
 
@@ -390,8 +400,8 @@ export const ModeSelectorMixin = (Base) => class extends Base {
         // Combine both to create a grid effect
         return verticalStripes;
 
-      case "Panel Color Sequence":
-        // The colors one module after another, as on the lamp: stripes in
+      case "Repeating Colors":
+        // The colors one pixel after another, as on the lamp: stripes in
         // order, repeating.
         return `repeating-linear-gradient(90deg, ${colors
           .map((color, i) => `${rgbToCss(color)} ${i * 6}px ${(i + 1) * 6}px`)

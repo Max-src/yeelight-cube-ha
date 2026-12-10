@@ -68,12 +68,29 @@ export class GradientPreviewStore {
     return subscription.ready;
   }
 
+  /**
+   * Ask the backend for the lamp's previews (they arrive as an event).
+   * Asked again before the request is sent: the same one. Asked once it is
+   * on its way (the backend may have read the lamp already): one more
+   * request follows it, so the previews are never older than the last
+   * change asked about.
+   */
   request(hass, entityId) {
-    if (this.requests.has(entityId)) return this.requests.get(entityId);
+    const current = this.requests.get(entityId);
+    if (current) {
+      if (!current.sent) return current;
+      if (!current.again)
+        current.again = current.then(
+          () => this.request(hass, entityId),
+          () => this.request(hass, entityId),
+        );
+      return current.again;
+    }
     const request = this.connect()
       .then(() => {
         if (!this.listeners.has(entityId)) return;
         this.cache(entityId).timestamp = Date.now();
+        request.sent = true;
         return hass.callService("yeelight_cube", "preview_gradient_modes", {
           entity_id: entityId,
         });

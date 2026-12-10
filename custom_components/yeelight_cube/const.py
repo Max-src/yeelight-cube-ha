@@ -47,6 +47,23 @@ LAMP_MODES = (MODE_CLOCK, MODE_NATIVE_EFFECT)
 ROTATION_KIND_MODES = {"clock": MODE_CLOCK, "native": MODE_NATIVE_EFFECT}
 
 CONTENT_MODES = ("Matrix", MODE_CLOCK, MODE_NATIVE_EFFECT, "Music Flow")
+# The colors in a random order over the text's pixels (or the whole panel).
+MODE_RANDOM_COLORS = "Random Colors"
+# The colors one after another over the panel's pixels, repeated: a regular
+# pattern the text shows (or the whole panel).
+MODE_REPEATING_COLORS = "Repeating Colors"
+# Their former names, still taken (actions, saved states, restored lamps).
+RENAMED_DISPLAY_MODES = {
+    "Text Color Sequence": MODE_RANDOM_COLORS,
+    "Panel Color Sequence": MODE_REPEATING_COLORS,
+}
+
+
+def display_mode_name(mode):
+    """A display mode's current name (a former one: its new name)."""
+    return RENAMED_DISPLAY_MODES.get(mode, mode)
+
+
 MATRIX_DISPLAY_MODES = (
     "Solid Color",
     "Letter Gradient",
@@ -56,8 +73,8 @@ MATRIX_DISPLAY_MODES = (
     "Radial Gradient",
     "Letter Vertical Gradient",
     "Letter Angle Gradient",
-    "Text Color Sequence",
-    "Panel Color Sequence",
+    MODE_RANDOM_COLORS,
+    MODE_REPEATING_COLORS,
     "Custom Draw",
 )
 DEFAULT_MATRIX_DISPLAY_MODE = "Solid Color"

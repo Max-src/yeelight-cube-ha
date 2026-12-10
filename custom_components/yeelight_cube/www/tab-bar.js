@@ -14,8 +14,22 @@ import { html, nothing } from "./lib/lit-all.js";
  * @param {string} [p.shape] - "rounded" (default), "round" or "square"
  * @param {string} [p.label] - what the tabs choose, for assistive technology
  * @param {string} [p.className] - extra classes on the bar
+ * @param {string} [p.content] - what each tab shows, as the action buttons
+ *   (action-button-utils.js actionButtonContentChoices): "icon_text"
+ *   (default), "icon" (the label then names it for assistive technology and
+ *   in its tooltip) or "text"
  */
-export function tabBar({ tabs, active, onSelect, shape = "rounded", label, className = "" }) {
+export function tabBar({
+  tabs,
+  active,
+  onSelect,
+  shape = "rounded",
+  label,
+  className = "",
+  content = "icon_text",
+}) {
+  const icons = content !== "text";
+  const iconsOnly = content === "icon" && tabs.every((tab) => tab.icon);
   const index = Math.max(0, tabs.findIndex((tab) => tab.key === active));
   // Arrow keys, Home and End move between the tabs (and select them).
   const onKeyDown = (event) => {
@@ -34,7 +48,7 @@ export function tabBar({ tabs, active, onSelect, shape = "rounded", label, class
     event.currentTarget.querySelectorAll('[role="tab"]')[next]?.focus();
   };
   return html`<div
-    class="yc-tabs ${className}"
+    class="yc-tabs${iconsOnly ? " yc-tabs-icons-only" : ""} ${className}"
     role="tablist"
     aria-label=${label || nothing}
     data-shape=${shape}
@@ -53,7 +67,7 @@ export function tabBar({ tabs, active, onSelect, shape = "rounded", label, class
         data-tab=${tab.key}
         @click=${() => onSelect(tab.key)}
       >
-        ${tab.icon ? html`<span class="yc-tab-icon">${tab.icon}</span>` : nothing}
+        ${icons && tab.icon ? html`<span class="yc-tab-icon">${tab.icon}</span>` : nothing}
         <span class="yc-tab-label">${tab.label}</span>${tab.extra ?? nothing}
       </button>`,
     )}
@@ -112,6 +126,15 @@ export const tabBarStyles = `
   .yc-tab-label {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Icons only: the label stays for assistive technology. */
+  .yc-tabs-icons-only .yc-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .yc-tab:hover:not(.active) {
     color: var(--primary-text-color, #444);

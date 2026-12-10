@@ -17,7 +17,7 @@ withBrowser(({ browser, server }) =>
     SLIDER_STYLES: ["slider", "bar", "wheel", "matrix", "rotary", "capsule"],
     lamp: "yeelight-cube-lamp-preview-card",
     draw: "yeelight-cube-draw-card",
-    gradient: "yeelight-cube-gradient-card",
+    gradient: "yeelight-cube-text-card",
   })
 ).catch((error) => {
   console.error(error);

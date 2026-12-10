@@ -3,8 +3,14 @@
 const assert = require("node:assert/strict");
 
 module.exports = async (t) => {
-  const { errors, SLIDER_STYLES } = t;
+  const { errors, SLIDER_STYLES, shard } = t;
   assert.deepEqual(errors, []);
+  // One shard of the run (scripts/browser-checks.mjs): its own checks passed;
+  // the whole list is told by a full run.
+  if (shard) {
+    console.log(`PASS card events shard ${shard.index}/${shard.count}: ${shard.files} check files, no page error`);
+    return;
+  }
   console.log(
     `PASS delegated events: ${SLIDER_STYLES.length} slider styles, orientation x2, clock/native sliders, draw gallery, gradient capsule, wheel drag (lamp updates wait), mode gallery and the shared tab bar (mouse, keys, Draw keeps its tab) (strict CSP, no inline handlers); hostile names inert in 4 palette + 4 pixel-art modes and clock presets`,
   );
@@ -13,6 +19,9 @@ module.exports = async (t) => {
   );
   console.log(
     "PASS shared action button (Lit): 18 style x content looks, swatch / fill / busy / round, labels stay text, toggles and radio groups (one tab stop, arrows), export / import status",
+  );
+  console.log(
+    "PASS Text card (formerly Gradient, both types): font tiles (Font Characters sensor until the backend's), fits or scrolls, a pick shown at once and sent, a hint without a text, hidden by its switch, its editor section; the text box (sent once, kept until reported, the lamp back to its text from a clock); color modes and fonts grouped in the shared section layouts (tabs, dropdown); the scroll style (three icons, sent, dimmed or hidden while the text fits, icons only)",
   );
   console.log(
     "PASS quick picks on Clock, Native and Gradient (like Palette): the gallery and sliders stay live, the latest pick is highlighted at once and wins, the ones in between are never sent",

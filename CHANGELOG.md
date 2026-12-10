@@ -3,6 +3,66 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **A new Comic font**: casual and rounded, in the spirit of Comic Sans, drawn for the lamp's 5 rows. Its signs come
+  from [Tiny5](https://github.com/Gissio/font_Tiny5) by Stefan Schmidt (SIL Open Font License 1.1).
+- **A new Clear font**: four columns wide with rounded letters, a little wider than Basic and very easy to read.
+  It is [4x5-Font](https://github.com/tompreston/4x5-Font) by Thomas Preston (MIT License).
+- **A new Bold font**: two-pixel strokes with real small letters (Fat has capitals only). It is Tiny5 Duo by Stefan
+  Schmidt (SIL Open Font License 1.1).
+- **Six more fonts to choose from:** Compact, Tiny, Thumb, Micro, Wide and Soft, adapted from
+  open-licence pixel fonts (credits in the README and LICENSE-fonts.txt).
+- **Pick the font from the Text card.** Next to the color modes, a Font tab shows every font with your text in it, as
+  the lamp would show it (its color mode, colors, angle, alignment and scroll position), and tells you whether the text
+  fits the lamp or will scroll. One click sets it on every lamp of the card. The color modes and the fonts share one
+  selector in the card's editor (**Color Mode and Font Selector**): one layout and its settings (size, pagination...)
+  for both, grouped in tabs, a dropdown, a carousel or any other section layout of the cards. Choose which modes and
+  fonts appear and in what order, or hide the modes, the fonts or the whole selector. The active mode label now names the
+  font too.
+- **Type the lamp's text in the Text card.** Press Enter or **Show**: the lamp shows it, also when it was showing its
+  clock, an effect or a drawing. The box can be hidden in the card's editor (**Text**).
+- **Choose how the text scrolls from the Text card:** Bounce, Loop or Loop after exit, each with its own icon. The
+  buttons are dimmed with a note while the text fits the lamp (or shown only while it scrolls), and can show icons,
+  text or both. A new `yeelight_cube.set_scroll_style` action does the same in automations.
+
+### Changed
+- **Two color modes renamed after what they do, and Repeating Colors now colors the text.** Text Color Sequence is now
+  **Random Colors** (the colors in a random order) and Panel Color Sequence is now **Repeating Colors** (the colors
+  one pixel after another, a regular pattern). Repeating Colors always filled the whole panel; it now draws the text in
+  its pattern, and fills the whole panel with **Apply to Whole Panel**, like every other mode. The former names still
+  work in actions, saved states and card settings.
+- **Random Colors and Repeating Colors keep their colors on the letters while the text scrolls.** Random Colors drew new
+  colors at every scroll step (and at a brightness change); it now keeps them until the text or the colors change.
+  Repeating Colors' pattern stayed in place while the letters moved over it; it now moves with them.
+- **A section's gallery keeps its page.** Switching a card's tabs (or any other section layout) away and back no longer
+  sends a gallery back to the active item's page; it turns there only when another item became active meanwhile.
+- **The Gradient card is now the Text card** (`custom:yeelight-cube-text-card`), the card for everything about the
+  lamp's text. Dashboards with `custom:yeelight-cube-gradient-card` keep working; saving the card in its editor moves
+  it to the new name.
+
+### Removed
+- **The Italic font.** Lamps that were set to Italic go back to Basic.
+
+### Fixed
+- **Even spacing in the Native font.** Native gave every character the width of a clock digit, so narrow letters had
+  wide gaps after them ("Hel l o") and wide ones (M, W, #, @ ...) ran into the next character. Now only its digits
+  keep that width; every other character is spaced as in Basic. The clock looks exactly as before.
+- **Characters that drew nothing:** `$` in Basic and Native, `$` and `&` in Fat.
+- **The Fat font's thin letters are bold again.** M, N, W, X, Y, T and 1 are redrawn with the same two-pixel strokes
+  as the other Fat letters (M and W are now 7 columns wide, N and T 6).
+- **The previews follow the lamp at once.** A color mode or a font picked in the Text card redraws the other's
+  previews straight away, and a change made while previews were on their way is no longer missed.
+- **Fat letters no longer look like digits:** C, G, O, Q and S have rounded corners, so O, S and G no longer look
+  the same as 0, 5 and 6.
+- **Wrong signs in Fat:** `}` and `"` were copies of `>` and `'`, and `>` was drawn as a brace.
+- **`m` in Basic and Native** was a row shorter than the other small letters.
+- **A double quote (") no longer touches the next character** in the Basic font.
+- **Clearer letters:** M, W and e in Basic and Native; M, W, m, w, a and Y in Clear; m and w in Thumb, Compact and
+  Tiny (and o and r in Tiny); n in Comic; 7 and L in Wide. Fat's brackets `< > [ ] { }` are bold like its letters.
+  Bold's W, m and w are a column narrower, and Micro's digits all have the same width.
+
 ## [2.2.0] - 2026-12-04
 
 ### Added

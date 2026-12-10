@@ -29,7 +29,7 @@ clock, play effects, apply gradients, palettes and color effects, and more. Ever
 
 [![Lamp preview, gradients and palette cards](images/Cards/generated/overview-colors.png)](#lovelace-cards)
 
-[Preview](#preview-card) / [Gradients](#gradient-card) / [Palettes](#palettes-card) / [Colors](#colors-card)
+[Preview](#preview-card) / [Text](#text-card) / [Palettes](#palettes-card) / [Colors](#colors-card)
 
 </details>
 
@@ -52,7 +52,7 @@ These overviews use generated screenshots of the actual cards with example data.
 | Play native animations | [Native Effects Card](#native-effects-card) |
 | React to room sound with the lamp's microphone | [Music Flow: use the device's select controls](#music-flow) |
 | Draw pixel art or choose from 68 bundled official drawings | [Draw Card](#draw-card) |
-| Show scrolling text, palettes and gradients | [Colors](#colors-card) / [Palettes](#palettes-card) / [Gradient](#gradient-card) |
+| Type a scrolling text, pick its font, colors and gradients | [Text](#text-card) / [Colors](#colors-card) / [Palettes](#palettes-card) |
 | Preview the lamp live and adjust its brightness and colors | [Preview Card](#preview-card) |
 | Use the lamp's buttons in automations and restore the display after a press | [Matter and buttons (optional)](docs/MATTER.md) |
 | Drive a Cube Matrix of 1 to 8 modules (Matrix, Panel, Spot) and set its modules from the Preview card | [Cube Matrix](#cube-matrix) / [Modules section](#matrix-modules) |
@@ -706,11 +706,17 @@ Your color palettes: apply one with a click, rename, delete, reorder, import and
 
 ---
 
+<a id="text-card"></a>
 <a id="gradient-card"></a>
 
-### 🌈 Gradient Card (`custom:yeelight-cube-gradient-card`)
+### 🌈 Text Card (`custom:yeelight-cube-text-card`)
 
-Pick a gradient or color mode, with live previews of each, and set its angle.
+Type the text the lamp shows, pick its font and its gradient or color mode, with live previews of each, and set its
+angle. Every preview is what the lamp shows: your text, colors, angle, alignment and background, drawn by the
+integration.
+
+> **Formerly the Gradient Card.** Dashboards with `custom:yeelight-cube-gradient-card` keep working; saving the card in
+> its editor moves it to the new name.
 
 <details>
 <summary>View card variations</summary>
@@ -718,9 +724,9 @@ Pick a gradient or color mode, with live previews of each, and set its angle.
 <!-- card-docs:gradient:variations:start -->
 <table>
   <tr>
-    <td valign="top"><img src="images/Cards/generated/gradient-overview.png" alt="Gradient - Mode buttons, active mode and a rectangle angle control" width="280"><br>Mode buttons, active mode and a rectangle angle control</td>
-    <td valign="top"><img src="images/Cards/generated/gradient-chips.png" alt="Gradient - Chips with live gradient swatches and a compass" width="280"><br>Chips with live gradient swatches and a compass</td>
-    <td valign="top"><img src="images/Cards/generated/gradient-dark.png" alt="Gradient - Dark theme: dropdown, wheel and panel tabs" width="280"><br>Dark theme: dropdown, wheel and panel tabs</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-overview.png" alt="Text - Mode buttons, active mode and a rectangle angle control" width="280"><br>Mode buttons, active mode and a rectangle angle control</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-chips.png" alt="Text - Chips with live gradient swatches and a compass" width="280"><br>Chips with live gradient swatches and a compass</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-dark.png" alt="Text - Dark theme: dropdowns, wheel and panel tabs" width="280"><br>Dark theme: dropdowns, wheel and panel tabs</td>
   </tr>
 </table>
 <!-- card-docs:gradient:variations:end -->
@@ -732,14 +738,16 @@ Pick a gradient or color mode, with live previews of each, and set its angle.
 | Feature | Description |
 | :-- | :-- |
 | **Multi-entity support** | Control multiple lamps at the same time |
-| **Unified mode selector** | Every mode as a text button or a live preview with your text, colors and angle (list, grid, carousel…); click to apply. The editor picks, orders and renames them |
+| **Text box** | Type the text and press Enter or **Show**: the lamp shows it, also when it was showing its clock, an effect or a drawing (in the text mode it comes back to) |
+| **Color mode and font selector** | Every color mode and every font as a text button or a live preview with your text, colors and angle (list, grid, carousel…); click to apply. Both share one layout and its settings (size, pagination…), grouped in tabs, a dropdown, a carousel or any other section layout of the cards. Each font's preview shows your text as the lamp would in it and whether it fits or scrolls. The editor picks, orders and renames the modes and fonts, and can hide the modes, the fonts or both |
 | **Shared appearance axes** | **Shape** and **Size**, as on the other cards |
 | **Selection feedback** | The chosen mode pulses until the lamp confirms it |
-| **Active mode label** | Optional chip naming the active mode |
+| **Active mode and font label** | Optional chips naming the active mode and font |
 | **Apply to whole panel** | Apply the gradient to the whole panel instead of the text only |
+| **Scroll style** | How a text wider than the lamp scrolls: **Bounce**, **Loop** or **Loop after exit**, each with its icon (icons, text or both). Dimmed with a note while the text fits, or shown only while it scrolls |
 | **Angle selector** | A bar, wheel, compass, mini matrix or slider, with optional snapping (N, NE, E…) and the angle as text or a number |
 
-> **From an older version?** The "Color Mode Selector" and "Gradient Preview" sections are now one **Mode Selector**; your settings move over by themselves. Text styles are the lightest.
+> **From an older version?** The "Color Mode Selector" and "Gradient Preview" sections are now one **Color Mode and Font Selector**; your settings move over by themselves. Text styles are the lightest.
 
 <details>
 <summary>View editor sections</summary>
@@ -747,14 +755,17 @@ Pick a gradient or color mode, with live previews of each, and set its angle.
 <!-- card-docs:gradient:editors:start -->
 <table>
   <tr>
-    <td valign="top"><img src="images/Cards/generated/gradient-editor-global.png" alt="Gradient - Global Settings" width="220"><br>Global Settings</td>
-    <td valign="top"><img src="images/Cards/generated/gradient-editor-preview_appearance.png" alt="Gradient - Preview Appearance" width="220"><br>Preview Appearance</td>
-    <td valign="top"><img src="images/Cards/generated/gradient-editor-label.png" alt="Gradient - Active Mode Label" width="220"><br>Active Mode Label</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-editor-global.png" alt="Text - Global Settings" width="220"><br>Global Settings</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-editor-preview_appearance.png" alt="Text - Preview Appearance" width="220"><br>Preview Appearance</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-editor-text.png" alt="Text - Text" width="220"><br>Text</td>
   </tr>
   <tr>
-    <td valign="top"><img src="images/Cards/generated/gradient-editor-mode.png" alt="Gradient - Mode Selector" width="220"><br>Mode Selector</td>
-    <td valign="top"><img src="images/Cards/generated/gradient-editor-panel.png" alt="Gradient - Apply to Whole Panel" width="220"><br>Apply to Whole Panel</td>
-    <td valign="top"><img src="images/Cards/generated/gradient-editor-angle.png" alt="Gradient - Angle Selector" width="220"><br>Angle Selector</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-editor-label.png" alt="Text - Active Mode and Font Label" width="220"><br>Active Mode and Font Label</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-editor-mode.png" alt="Text - Color Mode and Font Selector" width="220"><br>Color Mode and Font Selector</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-editor-panel.png" alt="Text - Apply to Whole Panel" width="220"><br>Apply to Whole Panel</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="images/Cards/generated/gradient-editor-angle.png" alt="Text - Angle Selector" width="220"><br>Angle Selector</td>
   </tr>
 </table>
 <!-- card-docs:gradient:editors:end -->
@@ -1015,7 +1026,7 @@ Each lamp creates its own set of per-device entities, plus the integration creat
 | **Content mode** | Select | Switch between Matrix, built-in Clock, Native Effect, and Music Flow |
 | **Matrix: Display Mode** | Select | Choose the Matrix render mode (see [Display Modes](#display-modes)) |
 | **Matrix: Display Text** | Text | Text shown by the Matrix text modes (at most 255 characters) |
-| **Matrix: Font** | Select | Basic, Fat, Italic, or Native (Basic with the built-in clock's digit shapes) |
+| **Matrix: Font** | Select | Basic, Fat, Comic (casual and rounded), Clear (a little wider, very easy to read), Bold (bold with small letters), Compact, Tiny, Thumb, Micro, Wide (wide capitals), Soft, or Native (Basic with the built-in clock's digit shapes) |
 | **Matrix: Text Alignment** | Select | Text alignment: left, center, right |
 | **Matrix: Gradient Angle** | Number | Angle for angle-based gradient modes (0°–360°) |
 | **Matrix: Palette** | Select | Apply one of the saved color palettes |
@@ -1148,8 +1159,8 @@ Read-only bitmap font maps used for text rendering.
 
 | Attribute | Type | Description |
 | :-- | :-- | :-- |
-| `font_maps` | object | Dictionary with keys `"basic"`, `"fat"`, `"italic"` and `"native"` mapping characters to pixel bitmaps |
-| `font_metrics` | object | Per-font spacing metrics (currently `"native"`: monospace advance and narrow-glyph overrides) used by the clock previews |
+| `font_maps` | object | Dictionary with keys `"basic"`, `"fat"`, `"native"`, `"comic"`, `"clear"`, `"bold"`, `"compact"`, `"tiny"`, `"thumb"`, `"micro"`, `"wide"` and `"soft"` mapping characters to pixel bitmaps |
+| `font_metrics` | object | Per-font spacing metrics (currently `"native"`: the fixed advance of its digits, `monospace_chars`) used by the clock previews |
 
 **State:** always `"ready"` - content is static and never changes at runtime.
 
@@ -1222,7 +1233,7 @@ automation:
     - action: yeelight_cube.set_mode
       data:
         entity_id: light.yeelight_cube_192_168_1_139
-        mode: "Text Color Sequence"
+        mode: "Random Colors"
 ```
 
 </details>
@@ -1276,7 +1287,7 @@ The **Content mode** entity selects the active content source:
 | **Native Effect** | Run one of the lamp's built-in animations |
 | **Music Flow** | Run the lamp's microphone-reactive renderer (see [Music Flow](#music-flow)) |
 
-When Matrix content is active, the **Matrix: Display Mode** entity or Gradient Card selects the renderer:
+When Matrix content is active, the **Matrix: Display Mode** entity or Text Card selects the renderer:
 
 | Mode | Description |
 | :-- | :-- |
@@ -1288,8 +1299,8 @@ When Matrix content is active, the **Matrix: Display Mode** entity or Gradient C
 | **Radial Gradient** | Gradient radiating from center |
 | **Letter Vertical Gradient** | Vertical gradient per character |
 | **Letter Angle Gradient** | Angled gradient per character |
-| **Text Color Sequence** | Each character gets a different color |
-| **Panel Color Sequence** | Color sequence across all pixels |
+| **Random Colors** | The colors in a random order over the text's pixels (or the whole panel), kept on the letters as the text scrolls, drawn again for another text |
+| **Repeating Colors** | The colors one pixel after another, repeated: a regular pattern on the text that moves with it as it scrolls (or all of it on the whole panel) |
 | **Custom Draw** | Pixel art mode (use the Draw Card) |
 
 - **Built-in pixel art:** the 68 official drawings from the Yeelight app
@@ -1465,6 +1476,18 @@ diagnostics**. Its IP address, identifier, name and text are redacted.
 ## License
 
 MIT - see [LICENSE](LICENSE) for details.
+
+The **Comic**, **Bold** and **Soft** fonts are based on [Tiny5](https://github.com/Gissio/font_Tiny5) by Stefan
+Schmidt, licensed under the SIL Open Font License 1.1 (see
+[LICENSE-Tiny5-OFL.txt](custom_components/yeelight_cube/LICENSE-Tiny5-OFL.txt)). Clear, Compact, Tiny, Thumb, Micro
+and Wide are adapted from
+[4x5-Font](https://github.com/tompreston/4x5-Font),
+[Font3x5](https://github.com/filmote/Font3x5),
+[tiny3x5font](https://github.com/dyama/tiny3x5font),
+Tom Thumb (Brian J. Swetland, Vassilii Khachaturov, Robey Pointer),
+the [BBC micro:bit](https://github.com/lancaster-university/microbit-dal) font and
+[UGLY-MAXIMAL](https://github.com/deep-outcome/ug_max), under the MIT or BSD 3-Clause licences (see
+[LICENSE-fonts.txt](custom_components/yeelight_cube/LICENSE-fonts.txt)).
 
 ---
 

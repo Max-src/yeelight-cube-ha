@@ -10,8 +10,15 @@ for _name in ("test_text_modes", "tests.test_text_modes"):
     _sys.modules.setdefault(_name, _sys.modules[__name__])
 
 import itertools
+import json
+import shutil
+import subprocess
+from pathlib import Path
+import ast
 import math
 import random
+import zlib
+import re
 import traceback
 import types
 import unittest
@@ -48,14 +55,15 @@ MODES = [
     "Radial Gradient",
     "Letter Angle Gradient",
     "Letter Vertical Gradient",
-    "Text Color Sequence",
+    "Random Colors",
+    "Repeating Colors",
 ]
 
 NAMESPACE = {
     **{
         name: CONSTANTS[name]
         for name in (
-            "MODE_CLOCK", "MODE_NATIVE_EFFECT", "ORIENTATION_NORMAL",
+            "MODE_CLOCK", "MODE_NATIVE_EFFECT", "MODE_RANDOM_COLORS", "MODE_REPEATING_COLORS", "ORIENTATION_NORMAL",
             "PANEL_FULL_CHAR", "SCROLL_BOUNCE", "SCROLL_LOOP", "SCROLL_LOOP_AFTER_EXIT", "SCROLL_LOOP_GAP", "TEXT_RENDER_MODES",
         )
     },
@@ -63,6 +71,7 @@ NAMESPACE = {
     "rgb_to_hex": COLOR_UTILS["rgb_to_hex"],
     "math": math,
     "random": random,
+    "zlib": zlib,
     "traceback": traceback,
     "_LOGGER": QuietLogger(),
     "is_connection_error": lambda error: False,
@@ -70,15 +79,16 @@ NAMESPACE = {
     "_MISSING_GLYPHS": set(),
     "MODULE_SIZE": 5,
     "KEEP": object(),
+    "GRADIENT_PREVIEW_MODES": tuple(MODES),
 }
 METHODS = {
     "_apply_display_mode_internal", "_text_mode_frame", "_looped_text_frame", "_text_mode_frame_on", "_text_lanes", "_place_frame",
     "_panel_gradient_place", "_letter_angle_place",
     # _apply_display_mode_internal's steps, one per kind of content.
-    "_show_custom_drawing", "_show_panel_sequence", "_show_text", "_show_background",
-    "_panel_sequence_frame", "place_pixels", "_char_advance", "get_positions_for_letter",
+    "_show_custom_drawing", "_show_text", "_show_background",
+    "_repeating_colors", "_random_colors_rng", "place_pixels", "_char_advance", "get_positions_for_letter",
     "calculate_multi_gradient_color", "calculate_text_offset", "text_offset", "_loops", "_scrolls_one_way", "_scroll_range", "_end_scroll",
-    "_flip_position", "_flip_positions", "_shown_columns", "_panel_width", "_glyph_cells", "gradient_preview",
+    "_flip_position", "_flip_positions", "_shown_columns", "_panel_width", "_glyph_cells", "gradient_preview", "font_previews",
     # light_state's transitions, which the renderer goes through.
     "_enter_mode", "_set_scrolling", "_set_display_frozen", "_reset_scroll", "_clear_scroll_range",
 }
@@ -92,6 +102,11 @@ def PREVIEW(lamp, mode):
 
 class Lamp:
     """The renderer's state and methods, without Home Assistant."""
+
+    # The renderer's own (light_render): the modes that default to two colors.
+    _GRADIENT_TEXT_MODES = ast.literal_eval(
+        re.search(r"_GRADIENT_TEXT_MODES = (\([^)]*\))", LIGHT_SOURCE).group(1)
+    )
 
     def __init__(self, **state):
         self._mode = "Solid Color"
@@ -126,8 +141,9 @@ class Lamp:
         pass
 
 
+STATIC = {"_repeating_colors", "_random_colors_rng"}
 for _name in METHODS & FUNCTIONS.keys():
-    setattr(Lamp, _name, FUNCTIONS[_name])
+    setattr(Lamp, _name, staticmethod(FUNCTIONS[_name]) if _name in STATIC else FUNCTIONS[_name])
 
 
 def lamp_frame(**state):
@@ -150,7 +166,7 @@ CASES = [
     {"_custom_text": text, "_font": font, "_alignment": alignment, "_text_colors": colors, "_angle": angle}
     for text, font, alignment, colors, angle in itertools.product(
         ["HI", "A B", "1:2", "W"],
-        ["basic", "fat", "italic", "native"],
+        ["basic", "fat", "comic", "native"],
         ["left", "center", "right"],
         [[(255, 0, 0)], [(255, 0, 0), (0, 128, 255), (250, 220, 10)]],
         [0, 37, 200],
@@ -269,40 +285,101 @@ class TurnedPictureTests(unittest.TestCase):
         self.assertEqual(light._base_matrix_colors, [(1, 2, 3), (4, 5, 6)])
 
 
-class PanelColorSequenceTests(unittest.TestCase):
-    """Panel Color Sequence: the colors one module after another over the
-    whole panel, whatever the text or full-panel setting (the panel once went
-    black with text), and its gallery preview the same (it was black)."""
+class RepeatingColorsTests(unittest.TestCase):
+    """Repeating Colors (formerly Panel Color Sequence): the colors one pixel
+    after another over the panel, repeated. The text shows that pattern where
+    it lights, from its first column (it was always the whole panel); the
+    whole panel shows all of it, as before. Its gallery preview the same."""
 
     COLORS = [(255, 0, 0), (0, 0, 255), (0, 255, 0)]
     SEQUENCE = ["#FF0000", "#0000FF", "#00FF00"]
+    PATTERN = [("#FF0000", "#0000FF", "#00FF00")[pos % 3] for pos in range(100)]
 
-    def test_the_whole_panel_in_sequence_whatever_the_text(self):
-        expected = [self.SEQUENCE[pos % 3] for pos in range(100)]
-        for text, full_panel in itertools.product(["", "HI", "HELLO WORLD"], [False, True]):
+    def test_the_whole_panel_shows_the_whole_pattern(self):
+        for text in ["", "HI", "HELLO WORLD"]:
             state = {
-                "_mode": "Panel Color Sequence",
+                "_mode": "Repeating Colors",
                 "_custom_text": text,
-                "_full_panel": full_panel,
+                "_full_panel": True,
                 "_text_colors": self.COLORS,
-                "_is_scrolling": True,
             }
-            with self.subTest(text=text, full_panel=full_panel):
-                self.assertEqual(lamp_frame(**state), expected)
-                self.assertEqual(preview_frame(**state), expected)
+            with self.subTest(text=text):
+                self.assertEqual(lamp_frame(**state), self.PATTERN)
+                self.assertEqual(preview_frame(**state), self.PATTERN)
         # Turned round on a flipped lamp, like every other mode.
         flipped = lamp_frame(
-            _mode="Panel Color Sequence", _text_colors=self.COLORS,
+            _mode="Repeating Colors", _text_colors=self.COLORS, _full_panel=True,
             _orientation=CONSTANTS["ORIENTATION_FLIPPED"],
         )
-        self.assertEqual(flipped, expected[::-1])
+        self.assertEqual(flipped, self.PATTERN[::-1])
+
+    def test_the_text_shows_the_pattern_where_it_lights(self):
+        # Left-aligned, the text starts on the first column: the pattern as
+        # on the whole panel.
+        for text in ["HI", "A B", "HELLO WORLD"]:
+            shape = lamp_frame(_mode="Solid Color", _custom_text=text, _alignment="left", _text_colors=[(255, 255, 255)])
+            state = {"_mode": "Repeating Colors", "_custom_text": text, "_alignment": "left", "_text_colors": self.COLORS}
+            expected = [
+                "#000000" if lit == "#000000" else color
+                for lit, color in zip(shape, self.PATTERN)
+            ]
+            with self.subTest(text=text):
+                self.assertIn("#FFFFFF", shape)
+                self.assertEqual(lamp_frame(**state), expected)
+                self.assertEqual(preview_frame(**state), expected)
 
     def test_red_without_colors_or_for_an_invalid_one(self):
-        self.assertEqual(set(lamp_frame(_mode="Panel Color Sequence", _text_colors=[])), {"#FF0000"})
         self.assertEqual(
-            lamp_frame(_mode="Panel Color Sequence", _text_colors=[(0, 0, 255), "bad"])[:2],
+            set(lamp_frame(_mode="Repeating Colors", _text_colors=[], _full_panel=True)), {"#FF0000"}
+        )
+        self.assertEqual(
+            lamp_frame(_mode="Repeating Colors", _text_colors=[(0, 0, 255), "bad"], _full_panel=True)[:2],
             ["#0000FF", "#FF0000"],
         )
+
+
+class ColorsFollowTheLettersTests(unittest.TestCase):
+    """A scrolling text's colors move with its letters in Random Colors and
+    Repeating Colors: one scroll step later each pixel has the color it had,
+    one column to the left (Random Colors drew again at each step, and the
+    letters of Repeating Colors moved over a fixed pattern). Random Colors
+    draws again for another text only."""
+
+    COLORS = [(255, 0, 0), (0, 0, 255), (0, 255, 0), (250, 220, 10)]
+
+    def test_each_pixel_keeps_its_color_one_step_later(self):
+        for mode in ("Random Colors", "Repeating Colors"):
+            for step in (3, 8):
+                state = {"_mode": mode, "_custom_text": "HELLO WORLD", "_text_colors": self.COLORS}
+                before = lamp_frame(**state, _scroll_offset=step)
+                after = lamp_frame(**state, _scroll_offset=step + 1)
+                moved = [
+                    after[row * 20 + col] == before[row * 20 + col + 1]
+                    for row in range(5) for col in range(19)
+                ]
+                with self.subTest(mode=mode, step=step):
+                    self.assertTrue(all(moved))
+                    self.assertGreater(len(set(after)), 2)
+
+    def test_random_colors_stay_for_the_text_and_change_for_another(self):
+        state = {"_mode": "Random Colors", "_text_colors": self.COLORS, "_alignment": "left"}
+        first = lamp_frame(**state, _custom_text="ABCD")
+        random.seed(99)  # the global draw plays no part
+        self.assertEqual(first, lamp_frame(**state, _custom_text="ABCD"))
+        other = lamp_frame(**state, _custom_text="ABCE")
+        self.assertNotEqual(first[:15], other[:15])
+
+
+class RenamedModeTests(unittest.TestCase):
+    """The color sequence modes' former names still lead to them."""
+
+    def test_former_names(self):
+        name = CONSTANTS["display_mode_name"]
+        self.assertEqual(name("Text Color Sequence"), "Random Colors")
+        self.assertEqual(name("Panel Color Sequence"), "Repeating Colors")
+        self.assertEqual(name("Solid Color"), "Solid Color")
+        self.assertIn("Random Colors", CONSTANTS["MATRIX_DISPLAY_MODES"])
+        self.assertNotIn("Text Color Sequence", CONSTANTS["MATRIX_DISPLAY_MODES"])
 
 
 
@@ -324,6 +401,80 @@ class GlyphTests(unittest.TestCase):
         for _ in range(3):
             self.assertEqual([], positions(lamp, "☃"))
         self.assertEqual(1, logger.warning.call_count)
+
+
+class FontSelectorTests(unittest.TestCase):
+    """The Gradient card's font tiles (www/font-frame.js) draw a text as the
+    lamp does: the same fonts, spacing and alignment."""
+
+    WWW = Path(__file__).parents[1] / "custom_components" / "yeelight_cube" / "www"
+
+    def test_the_card_lists_every_font_in_order(self):
+        source = (self.WWW / "font-frame.js").read_text(encoding="utf-8")
+        start = source.index("FONT_NAMES = [")
+        names = re.findall(r'"([a-z]+)"', source[start:source.index("];", start)])
+        self.assertEqual(names, list(LAYOUT["FONT_MAPS"]))
+
+    def test_backend_tiles_are_what_the_lamp_shows_in_each_font(self):
+        # The tiles of the card (preview_gradient_modes's font_previews):
+        # the lamp's own frame in each font, in its mode, colors, angle and
+        # scroll position.
+        colors = [(255, 0, 0), (0, 128, 255), (250, 220, 10)]
+        for case in (
+            {"_mode": "Letter Gradient", "_custom_text": "Hi 12", "_alignment": "right"},
+            {"_mode": "Angle Gradient", "_angle": 37, "_custom_text": "HELLO WORLD", "_scroll_offset": 7},
+            {"_mode": "Row Gradient", "_custom_text": "W:", "_background_color": (0, 0, 40)},
+        ):
+            tiles = Lamp(_text_colors=colors, **case).font_previews()
+            self.assertEqual(list(tiles), list(LAYOUT["FONT_MAPS"]))
+            for font, tile in tiles.items():
+                with self.subTest(font=font, **case):
+                    random.seed(7)
+                    expected = lamp_frame(_text_colors=colors, _font=font, **case)
+                    self.assertEqual([COLOR_UTILS["rgb_to_hex"](tuple(c)) for c in tile], expected)
+
+    def test_backend_tiles_show_the_text_over_a_whole_panel(self):
+        # The whole panel (or a clock) hides the text: the tiles still show
+        # it, in the text mode the lamp comes back to; the lamp's font stays.
+        lamp = Lamp(_full_panel=True, _mode="Clock", _matrix_mode="Column Gradient",
+                    _custom_text="AB", _font="fat")
+        tiles = lamp.font_previews()
+        self.assertEqual((lamp._font, lamp._full_panel), ("fat", True))
+        expected = lamp_frame(_mode="Column Gradient", _custom_text="AB", _font="basic")
+        self.assertEqual([COLOR_UTILS["rgb_to_hex"](tuple(c)) for c in tiles["basic"]], expected)
+
+    @unittest.skipUnless(shutil.which("node"), "Node is required for the JS parity")
+    def test_tiles_light_the_lamp_s_pixels(self):
+        texts = ["HI", "Abc 123", "W:12!", "Hello world"]
+        alignments = ["left", "center", "right"]
+        script = (
+            f"import {{fontFrame}} from {json.dumps((self.WWW / 'font-frame.js').as_uri())};"
+            f"const maps = {json.dumps(LAYOUT['FONT_MAPS'])};"
+            f"const metrics = {json.dumps(LAYOUT['FONT_METRICS'])};"
+            "const out = {};"
+            f"for (const font in maps) for (const text of {json.dumps(texts)})"
+            f" for (const alignment of {json.dumps(alignments)}) {{"
+            " const f = fontFrame(maps[font], metrics[font], text, [[255, 0, 0]], { alignment });"
+            " out[[font, text, alignment].join('|')] = { lit: f.colorData.flatMap((c, i) => c[0] ? [i] : []), fits: f.fits };"
+            "}"
+            "process.stdout.write(JSON.stringify(out));"
+        )
+        # Through stdin: the fonts make it too long for a command line.
+        result = subprocess.run(
+            [shutil.which("node"), "--input-type=module"],
+            input=script, text=True, encoding="utf-8", capture_output=True, check=True,
+        )
+        tiles = json.loads(result.stdout)
+        for font in LAYOUT["FONT_MAPS"]:
+            for text in texts:
+                for alignment in alignments:
+                    with self.subTest(font=font, text=text, alignment=alignment):
+                        frame = lamp_frame(_font=font, _custom_text=text, _alignment=alignment)
+                        lamp = {index for index, color in enumerate(frame) if color != "#000000"}
+                        tile = tiles["|".join((font, text, alignment))]
+                        # The tile is top row first, the lamp bottom row first.
+                        shown = {(4 - i // 20) * 20 + i % 20 for i in tile["lit"]}
+                        self.assertEqual(shown, lamp)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,8 @@ import {
 } from "./draw_card_events.js";
 import { normalizeHex, extractDiversePaletteWithWeights } from "./draw_utils.js";
 import { isDarkTheme, rgbToHex } from "./color-utils.js";
+import { sectionLayoutFromConfig } from "./section-layouts.js";
+import { PIXEL_ART_GROUP_DEFAULTS, PIXEL_ART_GROUP_KEYS } from "./draw_card_const.js";
 import { OFF_COLOR } from "./draw_card_const.js";
 import { matrixFrame } from "./matrix-frame.js";
 import {
@@ -505,41 +507,39 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     const items = this._pixelArtGalleryItems(this._pixelArts());
     const sections = this._pixelArtSectionsCache;
     if (!sections.length) return this._pixelArtGallery(items);
-    const border = cfg.pixel_art_groups_border || "auto";
+    const { layout, options } = sectionLayoutFromConfig(
+      cfg,
+      PIXEL_ART_GROUP_KEYS,
+      PIXEL_ART_GROUP_DEFAULTS,
+      {
+        dark: isDarkTheme(this, this.hass),
+        // Preview Hover renders the galleries in its own shadow root.
+        contentStyles: this.constructor.styles,
+        label: "Pixel art collections",
+        emptyLabel: "No pixel art",
+      },
+    );
     return html`<yc-sections
-      layout=${cfg.pixel_art_groups_layout || "tabs"}
+      layout=${layout}
       .sections=${sections.map((section) => ({
         key: section.key,
         title: section.title,
         icon: section.icon,
         empty: !section.items.length,
-        content: () => this._pixelArtGallery(section.items),
+        content: () => this._pixelArtGallery(section.items, section.key),
       }))}
-      .options=${{
-        style: cfg.pixel_art_groups_style || "subtle",
-        bordered: border === "always" || (border === "auto" && isDarkTheme(this, this.hass)),
-        width: cfg.pixel_art_groups_width || 100,
-        zoom: cfg.pixel_art_groups_zoom === "on",
-        radius: cfg.pixel_art_groups_radius,
-        buttonShape: cfg.pixel_art_groups_button_shape || "rounded",
-        wrap: cfg.pixel_art_groups_wrap === true,
-        overlay: cfg.pixel_art_groups_overlay === true,
-        // Preview Hover renders the galleries in its own shadow root.
-        contentStyles: this.constructor.styles,
-        tabIcons: cfg.pixel_art_groups_tab_icons === true,
-        headers: cfg.pixel_art_groups_headers !== false,
-        label: "Pixel art collections",
-        emptyLabel: "No pixel art",
-      }}
+      .options=${options}
     ></yc-sections>`;
   }
 
   // One gallery of pixel arts (`items`: all of them, or a section's).
-  _pixelArtGallery(items) {
+  _pixelArtGallery(items, section = "all") {
     const cfg = this.config || {};
     const autoApply = cfg.pixel_art_auto_apply_to_lamp === true;
+    // Each collection keeps its page (one gallery shows them in turn).
     return html`<yc-collection-gallery
       .config=${cfg}
+      .memory=${this._galleryMemory(`pixel-art-${section}`)}
       .items=${items}
       .active=${this._activePixelArtKey()}
       .filter=${this._pixelArtFilter()}

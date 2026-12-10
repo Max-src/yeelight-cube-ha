@@ -2,6 +2,55 @@
 // swatches, item labels, hostile names, the album, rename / delete.
 const assert = require("node:assert/strict");
 
+// The state this check leaves for the later ones (palettes, clock presets,
+// a hostile pixel-art name, the deepAll / deepText helpers): a shard of the
+// run that skips this file still applies it (tests/browser/harness.cjs).
+const EVIL = `EVIL<img src=x onerror="window.__pwned=1"><b id="pwn">"'&`;
+async function fixtures({ page }) {
+  await page.evaluate((EVIL) => {
+    window.deepAll = (selector, root = document) => {
+      const found = [...root.querySelectorAll(selector)];
+      for (const el of root.querySelectorAll("*"))
+        if (el.shadowRoot) found.push(...deepAll(selector, el.shadowRoot));
+      return found;
+    };
+    window.deepText = (root = document) => {
+      let text = root.textContent || "";
+      for (const el of root.querySelectorAll("*"))
+        if (el.shadowRoot) text += deepText(el.shadowRoot);
+      return text;
+    };
+    hass.states["sensor.pal"] = {
+      state: "2",
+      attributes: {
+        palettes_v2: [
+          {
+            name: EVIL,
+            colors: [
+              [255, 0, 0],
+              [0, 0, 255],
+            ],
+          },
+          { name: "Plain", colors: [[0, 255, 0]] },
+        ],
+      },
+    };
+    hass.states["sensor.pixel"].attributes.pixel_arts[0].name = EVIL;
+    // Saved presets are offered only when the backend has the service.
+    hass.services = { yeelight_cube: { save_clock_preset: {} } };
+    hass.states["sensor.presets"] = {
+      state: "1",
+      attributes: {
+        clock_presets: [
+          { id: "evil", name: EVIL, kind: "color_mode", color: [255, 0, 0] },
+        ],
+      },
+    };
+    // HA replaces the states object on every change (cards cache by it).
+    hass.states = { ...hass.states };
+  }, EVIL);
+}
+
 module.exports = async (t) => {
   const { page, waitForCall } = t;
   // --- Chip swatches: a meaningful swatch for every kind of item ------------
@@ -210,9 +259,10 @@ module.exports = async (t) => {
     const cleared = "item_labels" in (changes.at(-1) || {});
     // Every mode is listed (no toggle); moving one makes the list the
     // card's own, and "Show all modes" goes back (names are kept).
-    const rows = editor.shadowRoot.querySelectorAll(
-      ".orderable-list-rename",
-    ).length;
+    // (The same section lists the fonts the same way, in its own box.)
+    const rows = [...editor.shadowRoot.querySelectorAll('[data-section="mode"] .yc-settings-box')]
+      .find((box) => box.querySelector(".yc-settings-box-title")?.textContent === "Color Modes")
+      .querySelectorAll(".orderable-list-rename").length;
     field.value = "Plain";
     field.dispatchEvent(new Event("change"));
     await editor.updateComplete;
@@ -247,49 +297,7 @@ module.exports = async (t) => {
   // --- Hostile names: saved names are shown as text, never run as markup ----
   // Palettes, pixel arts and clock presets are shared data any HA user (or
   // an imported file) can name. Every display mode must keep them inert.
-  const EVIL = `EVIL<img src=x onerror="window.__pwned=1"><b id="pwn">"'&`;
-  await page.evaluate((EVIL) => {
-    window.deepAll = (selector, root = document) => {
-      const found = [...root.querySelectorAll(selector)];
-      for (const el of root.querySelectorAll("*"))
-        if (el.shadowRoot) found.push(...deepAll(selector, el.shadowRoot));
-      return found;
-    };
-    window.deepText = (root = document) => {
-      let text = root.textContent || "";
-      for (const el of root.querySelectorAll("*"))
-        if (el.shadowRoot) text += deepText(el.shadowRoot);
-      return text;
-    };
-    hass.states["sensor.pal"] = {
-      state: "2",
-      attributes: {
-        palettes_v2: [
-          {
-            name: EVIL,
-            colors: [
-              [255, 0, 0],
-              [0, 0, 255],
-            ],
-          },
-          { name: "Plain", colors: [[0, 255, 0]] },
-        ],
-      },
-    };
-    hass.states["sensor.pixel"].attributes.pixel_arts[0].name = EVIL;
-    // Saved presets are offered only when the backend has the service.
-    hass.services = { yeelight_cube: { save_clock_preset: {} } };
-    hass.states["sensor.presets"] = {
-      state: "1",
-      attributes: {
-        clock_presets: [
-          { id: "evil", name: EVIL, kind: "color_mode", color: [255, 0, 0] },
-        ],
-      },
-    };
-    // HA replaces the states object on every change (cards cache by it).
-    hass.states = { ...hass.states };
-  }, EVIL);
+  await fixtures(t);
   const checkInert = async (label) => {
     await page.waitForTimeout(150); // let a broken <img> fire onerror
     const result = await page.evaluate(() => ({
@@ -826,3 +834,4 @@ module.exports = async (t) => {
     hass.states = { ...hass.states, "sensor.presets": window.savedPresets };
   });
 };
+module.exports.fixtures = fixtures;

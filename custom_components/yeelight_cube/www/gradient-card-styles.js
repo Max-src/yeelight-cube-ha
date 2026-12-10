@@ -3,6 +3,7 @@ import { cardLayoutStyles } from "./card-layout-utils.js";
 import { collectionGalleryStyles } from "./collection-gallery.js";
 import { tabBarStyles } from "./tab-bar.js";
 import { getCapsuleCSS } from "./capsule-slider-utils.js";
+import { sectionLayoutStyles } from "./section-layouts.js";
 
 // Card stylesheet (static; adopted once per shadow root by LitElement).
 export const GRADIENT_CARD_CSS = `
@@ -641,6 +642,8 @@ export const GRADIENT_CARD_CSS = `
         /* ── Active-mode label chip ──────────────────────────── */
         .gc-active-mode-row {
           display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
           width: 100%;
         }
         .gc-active-mode-label {
@@ -668,6 +671,83 @@ export const GRADIENT_CARD_CSS = `
           background: var(--primary-color, #0969da);
         }
 
+
+        /* ── Text box ───────────────────────────────────────── */
+        .text-section {
+          display: flex;
+          gap: 8px;
+          min-width: 0;
+          margin: 0;
+        }
+        .gc-text-input {
+          flex: 1 1 auto;
+          min-width: 0;
+          box-sizing: border-box;
+          padding: 8px 12px;
+          border-radius: 10px;
+          border: 1px solid var(--divider-color, #d0d7de);
+          background: var(--card-background-color, #fff);
+          color: var(--primary-text-color, #24292f);
+          font: inherit;
+        }
+        .gc-text-input:focus-visible {
+          outline: 2px solid var(--primary-color, #0969da);
+          outline-offset: 1px;
+        }
+        .gc-text-send {
+          flex: 0 0 auto;
+          padding: 8px 16px;
+          border-radius: 10px;
+          border: none;
+          background: var(--primary-color, #0969da);
+          color: var(--text-primary-color, #fff);
+          font: inherit;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .gc-text-send:disabled {
+          opacity: 0.45;
+          cursor: default;
+        }
+
+        /* ── Color mode and font selectors, grouped ─────────── */
+        ${sectionLayoutStyles}
+
+        /* ── Scroll style ───────────────────────────────────── */
+        .gc-scroll-row {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          min-width: 0;
+        }
+        .gc-scroll-icon {
+          display: block;
+        }
+        /* The text does not scroll now: the choice still applies later. */
+        .gc-scroll-idle {
+          opacity: 0.6;
+        }
+
+        /* ── Font selector ──────────────────────────────────── */
+        .gc-selectors-box {
+          min-width: 0;
+        }
+        .font-section {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          min-width: 0;
+        }
+        .gc-section-title {
+          font-size: 0.85em;
+          font-weight: 600;
+          color: var(--secondary-text-color, #57606a);
+        }
+        .gc-font-hint,
+        .gc-scroll-hint {
+          font-size: 0.8em;
+          color: var(--secondary-text-color, #57606a);
+        }
 
         /* ===== Capsule angle slider (shared util) ===== */
         ${getCapsuleCSS()}

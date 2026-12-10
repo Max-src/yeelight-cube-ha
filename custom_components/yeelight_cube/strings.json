@@ -1158,6 +1158,16 @@
                 }
             }
         },
+        "set_scroll_style": {
+            "name": "Set Scroll Style",
+            "description": "How a text wider than the lamp scrolls. The text starts again from its beginning in the new style.",
+            "fields": {
+                "style": {
+                    "name": "Style",
+                    "description": "bounce: back and forth; loop: right to left, the text repeated after a short gap like a news ticker; loop_after_exit: right to left, coming back from the right edge once it has left"
+                }
+            }
+        },
         "set_font": {
             "name": "Set Font",
             "description": "Set the font used for text display.",

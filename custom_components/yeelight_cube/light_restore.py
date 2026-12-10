@@ -18,6 +18,7 @@ from .const import (
     LAMP_MODES,
     MATRIX_DISPLAY_MODES,
     ORIENTATION_FLIPPED,
+    display_mode_name,
     ORIENTATION_NORMAL,
     LEGACY_POWER_ON_STATES,
     POWER_ON_STATES,
@@ -409,10 +410,11 @@ class StateRestoreMixin:
             self._enter_mode(custom_draw=bool(attributes["custom_draw_active"]))
         else:
             self._enter_mode(custom_draw=attributes.get("mode") == "Custom Draw")
-        restored_mode = attributes.get("mode")
+        # (A mode saved under its former name: its new one.)
+        restored_mode = display_mode_name(attributes.get("mode"))
         if restored_mode in MATRIX_DISPLAY_MODES or restored_mode in LAMP_MODES:
             self._enter_mode(restored_mode)
-        matrix_mode = attributes.get("matrix_mode")
+        matrix_mode = display_mode_name(attributes.get("matrix_mode"))
         if matrix_mode in MATRIX_DISPLAY_MODES:
             self._enter_mode(matrix_mode=matrix_mode)
         elif self._mode in MATRIX_DISPLAY_MODES:

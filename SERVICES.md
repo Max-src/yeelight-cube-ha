@@ -300,7 +300,7 @@ Change the text font.
 
 | Field | Required | Description |
 | :-- | :-- | :-- |
-| `font` | Yes | Font name: `basic`, `fat`, `italic`, or `native` (Basic with the built-in clock's digit shapes) |
+| `font` | Yes | Font name: `basic`, `fat`, `native` (Basic with the built-in clock's digit shapes), `comic`, `clear`, `bold`, `compact`, `tiny`, `thumb`, `micro`, `wide` or `soft` |
 | `entity_id` | Yes | Target lamp entity |
 
 ```yaml
@@ -315,6 +315,25 @@ data:
     <td><img src="https://raw.githubusercontent.com/Max-src/yeelight-cube-ha/main/images/Actions/Action-Set-Font.png" alt="Action - set_font"></td>
   </tr>
 </table>
+
+---
+
+### `set_scroll_style`
+
+How a text wider than the lamp scrolls. The text starts again from its beginning in the new style. (The **Text scroll:
+Style** select of the lamp does the same; the Text card shows the three styles as buttons.)
+
+| Field | Required | Description |
+| :-- | :-- | :-- |
+| `style` | Yes | `bounce` (back and forth), `loop` (right to left, the text repeated after a short gap, like a news ticker) or `loop_after_exit` (right to left, coming back from the right edge once it has left) |
+| `entity_id` | Yes | Target lamp entity |
+
+```yaml
+action: yeelight_cube.set_scroll_style
+data:
+  style: "loop"
+  entity_id: light.cubelite_192_168_1_102
+```
 
 ---
 
@@ -745,8 +764,10 @@ Switch to the native Clock or Native Effect content, or change the Matrix displa
 | **Radial Gradient** | Circular gradient from center |
 | **Letter Vertical Gradient** | Vertical gradient applied per character |
 | **Letter Angle Gradient** | Angled gradient applied per character |
-| **Text Color Sequence** | Each character gets a different color |
-| **Panel Color Sequence** | Color sequence applied across all pixels |
+| **Random Colors** | The colors in a random order over the text's pixels (or the whole panel), kept on the letters as the text scrolls, drawn again for another text |
+| **Repeating Colors** | The colors one pixel after another, repeated: a regular pattern on the text that moves with it as it scrolls (or all of it on the whole panel) |
+
+Formerly **Text Color Sequence** and **Panel Color Sequence**: those names still work in actions.
 | **Custom Draw** | Pixel art mode (use the Draw Card) |
 
 ```yaml
@@ -820,7 +841,7 @@ data:
 
 ### `preview_gradient_modes`
 
-Generate preview matrix data for the ten text/gradient modes (every Matrix mode except Custom Draw; Panel Color Sequence fills the whole panel, whatever the text) using the entity's current text, colors, and angle. This service does **not** change what is displayed on the lamp — instead it fires a `yeelight_cube_gradient_preview_response` event containing rendered 20×5 pixel matrices for every mode, which the Gradient Card reads to display live mode previews without touching the lamp.
+Generate preview matrix data for the ten text/gradient modes (every Matrix mode except Custom Draw) using the entity's current text, colors, and angle. This service does **not** change what is displayed on the lamp — instead it fires a `yeelight_cube_gradient_preview_response` event containing rendered 20×5 pixel matrices for every mode, which the Text Card reads to display live mode previews without touching the lamp. The event's `font_previews` holds the same frame in each font (in the lamp's text mode), for the card's font tiles.
 
 | Field | Required | Description |
 | :-- | :-- | :-- |
@@ -1972,7 +1993,7 @@ result through an event on the HA event bus.
 | **Drawing** | `apply_custom_pixels`, `save_pixel_art`, `apply_pixel_art`, `move_pixel_art` | Create and manage pixel art |
 | **Gradients** | `set_mode`, `set_solid_color`, `set_angle`, `set_full_panel` | Control display modes |
 | **Palettes** | `save_palette`, `load_palette`, `move_palette`, `add_palettes`, `set_palettes` | Manage color collections |
-| **Text Settings** | `set_font`, `set_alignment`, `set_orientation` | Text formatting |
+| **Text Settings** | `set_font`, `set_scroll_style`, `set_alignment`, `set_orientation` | Text formatting |
 | **Color Effects** | `set_preview_adjustments`, `set_color_accuracy` | Real-time color adjustments |
 | **State** | `save_state`, `restore_state` | Snapshot & restore what's displayed |
 | **Native presets** | `set_button_effects` | Configure physical-button effect slots |

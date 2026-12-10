@@ -44,13 +44,19 @@ module.exports = async (t) => {
       );
       await page.mouse.up();
       await waitForCall("turn_on", `${style} drag`);
+      // Restored by the render after the release (it may come after the call).
       if (style === "bar")
         assert.ok(
-          await page.evaluate(() =>
-            card.shadowRoot
-              .querySelector(".brightness-bar-track")
-              .classList.contains("bar-stripes-idle"),
-          ),
+          await page
+            .waitForFunction(
+              () =>
+                card.shadowRoot
+                  .querySelector(".brightness-bar-track")
+                  ?.classList.contains("bar-stripes-idle"),
+              null,
+              { timeout: 3000 },
+            )
+            .then(() => true, () => false),
           "bar: idle stripes restored on release",
         );
     } else if (style === "wheel") {

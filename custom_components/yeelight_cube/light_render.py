@@ -10,6 +10,7 @@ state via ``self``; used only as a mixin.
 import logging
 import math
 import random
+import zlib
 import traceback
 
 from homeassistant.exceptions import HomeAssistantError  # type: ignore
@@ -21,6 +22,8 @@ from .const import (
     DEFAULT_DEVICE_ORIENTATION,
     MODE_CLOCK,
     MODE_NATIVE_EFFECT,
+    MODE_RANDOM_COLORS,
+    MODE_REPEATING_COLORS,
     ORIENTATION_NORMAL,
     PANEL_FULL_CHAR,
     SCROLL_BOUNCE,
@@ -251,9 +254,7 @@ class MatrixRenderMixin:
             # If not in custom draw mode, clear custom pixels so text/other modes work as expected
             if not self._custom_draw_active:
                 self._custom_pixels = None
-            if self._mode == "Panel Color Sequence":
-                await self._show_panel_sequence()
-            elif self._custom_text or self._full_panel:
+            if self._custom_text or self._full_panel:
                 await self._show_text()
             else:
                 await self._show_background()
@@ -313,14 +314,6 @@ class MatrixRenderMixin:
         for color_hex, positions in color_groups.items():
             self.place_pixels(color_hex, self._flip_positions(positions))
         self._remember_drawing()
-        await self.apply()
-
-    async def _show_panel_sequence(self):
-        """_apply_display_mode_internal: Panel Color Sequence."""
-        # The colors fill the panel one module after another; any text
-        # or full-panel setting is kept for the text modes.
-        self._end_scroll()
-        self._place_frame(self._panel_sequence_frame(self._text_colors))
         await self.apply()
 
     async def _show_text(self):
@@ -440,19 +433,24 @@ class MatrixRenderMixin:
         for color_hex, positions in by_color.items():
             self.place_pixels(color_hex, self._flip_positions(positions))
 
-    def _panel_sequence_frame(self, colors):
-        """Panel Color Sequence: the colors one module after another over the
-        whole panel (red when none is set; an invalid color: red)."""
-        sequence = [
+    @staticmethod
+    def _repeating_colors(colors):
+        """Repeating Colors' sequence (red when none is set; an invalid color:
+        red)."""
+        return [
             tuple(max(0, min(255, int(c))) for c in color)
             if isinstance(color, (list, tuple)) and len(color) == 3
             else (255, 0, 0)
             for color in (colors or [(255, 0, 0)])
         ]
-        return [
-            sequence[pos % len(sequence)]
-            for pos in range(self._panel_width() * TOTAL_ROWS)
-        ]
+
+    @staticmethod
+    def _random_colors_rng(text, colors):
+        """Random Colors' draw: the same for the same text and colors, so a
+        scroll step, a loop's copy or a new brightness keeps each pixel's
+        color; another text (or colors) draws again."""
+        key = repr((text, [tuple(color) for color in colors]))
+        return random.Random(zlib.crc32(key.encode("utf-8")))
 
     def _text_mode_frame(self, mode, text, colors, angle, offset, text_width, lanes=None):
         """_text_mode_frame_on the frame's columns, or with ``lanes``
@@ -520,19 +518,36 @@ class MatrixRenderMixin:
             return 0 <= row < TOTAL_ROWS and 0 <= col < columns
 
         # Each letter: its glyph's cells and the column it starts at.
+        start = offset
         letters = []
         for letter in text:
             letters.append((self._glyph_cells(letter), offset))
             offset += self._char_advance(letter)
 
-        if mode == "Text Color Sequence":
-            # The colors and each letter's pixels in a random order.
+        if mode == MODE_REPEATING_COLORS:
+            # The colors one pixel after another, row by row at the panel's
+            # stride, repeated, from the text's first column: the pattern
+            # moves with the text (the whole panel: all of it).
+            sequence = self._repeating_colors(colors)
+            stride = self._panel_width()
+            for glyph, letter_offset in letters:
+                for row, glyph_col in glyph:
+                    col = glyph_col + letter_offset
+                    if shown(row, col):
+                        frame[row * width + col] = sequence[(row * stride + col - start) % len(sequence)]
+            return frame
+
+        if mode == MODE_RANDOM_COLORS:
+            # The colors and each letter's pixels in a random order, the
+            # same order for the same text (_random_colors_rng): each pixel
+            # keeps its color as the text moves.
+            rng = self._random_colors_rng(text, colors)
             shuffled = colors[:]
-            random.shuffle(shuffled)
+            rng.shuffle(shuffled)
             index = 0
             for glyph, letter_offset in letters:
-                cells = glyph[:]
-                random.shuffle(cells)
+                cells = sorted(glyph)
+                rng.shuffle(cells)
                 for row, col in cells:
                     if shown(row, col + letter_offset):
                         frame[row * width + col + letter_offset] = shuffled[index % len(shuffled)]
@@ -585,7 +600,7 @@ class MatrixRenderMixin:
                 elif mode == "Solid Color":
                     color = colors[0]
                 else:
-                    # Not a text mode (Panel Color Sequence): nothing drawn.
+                    # Not a text mode: nothing drawn.
                     return frame
                 frame[row * width + column + letter_offset] = color
         return frame
@@ -678,10 +693,8 @@ class MatrixRenderMixin:
         """Columns to advance the cursor after ``letter`` in the current font.
 
         Delegates to layout.char_advance so the light renderer, the preview
-        service and the camera clock preview all share ONE spacing rule.  For a
-        proportional font this is the glyph column-span + 1 gap; for a monospace
-        font (e.g. "native") it is the font's fixed advance (with per-char
-        overrides for narrow glyphs like the colon).
+        service and the camera clock preview all share ONE spacing rule: the
+        glyph's width + 1 gap, or for Native's digits a fixed advance.
         """
         return char_advance(self._font, letter, self.get_positions_for_letter(letter))
 

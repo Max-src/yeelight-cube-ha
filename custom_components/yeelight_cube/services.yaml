@@ -639,8 +639,8 @@ set_mode:
             - "Radial Gradient"
             - "Letter Vertical Gradient"
             - "Letter Angle Gradient"
-            - "Text Color Sequence"
-            - "Panel Color Sequence"
+            - "Random Colors"
+            - "Repeating Colors"
             - "Custom Draw"
     full_panel:
       description: Whether to apply gradients to entire panel (true) or just text areas (false). If provided, sets both full_panel and mode in one call to avoid redundant updates.
@@ -1074,6 +1074,25 @@ set_device_orientation:
             - "left"
             - "up"
 
+set_scroll_style:
+  name: Set Scroll Style
+  description: How a text wider than the lamp scrolls. The text starts again from its beginning in the new style.
+  target:
+    entity:
+      integration: yeelight_cube
+      domain: light
+  fields:
+    style:
+      description: "bounce: back and forth; loop: right to left, the text repeated after a short gap like a news ticker; loop_after_exit: right to left, coming back from the right edge once it has left"
+      example: "loop"
+      required: true
+      selector:
+        select:
+          options:
+            - "bounce"
+            - "loop"
+            - "loop_after_exit"
+
 set_font:
   name: Set Font
   description: Set the font used for text display.
@@ -1091,8 +1110,16 @@ set_font:
           options:
             - "basic"
             - "fat"
-            - "italic"
             - "native"
+            - "comic"
+            - "clear"
+            - "bold"
+            - "compact"
+            - "tiny"
+            - "thumb"
+            - "micro"
+            - "wide"
+            - "soft"
 
 set_alignment:
   name: Set Text Alignment

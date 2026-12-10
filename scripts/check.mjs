@@ -24,7 +24,9 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const quick = process.argv.includes("--quick");
 const windows = process.platform === "win32";
-const python = process.env.PYTHON || (windows ? "python" : "python3");
+const venv = path.join(root, ".venv", windows ? "Scripts/python.exe" : "bin/python");
+const python =
+  process.env.PYTHON || (fs.existsSync(venv) ? venv : windows ? "python" : "python3");
 const npm = windows ? "npm.cmd" : "npm";
 // Edge is preinstalled on Windows; CI uses Playwright's Chromium.
 const browserEnv = {
@@ -68,11 +70,13 @@ const steps = [
   ["Lint", npm, ["run", "lint"]],
   [
     "Python tests",
-    python,
-    ["-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"],
+    // Each test file in its own process, several at a time on a machine of
+    // 8 cores or more (scripts/python-tests.mjs).
+    process.execPath,
+    ["scripts/python-tests.mjs"],
     // The quick check leaves out the few exhaustive tests marked slow
     // (tests/fakes.py).
-    { env: quick ? { YC_QUICK: "1" } : {} },
+    { env: { PYTHON: python, ...(quick ? { YC_QUICK: "1" } : {}) } },
   ],
   ["JS tests", process.execPath, ["--test", "tests/*.test.mjs"]],
 ];

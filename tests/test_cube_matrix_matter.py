@@ -715,7 +715,7 @@ class NativeTests(unittest.TestCase):
         # it (they were held back as competing with the lamp's own content,
         # so a long text never scrolled on a Cube Matrix).
         light = FakeLight()
-        light._mode = "Text Color Sequence"
+        light._mode = "Random Colors"
         run(light._draw_matrix_frame(light.device_profile.to_wire([(3, 2, 1)] * 100)))
         light._execute_hardware_op = mock.AsyncMock()
         run(light.async_apply_display_mode("text_change"))

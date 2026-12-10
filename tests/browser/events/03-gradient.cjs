@@ -113,7 +113,8 @@ module.exports = async (t) => {
       mount(tag, { entity: "light.a", panel_toggle_style: "tabs" }),
     gradient,
   );
-  const tabs = page.locator(`${gradient} .yc-tabs [role="tab"]`);
+  // (The card's other tab bar, the scroll style, is checked apart.)
+  const tabs = page.locator(`${gradient} .panel-toggle-tabs .yc-tabs [role="tab"]`);
   assert.equal(await tabs.count(), 2, "tab bar: Pixels and Panel");
   await tabs.nth(1).click();
   await waitForCall("set_full_panel", "tab bar: click");
@@ -125,7 +126,7 @@ module.exports = async (t) => {
   const state = () =>
     page.evaluate(async () => {
       await card.updateComplete;
-      return [...card.shadowRoot.querySelectorAll('.yc-tabs [role="tab"]')].map(
+      return [...card.shadowRoot.querySelectorAll('.panel-toggle-tabs .yc-tabs [role="tab"]')].map(
         (tab) => `${tab.getAttribute("aria-selected")}/${tab.tabIndex}`,
       );
     });
@@ -186,24 +187,49 @@ module.exports = async (t) => {
     );
   }
 
-  // Panel Color Sequence: offered like every mode, its chip swatch the
-  // colors in order (stripes), and picked like the others.
+  // Repeating Colors (formerly Panel Color Sequence): offered like every
+  // mode, its chip swatch the colors in order (stripes), and picked like the
+  // others.
   await page.evaluate(
     (tag) => mount(tag, { entity: "light.a", style_selector_style: "chips" }),
     gradient,
   );
   const panelChip = page.locator(
-    `${gradient} yc-collection-gallery [data-mode="Panel Color Sequence"]`,
+    `${gradient} yc-collection-gallery [data-mode="Repeating Colors"]`,
   );
-  assert.equal(await panelChip.locator(".mode-chip-label").textContent(), "Panel Seq");
+  assert.equal(await panelChip.locator(".mode-chip-label").textContent(), "Repeating");
   assert.match(
     await panelChip.evaluate((chip) => chip.innerHTML),
     /repeating-linear-gradient\(90deg, rgb\(255,0,0\) 0px 6px, rgb\(0,0,255\) 6px 12px\)/,
-    "gradient: Panel Color Sequence swatch",
+    "gradient: Repeating Colors swatch",
   );
   await panelChip.click();
   assert.equal(
-    (await waitForCall("set_mode", "gradient Panel Color Sequence pick")).mode,
-    "Panel Color Sequence",
+    (await waitForCall("set_mode", "gradient Repeating Colors pick")).mode,
+    "Repeating Colors",
+  );
+  // A card saved with the former names keeps its list and its names.
+  const saved = await page.evaluate(async (tag) => {
+    await mount(tag, {
+      entity: "light.a",
+      style_selector_style: "chips",
+      custom_visible_modes: true,
+      visible_modes: ["Panel Color Sequence", "Solid Color"],
+      item_labels: { "Text Color Sequence": "Confetti" },
+    });
+    return {
+      modes: card.config.visible_modes,
+      labels: card.config.item_labels,
+      chips: [...card.shadowRoot.querySelectorAll(".mode-gallery [data-mode]")].map((chip) => chip.dataset.mode),
+    };
+  }, gradient);
+  assert.deepEqual(
+    saved,
+    {
+      modes: ["Repeating Colors", "Solid Color"],
+      labels: { "Random Colors": "Confetti" },
+      chips: ["Repeating Colors", "Solid Color"],
+    },
+    "gradient: a card saved with the former mode names",
   );
 };

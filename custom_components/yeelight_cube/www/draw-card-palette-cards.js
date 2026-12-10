@@ -3,8 +3,9 @@
 // section-layouts.js). Mixed into YeelightCubeDrawCard.
 import { html } from "./lib/lit-all.js";
 import "./yc-swatches.js";
-import "./section-layouts.js";
+import { sectionLayoutFromConfig } from "./section-layouts.js";
 import { isDarkTheme } from "./color-utils.js";
+import { COLOR_SECTION_DEFAULTS, COLOR_SECTION_KEYS } from "./draw_card_const.js";
 
 export const PaletteCardsMixin = (Base) => class extends Base {
   _renderPaletteCards(
@@ -56,25 +57,16 @@ export const PaletteCardsMixin = (Base) => class extends Base {
     if (!sections.length) return html``;
 
     // The sections' border: always, never, or in a dark theme (auto).
-    const border = cfg.colors_card_border || "auto";
-    const dark = isDarkTheme(this, this.hass);
+    const { layout: sectionLayout, options } = sectionLayoutFromConfig(
+      cfg,
+      COLOR_SECTION_KEYS,
+      COLOR_SECTION_DEFAULTS,
+      { dark: isDarkTheme(this, this.hass), label: "Colors", emptyLabel: "No colors" },
+    );
     return html`<yc-sections
-      layout=${cfg.palette_card_mode || "side"}
+      layout=${sectionLayout}
       .sections=${sections}
-      .options=${{
-        style: cfg.colors_section_style || "subtle",
-        bordered: border === "always" || (border === "auto" && dark),
-        width: cfg.side_card_width || 100,
-        zoom: cfg.side_click_zoom === "on",
-        radius: cfg.colors_item_radius,
-        buttonShape: cfg.colors_button_shape || "rounded",
-        wrap: cfg.colors_wrap_navigation === true,
-        overlay: cfg.colors_preview_overlay === true,
-        tabIcons: cfg.colors_tab_icons === true,
-        headers: cfg.colors_compact_headers !== false,
-        label: "Colors",
-        emptyLabel: "No colors",
-      }}
+      .options=${options}
     ></yc-sections>`;
   }
 };
