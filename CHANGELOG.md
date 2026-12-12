@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.3.0] - 2026-12-12
 
 ### Added
 - **Colors in the Text card:** the text's colors (add, remove or change each one) and the **Background** color around
