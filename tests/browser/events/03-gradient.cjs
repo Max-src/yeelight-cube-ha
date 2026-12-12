@@ -106,16 +106,16 @@ module.exports = async (t) => {
   await lampUpdate(45);
   assert.equal(await angleText(), "45°", "gradient wheel: the lamp's new angle");
 
-  // --- The shared tab bar (tab-bar.js), on the Gradient panel tabs: a click
+  // --- The shared tab bar (tab-bar.js), on the Text card's "Apply to" tabs: a click
   // and the arrow keys pick a tab; one tab stop, the picked one selected ---
   await page.evaluate(
     (tag) =>
-      mount(tag, { entity: "light.a", panel_toggle_style: "tabs" }),
+      mount(tag, { entity: "light.a" }),
     gradient,
   );
   // (The card's other tab bar, the scroll style, is checked apart.)
-  const tabs = page.locator(`${gradient} .panel-toggle-tabs .yc-tabs [role="tab"]`);
-  assert.equal(await tabs.count(), 2, "tab bar: Pixels and Panel");
+  const tabs = page.locator(`${gradient} .gc-panel-choice [role="tab"]`);
+  assert.equal(await tabs.count(), 2, "tab bar: Text and Whole Panel");
   await tabs.nth(1).click();
   await waitForCall("set_full_panel", "tab bar: click");
   const sent = () =>
@@ -126,7 +126,7 @@ module.exports = async (t) => {
   const state = () =>
     page.evaluate(async () => {
       await card.updateComplete;
-      return [...card.shadowRoot.querySelectorAll('.panel-toggle-tabs .yc-tabs [role="tab"]')].map(
+      return [...card.shadowRoot.querySelectorAll('.gc-panel-choice [role="tab"]')].map(
         (tab) => `${tab.getAttribute("aria-selected")}/${tab.tabIndex}`,
       );
     });
@@ -138,7 +138,7 @@ module.exports = async (t) => {
   assert.deepEqual(await sent(), [true, false], "tab bar: arrow keys pick the next tab");
   assert.equal(
     await page.evaluate(() => card.shadowRoot.activeElement?.dataset.tab),
-    "pixels",
+    "text",
     "tab bar: focus follows the picked tab",
   );
   // Draw's colors in Tabs mode: the picked tab stays while drawing (a

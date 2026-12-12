@@ -134,12 +134,12 @@ module.exports = async (t) => {
     document.body.append(editor);
     await editor.updateComplete;
     const text = editor.shadowRoot.textContent;
-    results.editorShowBrowser = text.includes("Show Style Browser");
+    results.editorShowBrowser = text.includes("Show Gallery");
     results.editorDisplay =
       !!editor.shadowRoot.querySelector('[data-value="grid"]') &&
       !!editor.shadowRoot.querySelector('[data-value="list"]');
-    results.editorAppearance = text.includes("Gallery Appearance");
-    results.editorBadges = text.includes("Show style type icons");
+    results.editorAppearance = !!editor.shadowRoot.querySelector("details.yc-fold [data-appearance=gallery]");
+    results.editorBadges = text.includes("Show Style Type Icons");
     results.editorHighlight = text.includes("Highlight Active Style");
     results.editorPerPage = text.includes("Items Per Page");
     results.editorNoExperimental = !text.includes("Experimental Effects");

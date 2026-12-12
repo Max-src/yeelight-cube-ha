@@ -33,12 +33,17 @@ module.exports = async (t) => {
     const serviceCalls = [];
     let failColors = false,
       finishRename;
+    // The tiles as the integration sends them (yeelight_cube/text_previews:
+    // each frame in base64).
     const preview = (colors) => ({
-      entity_id: "light.a",
-      rows: 5,
-      cols: 20,
-      angle: 0,
-      previews: { "Solid Color": colors },
+      text_previews: {
+        entity_id: "light.a",
+        rows: 5,
+        cols: 20,
+        angle: 0,
+        previews: { "Solid Color": btoa(String.fromCharCode(...colors.flat())) },
+        font_previews: {},
+      },
     });
     const state = {
       states: {
@@ -79,19 +84,24 @@ module.exports = async (t) => {
         },
       },
       connection: {
-        subscribeEvents(callback) {
+        // The lamp's text_previews subscription: the tiles at once, and
+        // again after a refresh.
+        subscribeMessage(callback, message) {
+          // The Lamp Preview cards' stream frames: none here.
+          if (message.type !== "yeelight_cube/text_previews") return Promise.resolve(() => {});
           listeners.add(callback);
+          queueMicrotask(() => callback(preview(matrix)));
           return Promise.resolve(() => listeners.delete(callback));
+        },
+        sendMessagePromise: async (message) => {
+          if (message.type === "yeelight_cube/text_previews/refresh")
+            listeners.forEach((callback) => callback(preview(matrix)));
         },
       },
       callApi: async (method, path) =>
         state.states[path.slice("states/".length)],
       callService: async (domain, service, data) => {
         serviceCalls.push({ domain, service, data });
-        if (service === "preview_gradient_modes")
-          listeners.forEach((callback) =>
-            callback({ data: preview(matrix) }),
-          );
         if (service === "set_text_colors" && failColors)
           throw Error("Test offline");
         if (service === "rename_palette")
@@ -132,7 +142,7 @@ module.exports = async (t) => {
     await Promise.all(gradients.map((card) => card._loadPreviews()));
     check(
       listeners.size === 1,
-      "Gradient must share its backend event subscription",
+      "Gradient must share its backend subscription",
     );
     const updates = [0, 0];
     gradients.forEach((card, index) => {
@@ -147,7 +157,7 @@ module.exports = async (t) => {
     ];
     const before = gradients.map(itemNodes);
     const green = Array.from({ length: 100 }, () => [0, 255, 0]);
-    listeners.forEach((callback) => callback({ data: preview(green) }));
+    listeners.forEach((callback) => callback(preview(green)));
     check(
       updates.every((count) => count === 1),
       "Every Gradient view must refresh",

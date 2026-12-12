@@ -73,7 +73,7 @@ module.exports = async (t) => {
   assert.equal(inherited.shadow, true);
   await lampAppearance
     .getByRole("button", {
-      name: "Reset shadow to card default",
+      name: "Reset shadow to the Preview Appearance",
       exact: true,
     })
     .click();
@@ -84,7 +84,7 @@ module.exports = async (t) => {
     false,
   );
   await lampAppearance
-    .getByRole("button", { name: "Card default", exact: true })
+    .getByRole("button", { name: "Preview Appearance", exact: true })
     .click();
   assert.equal(await lampAppearance.locator(".appearance-fields").count(), 0);
   await sharedAppearance
@@ -100,13 +100,15 @@ module.exports = async (t) => {
     };
     editor.requestUpdate();
     await editor.updateComplete;
+    // A gallery's appearance is folded (renderFold): opened.
+    for (const fold of editor.shadowRoot.querySelectorAll("details.yc-fold")) fold.open = true;
   });
   for (const section of ["lamp", "gallery", "favourites"]) {
     const area = appearanceEditor.locator(`[data-appearance="${section}"]`);
     assert.equal(await area.locator(".appearance-fields").count(), 0);
     assert.equal(
       await area
-        .getByRole("button", { name: "Card default", exact: true })
+        .getByRole("button", { name: "Preview Appearance", exact: true })
         .getAttribute("aria-pressed"),
       "true",
     );
@@ -203,7 +205,7 @@ module.exports = async (t) => {
     await editor.updateComplete;
   });
   await sharedAppearance
-    .getByRole("button", { name: "Use card default everywhere", exact: true })
+    .getByRole("button", { name: "Use the Preview Appearance everywhere", exact: true })
     .click();
   assert.deepEqual(
     await appearancePage.evaluate(
@@ -639,7 +641,7 @@ module.exports = async (t) => {
           favourites: "Favourites",
         },
         lamp: { lamp: "Lamp Preview" },
-        draw: { canvas: "Drawing Matrix Section", art: "Pixel Art Section" },
+        draw: { canvas: "Drawing Matrix", art: "Pixel Arts" },
         gradient: { gallery: "Mode", rotary: "Angle" },
       }[profile];
       for (const [section, title] of Object.entries(localSections)) {
@@ -721,7 +723,7 @@ module.exports = async (t) => {
         ]
           .find(
             (button) =>
-              button.textContent.trim() === "Use card default everywhere",
+              button.textContent.trim() === "Use the Preview Appearance everywhere",
           )
           .click();
         await editor.updateComplete;

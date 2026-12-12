@@ -1,23 +1,28 @@
 import { html, nothing } from "./lib/lit-all.js";
-import { createButtonGroup } from "./button-group-utils.js";
 import { renderOrderableList } from "./orderable-list-utils.js";
-import {
-  actionButtonStyleChoices,
-  actionButtonContentChoices,
-} from "./action-button-utils.js";
+import { CHOICE_TABS } from "./action-button-utils.js";
 import {
   ORIENTATION_CHOICES,
   ORIENTATION_ORDER,
+  ORIENTATION_STYLE_KEYS,
   orientationOptions,
   effectDirectionControlModel,
   orientationControlModel,
 } from "./orientation-control-utils.js";
-import { renderActionButton } from "./action-button-ui.js";
+import {
+  renderActionButton,
+  renderChoiceGroup,
+  renderChoiceGroupSettings,
+} from "./action-button-ui.js";
 
 // A row of arrows ("" without a model). `onClick` receives every click on the
-// row; buttons carry their value in data-value.
+// row; buttons carry their value in data-value. As tabs (the choice groups'
+// shared style), the arrows that pick a direction are the tabs and the turns
+// (clockwise...) buttons after them.
 function renderArrowRow(model, label, onClick, caption = "") {
   if (!model) return "";
+  const tabs = model.style === CHOICE_TABS;
+  const choices = tabs ? model.buttons.filter((item) => item.selected !== undefined) : [];
   const button = (item) =>
     model.style === "original"
       ? html`<button
@@ -35,7 +40,7 @@ function renderArrowRow(model, label, onClick, caption = "") {
         </button>`
       : renderActionButton({
           action: "tool",
-          buttonStyle: model.style,
+          buttonStyle: tabs ? "modern" : model.style,
           contentMode: model.contentMode,
           value: item.value,
           label: item.label,
@@ -50,7 +55,18 @@ function renderArrowRow(model, label, onClick, caption = "") {
     @click=${onClick}
   >
     ${caption ? html`<span class="orientation-caption">${caption}</span>` : ""}
-    <div class="orientation-buttons">${model.buttons.map(button)}</div>
+    <div class="orientation-buttons">
+      ${choices.length
+        ? renderChoiceGroup({
+            style: CHOICE_TABS,
+            contentMode: model.contentMode,
+            shape: model.shape,
+            label,
+            items: choices,
+            value: choices.find((item) => item.selected)?.value,
+          })
+        : ""}${model.buttons.filter((item) => !choices.includes(item)).map(button)}
+    </div>
   </div>`;
 }
 
@@ -73,7 +89,6 @@ export function renderEffectDirectionControls(config, directions, current, unava
     "Effect direction",
   );
 }
-import { renderSettingsBox } from "./editor_ui_utils.js";
 
 export function renderOrientationSettings(config, onChange) {
   const options = orientationOptions(config);
@@ -85,31 +100,8 @@ export function renderOrientationSettings(config, onChange) {
       .filter((key) => config[key] !== undefined)
       .forEach((key) => onChange(key, undefined));
   };
-  const choices = (label, key, items, value) =>
-    html` <div class="form-row">
-      <label>${label}</label>
-      ${createButtonGroup(items, value, (event) =>
-        onChange(key, event.currentTarget.dataset.value),
-      )}
-    </div>`;
   return html`
-    ${choices(
-      "Button Style",
-      "orientation_button_style",
-      [{ value: "original", label: "Original" }, ...actionButtonStyleChoices],
-      options.style,
-    )}
-    ${!["original", "icon"].includes(options.style)
-      ? renderSettingsBox(
-          "Button Content",
-          choices(
-            "Content",
-            "orientation_content_mode",
-            actionButtonContentChoices,
-            options.contentMode,
-          ),
-        )
-      : ""}
+    ${renderChoiceGroupSettings(config, onChange, ORIENTATION_STYLE_KEYS)}
     <div class="form-row"><label>Available Directions</label></div>
     ${renderOrderableList({
       items: options.buttons,

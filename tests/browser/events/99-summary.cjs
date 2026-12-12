@@ -21,7 +21,7 @@ module.exports = async (t) => {
     "PASS shared action button (Lit): 18 style x content looks, swatch / fill / busy / round, labels stay text, toggles and radio groups (one tab stop, arrows), export / import status",
   );
   console.log(
-    "PASS Text card (formerly Gradient, both types): font tiles (Font Characters sensor until the backend's), fits or scrolls, a pick shown at once and sent, a hint without a text, hidden by its switch, its editor section; the text box (sent once, kept until reported, the lamp back to its text from a clock); color modes and fonts grouped in the shared section layouts (tabs, dropdown); the scroll style (three icons, sent, dimmed or hidden while the text fits, icons only)",
+    "PASS Text card (formerly Gradient, both types): font tiles (Font Characters sensor until the backend's), fits or scrolls, a pick shown at once and sent, a hint without a text, hidden by its switch, its editor section; the text box (sent once, kept until reported, the lamp back to its text from a clock); color modes and fonts grouped in the shared section layouts (tabs, dropdown); the text controls (alignment, scrolling Off or a style, speed: sent, dimmed or hidden when they do not apply, icons only); shared choice groups (Clock Content and Lamp mounted as tabs, scroll style as buttons, Tabs in the editors)",
   );
   console.log(
     "PASS quick picks on Clock, Native and Gradient (like Palette): the gallery and sliders stay live, the latest pick is highlighted at once and wins, the ones in between are never sent",

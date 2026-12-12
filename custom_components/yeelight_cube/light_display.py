@@ -13,9 +13,10 @@ import time
 
 from yeelight import BulbException  # type: ignore
 
+from .preview_listeners import existing_preview_listeners
 from .color_utils import rgb_to_hex
 from .color_adjustments import adjust_color
-from .const import DEFAULT_SCROLL_STYLE, INTERNAL_REDRAW
+from .const import DEFAULT_SCROLL_STYLE, INTERNAL_REDRAW, SCROLL_INTERVAL_DEFAULT
 from .const import LAMP_MODES, MODE_NATIVE_EFFECT, ROTATION_KIND_MODES
 from .lamp_protocol import (
     trace_frame,
@@ -56,6 +57,11 @@ ACTIVATION_TIMING = {
     "tcp": {"native_exit_settle": 0.3, "direct_mode_settle": 0.15, "native_exit_resend": 0.12,
             "staleness": 90.0, "blank_repeat": None},
 }
+# The Text card's tiles while a text scrolls (_send_text_previews): at most
+# this often (s), whatever the scroll speed; every mode's and font's frame is
+# drawn each time.
+TEXT_PREVIEW_INTERVAL = 0.15
+
 # The text scroll's frames (_handle_scroll_step) go on one steady beat, one
 # per step at the Text scroll: Interval, with nothing between them: the
 # lamp's connection does not send the last frame again meanwhile
@@ -120,7 +126,7 @@ class DisplayMixin:
 
         # Text scrolling functionality
         # Seconds per step (the Text scroll: Interval; saved as scroll_speed).
-        self._scroll_interval = 0.2
+        self._scroll_interval = SCROLL_INTERVAL_DEFAULT
         self._scroll_enabled = True  # Whether to enable auto-scroll for long text
         self._scroll_offset = 0  # Current scroll position
         # 1: the text moves left (its offset grows), -1: back right (Bounce).
@@ -584,6 +590,7 @@ class DisplayMixin:
         if self._is_scrolling:
             if cameras:
                 self._send_frame_to_previews()
+                self._send_text_previews()
             wait = self._frame_published_at + SCROLL_PUBLISH_INTERVAL - time.monotonic()
             if wait > 0:
                 if self._frame_publish_timer is None:
@@ -610,17 +617,44 @@ class DisplayMixin:
         """A scroll step's frame (as matrix_colors gives it) to the previews
         listening to the light's frames (light_studio.
         add_stream_preview_listener: yeelight_cube/stream_frames)."""
-        listeners = tuple(getattr(self, "_stream_preview_listeners", ()))
-        if not listeners:
+        listeners = existing_preview_listeners(self, "stream")
+        if listeners is None:
             return
         frame = self._published_matrix_colors()
-        if not frame:
+        if frame:
+            listeners.notify(frame)
+
+    def _send_text_previews(self) -> None:
+        """A scroll step's Text card tiles (text_previews_payload) to the
+        cards listening (add_text_preview_listener: yeelight_cube/
+        text_previews): drawn only while one listens, at most once per
+        TEXT_PREVIEW_INTERVAL (a step in between is drawn when it ends, so
+        the last position always is)."""
+        if existing_preview_listeners(self, "text") is None:
             return
-        for listener in listeners:
-            try:
-                listener(frame)
-            except Exception:  # noqa: BLE001 -- a preview never stops the scroll
-                _LOGGER.debug("[SCROLL] [%s] A preview listener failed", self._ip, exc_info=True)
+        wait = getattr(self, "_text_previews_at", 0.0) + TEXT_PREVIEW_INTERVAL - time.monotonic()
+        if wait > 0 and self.hass is not None:
+            if getattr(self, "_text_previews_timer", None) is None:
+                self._text_previews_timer = self.hass.loop.call_later(wait, self._send_text_previews_now)
+            return
+        self._send_text_previews_now()
+
+    def _send_text_previews_now(self) -> None:
+        """The Text card tiles now, to every card listening (_send_text_previews)."""
+        timer = getattr(self, "_text_previews_timer", None)
+        if timer is not None:
+            timer.cancel()
+            self._text_previews_timer = None
+        listeners = existing_preview_listeners(self, "text")
+        if listeners is None:
+            return
+        self._text_previews_at = time.monotonic()
+        try:
+            payload = self.text_previews_for_listeners()
+        except Exception:  # noqa: BLE001 -- a preview never stops the scroll
+            _LOGGER.debug("[SCROLL] [%s] The text previews failed", self._ip, exc_info=True)
+            return
+        listeners.notify(payload)
 
     def _direct_mode_trusted(self) -> bool:
         """Whether the lamp can still be trusted to be in direct mode; when

@@ -91,15 +91,15 @@ function fields(values, change, overrides, reset, inheritance) {
               : ""}
             ${overrides
               ? html`<span class="appearance-source"
-                  >${overridden ? "Custom" : "Card default"}</span
+                  >${overridden ? "Custom" : "Preview Appearance"}</span
                 >`
               : ""}
             ${overridden
               ? html`<button
                   type="button"
                   class="appearance-reset"
-                  title=${`Reset ${labels[field].toLowerCase()} to card default`}
-                  aria-label=${`Reset ${labels[field].toLowerCase()} to card default`}
+                  title=${`Reset ${labels[field].toLowerCase()} to the Preview Appearance`}
+                  aria-label=${`Reset ${labels[field].toLowerCase()} to the Preview Appearance`}
                   @click=${() => reset(field)}
                 >
                   <ha-icon icon="mdi:restore"></ha-icon>
@@ -398,7 +398,7 @@ export function renderClockSharedAppearance(config, change, editor) {
               change("preview_overrides", {});
             }}
           >
-            Use card default everywhere
+            Use the Preview Appearance everywhere
           </button>
         </div>`
       : ""}
@@ -448,7 +448,7 @@ function renderSectionAppearance(config, change, section, editor) {
       ><span class="appearance-source"
         >${Object.keys(overrides).length
           ? `${Object.keys(overrides).length} custom`
-          : "Card default"}</span
+          : "From Preview Appearance"}</span
       >
     </div>
     <div class="appearance-options" role="group" aria-label="Appearance source">
@@ -466,7 +466,7 @@ function renderSectionAppearance(config, change, section, editor) {
               editor.requestUpdate();
             }}
           >
-            ${value ? "Custom" : "Card default"}
+            ${value ? "Custom" : "Preview Appearance"}
           </button>`,
       )}
     </div>

@@ -377,7 +377,7 @@ for layouts, offline editing and multi-lamp rotation.
     <td valign="top"><img src="images/Cards/generated/clock-editor-display.png" alt="Clock - Content &amp; Controls" width="220"><br>Content &amp; Controls</td>
   </tr>
   <tr>
-    <td valign="top"><img src="images/Cards/generated/clock-editor-presets.png" alt="Clock - Custom clock styles and colors" width="220"><br>Custom clock styles and colors</td>
+    <td valign="top"><img src="images/Cards/generated/clock-editor-presets.png" alt="Clock - Custom Clock Styles and Colors" width="220"><br>Custom Clock Styles and Colors</td>
     <td valign="top"><img src="images/Cards/generated/clock-editor-previews.png" alt="Clock - Previews" width="220"><br>Previews</td>
     <td valign="top"><img src="images/Cards/generated/clock-editor-favourites.png" alt="Clock - Favourites" width="220"><br>Favourites</td>
   </tr>
@@ -476,7 +476,7 @@ favourites and rotate through them.
   </tr>
   <tr>
     <td valign="top"><img src="images/Cards/generated/native-effects-editor-colors.png" alt="Native Effects - Color Modes &amp; Controls" width="220"><br>Color Modes &amp; Controls</td>
-    <td valign="top"><img src="images/Cards/generated/native-effects-editor-presets.png" alt="Native Effects - Custom colors" width="220"><br>Custom colors</td>
+    <td valign="top"><img src="images/Cards/generated/native-effects-editor-presets.png" alt="Native Effects - Custom Colors" width="220"><br>Custom Colors</td>
     <td valign="top"><img src="images/Cards/generated/native-effects-editor-previews.png" alt="Native Effects - Previews" width="220"><br>Previews</td>
   </tr>
   <tr>
@@ -598,7 +598,7 @@ corner.
   <tr>
     <td valign="top"><img src="images/Cards/generated/lamp-preview-editor-lampControl.png" alt="Preview - Actions" width="220"><br>Actions</td>
     <td valign="top"><img src="images/Cards/generated/lamp-preview-editor-deviceOrientation.png" alt="Preview - Device Orientation" width="220"><br>Device Orientation</td>
-    <td valign="top"><img src="images/Cards/generated/lamp-preview-editor-brightnessSettings.png" alt="Preview - Brightness Settings" width="220"><br>Brightness Settings</td>
+    <td valign="top"><img src="images/Cards/generated/lamp-preview-editor-brightnessSettings.png" alt="Preview - Brightness" width="220"><br>Brightness</td>
   </tr>
   <tr>
     <td valign="top"><img src="images/Cards/generated/lamp-preview-editor-colorAdjustments.png" alt="Preview - Color Adjustments" width="220"><br>Color Adjustments</td>
@@ -648,8 +648,8 @@ Edit the colors the lamp's text uses: add, delete, drag to reorder, shuffle, or 
 <table>
   <tr>
     <td valign="top"><img src="images/Cards/generated/color-list-editor-editor-global.png" alt="Colors - Global Settings" width="220"><br>Global Settings</td>
-    <td valign="top"><img src="images/Cards/generated/color-list-editor-editor-colorlist.png" alt="Colors - Color List Settings" width="220"><br>Color List Settings</td>
-    <td valign="top"><img src="images/Cards/generated/color-list-editor-editor-actions.png" alt="Colors - Add/Shuffle/Save Actions" width="220"><br>Add/Shuffle/Save Actions</td>
+    <td valign="top"><img src="images/Cards/generated/color-list-editor-editor-colorlist.png" alt="Colors - Color List" width="220"><br>Color List</td>
+    <td valign="top"><img src="images/Cards/generated/color-list-editor-editor-actions.png" alt="Colors - Actions" width="220"><br>Actions</td>
   </tr>
 </table>
 <!-- card-docs:color-list-editor:editors:end -->
@@ -697,7 +697,7 @@ Your color palettes: apply one with a click, rename, delete, reorder, import and
   <tr>
     <td valign="top"><img src="images/Cards/generated/palette-editor-global.png" alt="Palettes - Global Settings" width="220"><br>Global Settings</td>
     <td valign="top"><img src="images/Cards/generated/palette-editor-palettes.png" alt="Palettes - Palettes" width="220"><br>Palettes</td>
-    <td valign="top"><img src="images/Cards/generated/palette-editor-importExport.png" alt="Palettes - Import/Export Actions" width="220"><br>Import/Export Actions</td>
+    <td valign="top"><img src="images/Cards/generated/palette-editor-importExport.png" alt="Palettes - Import &amp; Export" width="220"><br>Import &amp; Export</td>
   </tr>
 </table>
 <!-- card-docs:palette:editors:end -->
@@ -738,14 +738,15 @@ integration.
 | Feature | Description |
 | :-- | :-- |
 | **Multi-entity support** | Control multiple lamps at the same time |
-| **Text box** | Type the text and press Enter or **Show**: the lamp shows it, also when it was showing its clock, an effect or a drawing (in the text mode it comes back to) |
-| **Color mode and font selector** | Every color mode and every font as a text button or a live preview with your text, colors and angle (list, grid, carousel…); click to apply. Both share one layout and its settings (size, pagination…), grouped in tabs, a dropdown, a carousel or any other section layout of the cards. Each font's preview shows your text as the lamp would in it and whether it fits or scrolls. The editor picks, orders and renames the modes and fonts, and can hide the modes, the fonts or both |
+| **Text input** | Type the text and press Enter or **Show** (a button in any button style), or let it apply by itself a moment after you stop typing (**Apply to lamp automatically**): the lamp shows it, also when it was showing its clock, an effect or a drawing (in the text mode it comes back to) |
+| **Color mode and font selector** | Every color mode and every font as a text button or a live preview with your text, colors and angle (list, grid, carousel…); click to apply. Both share one layout and its settings (size, pagination…), grouped in tabs, a dropdown, or one under the other (Compact, Grouped). Each font's preview shows your text as the lamp would in it, and whether it fits or scrolls when **Show Fit on Previews** is on. The editor picks, orders and renames the modes and fonts, and can hide the modes, the fonts or both |
 | **Shared appearance axes** | **Shape** and **Size**, as on the other cards |
 | **Selection feedback** | The chosen mode pulses until the lamp confirms it |
-| **Active mode and font label** | Optional chips naming the active mode and font |
-| **Apply to whole panel** | Apply the gradient to the whole panel instead of the text only |
-| **Scroll style** | How a text wider than the lamp scrolls: **Bounce**, **Loop** or **Loop after exit**, each with its icon (icons, text or both). Dimmed with a note while the text fits, or shown only while it scrolls |
-| **Angle selector** | A bar, wheel, compass, mini matrix or slider, with optional snapping (N, NE, E…) and the angle as text or a number |
+| **Active color mode and font** | Optional chips naming the active color mode and the active font, each on its own |
+| **Apply to** | With the color modes: the colors on the **Text** or the **Whole Panel**, as tabs or buttons in any button style |
+| **Text controls** | The lamp's text settings, as tabs or buttons in any button style (icons, text or both), in rows or all three in one compact row: the **alignment** (left, center, right) of a text that fits; the **scrolling** of a text wider than the lamp, **Off** or how it scrolls (**Bounce**, **Loop**, **Re-enter**); and the **scroll speed** (slow, normal, fast). A control that does not apply now (alignment while the text scrolls, scrolling while it fits) is dimmed, or hidden with **Hide controls that don't apply now** |
+| **Colors** | The text's colors (what the color modes blend: add, remove or change each one) and the **Background** color around the text |
+| **Angle selector** | A bar, wheel, compass, mini matrix or slider, with optional snapping (N, NE, E…) and the angle as text or a number. Shown only while the lamp uses a color mode with an angle (Angle Gradient, Letter Angle Gradient), unless set to always show |
 
 > **From an older version?** The "Color Mode Selector" and "Gradient Preview" sections are now one **Color Mode and Font Selector**; your settings move over by themselves. Text styles are the lightest.
 
@@ -757,12 +758,12 @@ integration.
   <tr>
     <td valign="top"><img src="images/Cards/generated/gradient-editor-global.png" alt="Text - Global Settings" width="220"><br>Global Settings</td>
     <td valign="top"><img src="images/Cards/generated/gradient-editor-preview_appearance.png" alt="Text - Preview Appearance" width="220"><br>Preview Appearance</td>
-    <td valign="top"><img src="images/Cards/generated/gradient-editor-text.png" alt="Text - Text" width="220"><br>Text</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-editor-text.png" alt="Text - Text Input" width="220"><br>Text Input</td>
   </tr>
   <tr>
-    <td valign="top"><img src="images/Cards/generated/gradient-editor-label.png" alt="Text - Active Mode and Font Label" width="220"><br>Active Mode and Font Label</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-editor-text_controls.png" alt="Text - Text Controls" width="220"><br>Text Controls</td>
+    <td valign="top"><img src="images/Cards/generated/gradient-editor-colors.png" alt="Text - Colors" width="220"><br>Colors</td>
     <td valign="top"><img src="images/Cards/generated/gradient-editor-mode.png" alt="Text - Color Mode and Font Selector" width="220"><br>Color Mode and Font Selector</td>
-    <td valign="top"><img src="images/Cards/generated/gradient-editor-panel.png" alt="Text - Apply to Whole Panel" width="220"><br>Apply to Whole Panel</td>
   </tr>
   <tr>
     <td valign="top"><img src="images/Cards/generated/gradient-editor-angle.png" alt="Text - Angle Selector" width="220"><br>Angle Selector</td>
@@ -819,17 +820,17 @@ The pixel art editor: draw, save to your gallery, and send to one or more lamps 
   <tr>
     <td valign="top"><img src="images/Cards/generated/draw-editor-global.png" alt="Draw - Global Settings" width="220"><br>Global Settings</td>
     <td valign="top"><img src="images/Cards/generated/draw-editor-layout.png" alt="Draw - Layout" width="220"><br>Layout</td>
-    <td valign="top"><img src="images/Cards/generated/draw-editor-colors.png" alt="Draw - Colors Section" width="220"><br>Colors Section</td>
+    <td valign="top"><img src="images/Cards/generated/draw-editor-colors.png" alt="Draw - Colors" width="220"><br>Colors</td>
   </tr>
   <tr>
     <td valign="top"><img src="images/Cards/generated/draw-editor-tools.png" alt="Draw - Drawing Tools" width="220"><br>Drawing Tools</td>
     <td valign="top"><img src="images/Cards/generated/draw-editor-preview_appearance.png" alt="Draw - Preview Appearance" width="220"><br>Preview Appearance</td>
-    <td valign="top"><img src="images/Cards/generated/draw-editor-matrix.png" alt="Draw - Drawing Matrix Section" width="220"><br>Drawing Matrix Section</td>
+    <td valign="top"><img src="images/Cards/generated/draw-editor-matrix.png" alt="Draw - Drawing Matrix" width="220"><br>Drawing Matrix</td>
   </tr>
   <tr>
-    <td valign="top"><img src="images/Cards/generated/draw-editor-actions.png" alt="Draw - Action Buttons" width="220"><br>Action Buttons</td>
-    <td valign="top"><img src="images/Cards/generated/draw-editor-pixelart.png" alt="Draw - Pixel Art Section" width="220"><br>Pixel Art Section</td>
-    <td valign="top"><img src="images/Cards/generated/draw-editor-importExport.png" alt="Draw - Import/Export Actions" width="220"><br>Import/Export Actions</td>
+    <td valign="top"><img src="images/Cards/generated/draw-editor-actions.png" alt="Draw - Actions" width="220"><br>Actions</td>
+    <td valign="top"><img src="images/Cards/generated/draw-editor-pixelart.png" alt="Draw - Pixel Arts" width="220"><br>Pixel Arts</td>
+    <td valign="top"><img src="images/Cards/generated/draw-editor-importExport.png" alt="Draw - Import &amp; Export" width="220"><br>Import &amp; Export</td>
   </tr>
 </table>
 <!-- card-docs:draw:editors:end -->
@@ -1065,7 +1066,7 @@ Each lamp creates its own set of per-device entities, plus the integration creat
 | **Power-on behavior** | Select | After a power cut: **Restore**, **Always on** or **Always off** |
 | **Text scroll** | Switch | Enable scrolling for text wider than the matrix |
 | **Text scroll: Interval** | Number | Delay between scroll steps (0.05–2 seconds) |
-| **Text scroll: Style** | Select | **Bounce** (back and forth, the default), **Loop** (always right to left, the text coming back after a short gap, like a news ticker) or **Loop after exit** (always right to left, the text coming back from the right edge once its last letter has left) |
+| **Text scroll: Style** | Select | **Bounce** (back and forth, the default), **Loop** (always right to left, the text coming back after a short gap, like a news ticker) or **Re-enter** (always right to left, the text coming back from the right edge once its last letter has left; its earlier name, Loop after exit, is still taken in actions) |
 | **Color: Hue Shift** | Number | Shift colors around the wheel (−180° to +180°) |
 | **Color: Temperature** | Number | Warm/cool adjustment (−100 to +100) |
 | **Effects: Grayscale** | Number | Grayscale intensity (0–100%) |

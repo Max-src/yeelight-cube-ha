@@ -30,6 +30,11 @@ import {
   withModuleRemoved,
 } from "./matrix-modules-card-utils.js";
 
+// How the modules are added (the stage's tooltip).
+const MODULES_HINT =
+  "Add the modules in the order they are fitted, from the power supply. The lamp cannot detect its modules: " +
+  "a block missing from this list stays dark, except for one green light in its corner.";
+
 // How long a saved draft stays shown while the lamp reports its new layout.
 export const SAVED_DRAFT_MS = 10000;
 
@@ -180,10 +185,6 @@ export const matrixModulesEditorStyles = `
     justify-content: center;
     color: #6a6a72;
     --mdc-icon-size: 18px;
-  }
-  .ycm-hint {
-    color: var(--secondary-text-color, #666);
-    font-size: 0.85em;
   }
   .ycm-error {
     color: var(--error-color, #db4437);
@@ -343,11 +344,12 @@ export class MatrixModulesEditor {
             )}
           </div>`
         : orientation || nothing}
-      <div class=${`ycm-stage${shown.supply === "up" || shown.supply === "down" ? " ycm-standing" : ""}`} style=${stage}>${this._chain(hass, entityId, shown, busy, live, config)}</div>
-      <div class="ycm-hint">
-        Add the modules in the order they are fitted, from the power supply. The lamp cannot detect its modules: a
-        block missing from this list stays dark, except for one green light in its corner.
-      </div>
+      <!-- How to fill it: a tooltip (no explanation lines on the cards). -->
+      <div
+        class=${`ycm-stage${shown.supply === "up" || shown.supply === "down" ? " ycm-standing" : ""}`}
+        style=${stage}
+        title=${MODULES_HINT}
+      >${this._chain(hass, entityId, shown, busy, live, config)}</div>
       ${renderActionRow(
         html`${MODULE_TYPES.map(({ type, label, title: name }) =>
           renderActionButton({

@@ -25,7 +25,8 @@ module.exports = async (t) => {
     await mount("yeelight-cube-clock-card", { entity: "light.a" });
     out.without = !!row();
     withMatter({ node_id: 6, commands: "matter" });
-    await mount("yeelight-cube-clock-card", { entity: "light.a" });
+    // The arrows' Original look (the default, tabs: 33-choice-groups.cjs).
+    await mount("yeelight-cube-clock-card", { entity: "light.a", orientation_buttons_style: "original" });
     out.with = !!row();
     row()?.querySelector(".orient-btn[aria-label]:not(.active)")?.click();
     await new Promise((resolve) => setTimeout(resolve, 50));

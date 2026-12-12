@@ -630,6 +630,7 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
                 "CONF_SKIP_UNCHANGED_FRAMES": "skip_unchanged_frames",
                 # The previews' frames (test_stream_preview.py).
                 "STREAM_PREVIEW_FRESH": 1.0, "led_appearance": lambda rgb: tuple(rgb),
+                "existing_preview_listeners": lambda light, kind: None,
                 "LAMP_RENDERED_EFFECTS": frozenset(),
                 "LAMP_ERRORS": LAMP_ERRORS,
                 **{name: getattr(STREAM_ROUTES, name) for name in (

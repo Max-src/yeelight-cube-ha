@@ -95,7 +95,7 @@ export function renderSliderSettings(config, K, onChange, opts = {}) {
     ${features.compact
       ? ""
       : createToggleRow(
-          "Card background",
+          "Card Background",
           K.theme,
           value(K.theme, "subtle") !== "flat",
           (e) => onChange(K.theme, e.target.checked ? "subtle" : "flat"),

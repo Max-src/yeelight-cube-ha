@@ -22,11 +22,18 @@ import {
 } from "./orderable-list-utils.js";
 import {
   GRADIENT_MODES,
+  PANEL_CHOICE_KEYS,
   SELECTOR_SECTION_DEFAULTS,
   SELECTOR_SECTION_KEYS,
+  activeLabels,
+  resolveModeSelectorStyle,
 } from "./yeelight-cube-gradient-card.js";
+import { PREVIEW_SELECTOR_STYLES } from "./selector-shared-styles.js";
 import { renderSectionLayoutSettings } from "./section-layout-settings.js";
-import { actionButtonContentChoices } from "./action-button-utils.js";
+import { renderActionButtonSettings, renderChoiceGroupSettings } from "./action-button-ui.js";
+import { TEXT_CONTROL_KEYS, hideIdleTextControls } from "./text-settings.js";
+import { TEXT_BUTTON_KEYS } from "./text-input.js";
+import { renderActiveLabelSettings } from "./active-label.js";
 import {
   VISIBILITY_KEYS,
   visibleItems,
@@ -39,27 +46,10 @@ import {
   fontLabel,
 } from "./font-frame.js";
 
-const ALIGNMENTS = [
-  { value: "left", label: "Left" },
-  { value: "center", label: "Center" },
-  { value: "right", label: "Right" },
-];
-const PANEL_TOGGLE_STYLES = [
-  { value: "minimal", label: "Minimal" },
-  { value: "switch", label: "Switch" },
-  { value: "card", label: "Card" },
-  { value: "tabs", label: "Tabs" },
-  { value: "chip", label: "Chip" },
-];
-// When the scroll style buttons show.
-const SCROLL_VISIBILITY = [
-  { value: "always", label: "Always", title: "Always (dimmed while the text fits the lamp)" },
-  { value: "scrolling", label: "When it scrolls", title: "Only while the text is wider than the lamp" },
-];
-const SHAPES = [
-  { value: "square", label: "Square" },
-  { value: "rounded", label: "Rounded" },
-  { value: "round", label: "Round" },
+// The text controls in rows, or all three in one row (icons only).
+const TEXT_CONTROL_LAYOUTS = [
+  { value: "rows", label: "Rows", title: "One row per control" },
+  { value: "compact", label: "Compact", title: "The three side by side, icons only" },
 ];
 const ANGLE_VALUE_DISPLAYS = [
   { value: "none", label: "None" },
@@ -131,10 +121,11 @@ class YeelightCubeGradientCardEditor extends YeelightEditorMixin(LitElement) {
     );
   }
 
-  _renderVisibleModeList() {
+  _renderVisibleModeList(extra = nothing) {
     return this._galleryItemsSettings({
       noun: "mode",
       title: "Color Modes",
+      extra,
       items: this._visibleModeList(),
       all: [...GRADIENT_MODES],
       labelFor: (mode) => mode,
@@ -150,9 +141,10 @@ class YeelightCubeGradientCardEditor extends YeelightEditorMixin(LitElement) {
   }
 
   // The fonts the card shows, in order (as the card: visible-items.js).
-  _renderVisibleFontList() {
+  _renderVisibleFontList(extra = nothing) {
     return this._galleryItemsSettings({
       noun: "font",
+      extra,
       items: visibleItems(FONT_NAMES, (font) => font, this._config, VISIBILITY_KEYS.fonts),
       all: [...FONT_NAMES],
       labelFor: fontLabel,
@@ -213,11 +205,34 @@ class YeelightCubeGradientCardEditor extends YeelightEditorMixin(LitElement) {
     );
   }
 
+  // "Apply to" (the text or the whole panel), under the color modes: only
+  // they use it.
+  _panelChoiceSettings() {
+    const cfg = this._config || {};
+    return html`
+      ${this._toggle('Show "Apply to" (Text or Whole Panel)', "show_panel_toggle", cfg.show_panel_toggle !== false)}
+      ${cfg.show_panel_toggle !== false
+        ? renderChoiceGroupSettings(cfg, (key, value) => this._setOption(key, value), PANEL_CHOICE_KEYS)
+        : nothing}
+    `;
+  }
+
+  // Under each font's preview, whether the text fits the lamp (previews
+  // only: the text buttons have none).
+  _fontFitSettings() {
+    const cfg = this._config || {};
+    if (!PREVIEW_SELECTOR_STYLES.includes(resolveModeSelectorStyle(cfg))) return nothing;
+    return this._toggle("Show Fit on Previews", "show_font_fit", cfg.show_font_fit === true);
+  }
+
   static appearanceProfile = "gradient";
 
   render() {
     const cfg = this._config || {};
-    const panelStyle = cfg.panel_toggle_style || "minimal";
+    const set = (key, value) => this._setOption(key, value);
+    const labels = activeLabels(cfg);
+    const showModes = cfg.show_mode_selector !== false;
+    const showFonts = cfg.show_font_selector !== false;
     return html`
       <div class="editor-root">
         ${this._section("global", "Global Settings", html`
@@ -225,32 +240,53 @@ class YeelightCubeGradientCardEditor extends YeelightEditorMixin(LitElement) {
             placeholder: "Text",
             lamps: "multiple",
           })}
+          <!-- The active label: in Global Settings on every card. -->
+          ${this._toggle("Show Active Color Mode", "show_active_mode_label", labels.mode)}
+          ${this._toggle("Show Active Font", "show_active_font_label", labels.font)}
+          ${labels.mode || labels.font ? renderActiveLabelSettings(cfg, set) : nothing}
         `)}
         ${this._section(
           "preview_appearance",
           "Preview Appearance",
           this._renderAppearance("shared"),
         )}
-        ${this._section("text", "Text", html`
-          ${this._toggle("Show Text Box", "show_text_input", cfg.show_text_input !== false)}
-          <div class="hint">Type the text and press Enter or Show: the lamp shows it, also when it was showing its clock, an effect or a drawing.</div>
-          ${this._toggle("Show Scroll Style", "show_scroll_style", cfg.show_scroll_style !== false)}
-          ${cfg.show_scroll_style !== false
-            ? renderSettingsBox("Scroll Style", html`
-                ${this._choice("Show", "scroll_style_visibility", SCROLL_VISIBILITY, "always")}
-                ${this._choice("Buttons", "scroll_style_content", actionButtonContentChoices, "icon_text")}
-                ${this._choice("Shape", "scroll_style_shape", SHAPES, "rounded")}
-              `)
+        ${this._section("text", "Text Input", html`
+          ${this._toggle("Show Text Input", "show_text_input", cfg.show_text_input !== false)}
+          ${cfg.show_text_input !== false
+            ? html`
+                ${this._toggle("Apply to Lamp Automatically", "text_auto_apply", cfg.text_auto_apply === true)}
+                <div class="hint">Type the text and press Enter${cfg.text_auto_apply === true ? ", or stop typing a moment" : " or Show"}: the lamp shows it, also when it was showing its clock, an effect or a drawing.</div>
+                ${cfg.text_auto_apply === true
+                  ? nothing
+                  : renderSettingsBox("Show Button", renderActionButtonSettings(cfg, set, TEXT_BUTTON_KEYS))}
+              `
             : nothing}
         `)}
-        ${this._section("label", "Active Mode and Font Label", html`
-          ${this._toggle(
-            "Show Active Mode and Font Label",
-            "show_active_mode_label",
-            cfg.show_active_mode_label === true,
-          )}
-          ${cfg.show_active_mode_label === true
-            ? this._choice("Alignment", "active_mode_label_align", ALIGNMENTS, "left")
+        ${this._section("text_controls", "Text Controls", html`
+          ${this._toggle("Show Alignment", "show_alignment", cfg.show_alignment !== false)}
+          ${this._toggle("Show Scrolling", "show_scroll_style", cfg.show_scroll_style !== false)}
+          ${this._toggle("Show Scroll Speed", "show_scroll_speed", cfg.show_scroll_speed !== false)}
+          ${[cfg.show_alignment, cfg.show_scroll_style, cfg.show_scroll_speed].some((shown) => shown !== false)
+            ? html`
+                ${this._toggle("Hide Controls That Don't Apply Now", "text_controls_hide_idle", hideIdleTextControls(cfg))}
+                <div class="hint">The alignment applies to a text that fits the lamp; the scrolling and its speed to a text wider than the lamp. Off: dimmed instead.</div>
+                ${this._choice("Layout", "text_controls_layout", TEXT_CONTROL_LAYOUTS, "rows")}
+                ${renderSettingsBox("Controls Style",
+                  renderChoiceGroupSettings(cfg, set, {
+                    ...TEXT_CONTROL_KEYS,
+                    // Compact: icons only.
+                    ...(cfg.text_controls_layout === "compact" ? { contentKey: undefined } : {}),
+                  }))}
+              `
+            : nothing}
+        `)}
+        ${this._section("colors", "Colors", html`
+          ${this._toggle("Show Colors", "show_text_colors", cfg.show_text_colors !== false)}
+          ${cfg.show_text_colors !== false
+            ? html`
+                ${this._toggle("Show Background Color", "show_background_color", cfg.show_background_color !== false)}
+                <div class="hint">The text's colors (what the color modes blend) and the color around the text.</div>
+              `
             : nothing}
         `)}
         ${this._section("mode", "Color Mode and Font Selector", html`
@@ -261,48 +297,39 @@ class YeelightCubeGradientCardEditor extends YeelightEditorMixin(LitElement) {
           )}
           ${cfg.show_selectors !== false
             ? html`
-                ${this._toggle("Show Color Modes", "show_mode_selector", cfg.show_mode_selector !== false)}
-                ${this._toggle("Show Fonts", "show_font_selector", cfg.show_font_selector !== false)}
-                <div class="hint">The color modes and the fonts share one layout and its settings (size, pagination...), grouped in tabs or any other section layout below.</div>
-                ${cfg.show_mode_selector !== false ? this._renderVisibleModeList() : nothing}
-                ${cfg.show_font_selector !== false ? this._renderVisibleFontList() : nothing}
-                <!-- The shared gallery settings (the same as the Clock and
-                     Native Effects editors), for both. -->
-                ${renderStyleSelectorSettings(cfg, (key, value) => this._setOption(key, value), {
-                  allowChips: true,
-                  noun: "Item",
-                  memory: (this._galleryMemory ||= {}),
-                  defaultSize: 50,
-                  renderAppearance: () => this._renderAppearance("gallery"),
-                })}
-                ${cfg.show_mode_selector !== false && cfg.show_font_selector !== false
+                ${this._toggle("Show Color Modes", "show_mode_selector", showModes)}
+                ${this._toggle("Show Fonts", "show_font_selector", showFonts)}
+                <!-- Top to bottom as on the card: how the two are grouped,
+                     then the lists inside (one look for both), then each
+                     list's own settings. -->
+                ${showModes && showFonts
                   ? renderSettingsBox(
-                      "Grouping Layout",
+                      "Grouping",
                       renderSectionLayoutSettings({
                         config: cfg,
-                        set: (key, value) => this._setOption(key, value),
+                        set,
                         keys: SELECTOR_SECTION_KEYS,
                         defaults: SELECTOR_SECTION_DEFAULTS,
                         styled: ["grouped", "compact"],
                       }),
                     )
                   : nothing}
-              `
-            : nothing}
-        `)}
-        ${this._section("panel", "Apply to Whole Panel", html`
-          ${this._toggle(
-            'Show "Apply to Whole Panel"',
-            "show_panel_toggle",
-            cfg.show_panel_toggle !== false,
-          )}
-          ${cfg.show_panel_toggle !== false
-            ? html`
-                ${this._choice("Panel Toggle Style", "panel_toggle_style", PANEL_TOGGLE_STYLES, "minimal")}
-                ${this._choice("Toggle Shape", "panel_toggle_shape", SHAPES, "round")}
-                ${panelStyle !== "card" && panelStyle !== "tabs"
-                  ? this._choice("Alignment", "panel_toggle_align", ALIGNMENTS, "left")
+                ${showModes || showFonts
+                  ? renderSettingsBox(
+                      showModes && showFonts ? "Lists (Color Modes and Fonts)" : "List",
+                      renderStyleSelectorSettings(cfg, set, {
+                        allowChips: true,
+                        noun: "Item",
+                        // A few items each: no search, their own order.
+                        tools: false,
+                        memory: (this._galleryMemory ||= {}),
+                        defaultSize: 55,
+                        renderAppearance: () => this._renderAppearance("gallery"),
+                      }),
+                    )
                   : nothing}
+                ${showModes ? this._renderVisibleModeList(this._panelChoiceSettings()) : nothing}
+                ${showFonts ? this._renderVisibleFontList(this._fontFitSettings()) : nothing}
               `
             : nothing}
         `)}
@@ -312,6 +339,15 @@ class YeelightCubeGradientCardEditor extends YeelightEditorMixin(LitElement) {
             "show_angle_section",
             cfg.show_angle_section !== false,
           )}
+          ${cfg.show_angle_section !== false
+            ? html`${createToggleRow(
+                  "Only with the Angle Color Modes",
+                  "angle_visibility",
+                  cfg.angle_visibility !== "always",
+                  (event) => this._setOption("angle_visibility", event.target.checked ? "angle_modes" : "always"),
+                )}
+                <div class="hint">Angle Gradient and Letter Angle Gradient: the other color modes do not use the angle.</div>`
+            : nothing}
           ${this._choice("Show Angle Value", "angle_value_display", ANGLE_VALUE_DISPLAYS, "none")}
           ${createButtonGroupRow(
             "Angle Selector Style",

@@ -64,7 +64,7 @@ NAMESPACE = {
         name: CONSTANTS[name]
         for name in (
             "MODE_CLOCK", "MODE_NATIVE_EFFECT", "MODE_RANDOM_COLORS", "MODE_REPEATING_COLORS", "ORIENTATION_NORMAL",
-            "PANEL_FULL_CHAR", "SCROLL_BOUNCE", "SCROLL_LOOP", "SCROLL_LOOP_AFTER_EXIT", "SCROLL_LOOP_GAP", "TEXT_RENDER_MODES",
+            "PANEL_FULL_CHAR", "SCROLL_BOUNCE", "SCROLL_LOOP", "SCROLL_REENTER", "SCROLL_LOOP_GAP", "TEXT_RENDER_MODES",
         )
     },
     **{name: LAYOUT[name] for name in ("FONT_MAPS", "Module", "TOTAL_COLUMNS", "TOTAL_ROWS", "char_advance", "glyph_cells")},
@@ -408,6 +408,17 @@ class FontSelectorTests(unittest.TestCase):
     lamp does: the same fonts, spacing and alignment."""
 
     WWW = Path(__file__).parents[1] / "custom_components" / "yeelight_cube" / "www"
+
+    def test_the_card_lists_every_text_mode(self):
+        # text-modes.js: the modes the backend draws previews of.
+        source = (self.WWW / "text-modes.js").read_text(encoding="utf-8")
+        names = re.findall(r'^  "([A-Za-z ]+)",', source, re.M)
+        self.assertEqual(MODES, names)
+        actions = (ROOT / "light_actions_display.py").read_text(encoding="utf-8")
+        block = actions[actions.index("GRADIENT_PREVIEW_MODES = ("):]
+        block = block[:block.index(")")]
+        listed = re.findall(r'"([A-Za-z ]+)"', block) + re.findall(r"MODE_(RANDOM|REPEATING)_COLORS", block)
+        self.assertEqual(len(MODES), len(listed))
 
     def test_the_card_lists_every_font_in_order(self):
         source = (self.WWW / "font-frame.js").read_text(encoding="utf-8")

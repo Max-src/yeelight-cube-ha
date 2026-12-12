@@ -120,7 +120,7 @@ module.exports = async (t) => {
     const lamp = () => root().querySelector('.ycm-editor[data-entity="light.m"]');
     const oldChain = () => [...lamp().querySelectorAll(".ycm-chain .ycm-module")].map((node) => node.dataset.type);
     out.oldInitial = oldChain();
-    out.oldLite = root().querySelectorAll(".ycm-lamp")[1]?.textContent.includes("not a Cube Matrix");
+    out.oldLite = root().querySelectorAll(".ycm-lamp")[1]?.textContent.includes("Not a Cube Matrix");
     lamp().querySelector('[data-mode="add-panel"]').click();
     await settle();
     lamp().querySelector('[aria-label="Remove module 3"]').click();

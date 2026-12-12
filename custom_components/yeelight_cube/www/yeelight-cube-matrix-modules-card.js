@@ -107,7 +107,7 @@ class YeelightCubeMatrixModulesCard extends YeelightCardMixin(LitElement) {
     if (!isCubeMatrix(state.attributes))
       return html`<section class="ycm-lamp">
         <div class="ycm-title">${name}</div>
-        <div class="ycm-note">This lamp is not a Cube Matrix: it has no modules to set.</div>
+        <div class="ycm-note" role="status" title="This lamp has no modules to set.">Not a Cube Matrix</div>
       </section>`;
     return html`<section class="ycm-lamp" data-entity=${entityId}>
       ${lampAvailable(state) ? nothing : lampUnavailableLine()}

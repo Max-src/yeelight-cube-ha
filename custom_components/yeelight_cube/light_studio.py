@@ -53,6 +53,7 @@ import time
 
 from homeassistant.util import dt as dt_util  # type: ignore
 
+from .preview_listeners import existing_preview_listeners, light_preview_listeners
 from .clock_face import clock_content, clock_digit_pixels, clock_face_columns, clock_geometry, clock_text
 from .const import (
     CONF_KEEP_STREAMING_WHEN_OFF,
@@ -795,11 +796,9 @@ class StudioStreamMixin:
         else:
             frame = [tuple(rgb[:3]) for rgb in frame]
         self._stream_preview = (time.monotonic(), frame)
-        for listener in tuple(getattr(self, "_stream_preview_listeners", ())):
-            try:
-                listener(frame)
-            except Exception:  # noqa: BLE001 -- a preview never stops the stream
-                _LOGGER.debug("[STUDIO] [%s] A preview listener failed", self._ip, exc_info=True)
+        listeners = existing_preview_listeners(self, "stream")
+        if listeners is not None:
+            listeners.notify(frame)
 
     def _preview_shows_drive(self) -> bool:
         """Whether the selected effect (or clock background) is one the
@@ -831,38 +830,16 @@ class StudioStreamMixin:
         streamed_preview_frame gives it); returns what stops it. When the
         light is removed (its config entry reloaded: a new light takes its
         place), the listener is dropped and ``on_end()`` called, so a
-        subscriber can subscribe again (end_stream_preview_listeners)."""
-        listeners = self.__dict__.setdefault("_stream_preview_listeners", set())
-        ends = self.__dict__.setdefault("_stream_preview_ends", {})
-        listeners.add(listener)
-        if on_end is not None:
-            ends[listener] = on_end
-        if not self.__dict__.get("_stream_preview_ends_on_remove"):
-            self.__dict__["_stream_preview_ends_on_remove"] = True
-            self.async_on_remove(self.end_stream_preview_listeners)
-
-        def stop() -> None:
-            listeners.discard(listener)
-            ends.pop(listener, None)
-
-        return stop
+        subscriber can subscribe again (preview_listeners)."""
+        return light_preview_listeners(self, "stream").add(listener, on_end)
 
     def end_stream_preview_listeners(self) -> None:
-        """The light is removed: every preview listener is dropped, and told
-        (its ``on_end``). A light added again (a new entity id) registers
-        this again with its next listener."""
+        """The light is removed: every stream preview listener is dropped,
+        and told (its ``on_end``)."""
         self.__dict__["_stream_preview_ends_on_remove"] = False
-        listeners = self.__dict__.get("_stream_preview_listeners", set())
-        ends = self.__dict__.get("_stream_preview_ends", {})
-        for listener in tuple(listeners):
-            listeners.discard(listener)
-            on_end = ends.pop(listener, None)
-            if on_end is None:
-                continue
-            try:
-                on_end()
-            except Exception:  # noqa: BLE001 -- one preview never stops the removal
-                _LOGGER.debug("[STUDIO] [%s] A preview listener's end failed", self._ip, exc_info=True)
+        listeners = existing_preview_listeners(self, "stream")
+        if listeners is not None:
+            listeners.end()
 
     def _standby_payload(self) -> str:
         """A black frame, as update_leds takes it (the standby stream)."""

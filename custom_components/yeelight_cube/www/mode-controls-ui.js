@@ -704,7 +704,7 @@ class YeelightModeControls extends LitElement {
             ${rotationNames.map(title).join(" / ") ||
             (rotationStatusUnavailable
               ? "Rotation details unavailable"
-              : `No ${noun}s selected.`)}
+              : `No ${noun}s in the rotation yet.`)}
           </div>
 
           ${rotationErrors.length

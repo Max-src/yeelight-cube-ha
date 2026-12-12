@@ -497,7 +497,7 @@ export const galleryDisplayStyles =
      carousel/wheel) render the star larger; Text and Original keep it at label
      size. The gallery's layouts set data-favourite on each [data-mode] item.
      Hidden when the card host has data-fav-stars="false" (the editor's
-     "Show favourite stars" toggle). */
+     "Show Favourite Stars" toggle). */
   :host([data-fav-stars="false"])
     [data-mode][data-favourite="true"]
     :is(.gallery-item-title, .wheel-item-title, .wheel-item-title-hover, .original-item-name)::before {

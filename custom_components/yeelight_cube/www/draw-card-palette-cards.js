@@ -61,7 +61,7 @@ export const PaletteCardsMixin = (Base) => class extends Base {
       cfg,
       COLOR_SECTION_KEYS,
       COLOR_SECTION_DEFAULTS,
-      { dark: isDarkTheme(this, this.hass), label: "Colors", emptyLabel: "No colors" },
+      { dark: isDarkTheme(this, this.hass), label: "Colors", emptyLabel: "No colors yet." },
     );
     return html`<yc-sections
       layout=${sectionLayout}

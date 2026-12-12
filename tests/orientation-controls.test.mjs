@@ -140,9 +140,12 @@ test("changing card context discards queued commands and stale responses", async
   assert.equal(card._orientationPending, null);
 });
 
-test("orientation defaults preserve the original arrows and order", () => {
+test("orientation defaults: tabs like every choice group, the original arrows and order", () => {
   assert.deepEqual(orientationOptions().directions, ORIENTATION_ORDER);
-  const model = orientationControlModel({}, "right");
+  const tabs = orientationOptions();
+  assert.deepEqual([tabs.style, tabs.contentMode, tabs.shape], ["tabs", "icon_text", "rounded"]);
+  // The arrows' own Original look stays a choice.
+  const model = orientationControlModel({ orientation_buttons_style: "original" }, "right");
   assert.equal(model.style, "original");
   assert.deepEqual(
     model.buttons.map((button) => button.value),
@@ -161,7 +164,7 @@ test("orientation defaults preserve the original arrows and order", () => {
 
 test("an effect's arrows are the directions it offers, in the orientation row's style", () => {
   const model = effectDirectionControlModel(
-    { orientation_button_style: "modern" },
+    { orientation_buttons_style: "modern" },
     ["Up", "Down", "Left", "Right"],
     "Left",
   );
@@ -170,7 +173,7 @@ test("an effect's arrows are the directions it offers, in the orientation row's 
     model.buttons.filter((button) => button.selected).map((button) => button.value),
     ["left"],
   );
-  assert.equal(model.style, orientationOptions({ orientation_button_style: "modern" }).style);
+  assert.equal(model.style, orientationOptions({ orientation_buttons_style: "modern" }).style);
   const axis = effectDirectionControlModel({}, ["Up", "Down"], "Up", true);
   assert.deepEqual(axis.buttons.map((button) => button.value), ["down", "up"]);
   assert.ok(axis.buttons.every((button) => button.disabled));
@@ -197,10 +200,10 @@ test("orientation choices are sanitized, reorderable and can all be hidden", () 
   );
   assert.equal(
     orientationOptions({
-      orientation_button_style: 'bad"',
+      orientation_buttons_style: 'bad"',
       orientation_layout: "bad",
     }).style,
-    "original",
+    "tabs",
   );
 });
 
@@ -231,8 +234,8 @@ test("orientation styles reuse shared buttons with labels and disabled states", 
     for (const content of ["icon", "text", "icon_text"]) {
       const model = orientationControlModel(
         {
-          orientation_button_style: style,
-          orientation_content_mode: content,
+          orientation_buttons_style: style,
+          orientation_buttons_content_mode: content,
           orientation_layout: "both",
           orientation_half_turn: true,
         },
@@ -240,7 +243,7 @@ test("orientation styles reuse shared buttons with labels and disabled states", 
         true,
       );
       assert.equal(model.style, style);
-      assert.equal(model.contentMode, content);
+      assert.equal(model.contentMode, style === "icon" ? "icon" : content);
       assert.equal(model.buttons.filter((button) => button.disabled).length, 7);
       const labels = model.buttons.map((button) => button.label);
       for (const label of ["Rotate +", "Rotate -", "Flip"])
@@ -315,4 +318,17 @@ test("rotation and flip work without visible direction arrows", async () => {
     await card._commands.queue;
   }
   assert.deepEqual(calls, ["down", "up", "left"]);
+});
+
+test("the arrows take the choice groups' tabs, with their shape", () => {
+  const options = orientationOptions({ orientation_buttons_style: "tabs", orientation_tabs_shape: "round" });
+  assert.equal(options.style, "tabs");
+  assert.equal(options.shape, "round");
+  assert.equal(options.contentMode, "icon_text");
+  const model = orientationControlModel({ orientation_buttons_style: "tabs" }, "up");
+  assert.equal(model.style, "tabs");
+  assert.equal(model.shape, "rounded");
+  assert.equal(orientationOptions({ orientation_tabs_shape: "bad" }).shape, "rounded");
+  // The Icon style shows icons whatever the content set.
+  assert.equal(orientationOptions({ orientation_buttons_style: "icon", orientation_buttons_content_mode: "text" }).contentMode, "icon");
 });

@@ -23,6 +23,7 @@ from .const import (
     LEGACY_POWER_ON_STATES,
     POWER_ON_STATES,
     SCROLL_STYLES,
+    scroll_style_name,
 )
 from .effect_catalog import (
     ALL_NATIVE_EFFECTS,
@@ -221,7 +222,8 @@ SETTINGS = (
     # Scrolling
     Setting("scroll_speed", "_scroll_interval", float),
     Setting("scroll_enabled", "_scroll_enabled", bool),
-    Setting("scroll_style", "_scroll_style", _member_of(SCROLL_STYLES)),
+    # A state saved with an earlier name of the style reads as its name now.
+    Setting("scroll_style", "_scroll_style", lambda value: _member_of(SCROLL_STYLES)(scroll_style_name(value))),
     # Power
     Setting("power_limit", "_power_limit", _clamped(float, 0.4, 7.0)),
     # Streams: a Cube Lite's stream frame rate limit (a Cube Matrix has none).
@@ -253,6 +255,8 @@ NOT_RESTORED = frozenset({
     "matrix_own_versions", "matrix_modules", "matrix_module_list", "matrix_lamp_canvas",
     "matrix_columns", "native_effect_catalog_key", "connection", "matter",
     "matrix_colors",
+    # Worked out from the text (light_actions_display.text_scrolls).
+    "text_scrolls",
     # Kept elsewhere.
     "favourites", "rotation_intervals", "effect_rotation", "mount_profile",
 })

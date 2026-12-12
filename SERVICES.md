@@ -292,6 +292,22 @@ data:
   </tr>
 </table>
 
+### `set_background_color`
+
+The color around the text, behind its letters (black by default). The Text card's **Background** swatch sets it.
+
+| Field | Required | Description |
+| :-- | :-- | :-- |
+| `color` | Yes | An `[R, G, B]` color |
+| `entity_id` | Yes | Target lamp entity |
+
+```yaml
+action: yeelight_cube.set_background_color
+data:
+  color: [0, 0, 40]
+  entity_id: light.cubelite_192_168_1_102
+```
+
 ---
 
 ### `set_font`
@@ -325,13 +341,34 @@ Style** select of the lamp does the same; the Text card shows the three styles a
 
 | Field | Required | Description |
 | :-- | :-- | :-- |
-| `style` | Yes | `bounce` (back and forth), `loop` (right to left, the text repeated after a short gap, like a news ticker) or `loop_after_exit` (right to left, coming back from the right edge once it has left) |
+| `style` | Yes | `bounce` (back and forth), `loop` (right to left, the text repeated after a short gap, like a news ticker) or `reenter` (right to left, coming back in from the right edge once it has left; `loop_after_exit`, its earlier name, is still taken) |
 | `entity_id` | Yes | Target lamp entity |
 
 ```yaml
 action: yeelight_cube.set_scroll_style
 data:
   style: "loop"
+  entity_id: light.cubelite_192_168_1_102
+```
+
+---
+
+### `set_scroll`
+
+Whether a text wider than the lamp scrolls, and how fast: either or both. (The lamp's **Text scroll** switch and **Text
+scroll: Interval** number do the same; the Text card's scrolling **Off** and its speed buttons send it.)
+
+| Field | Required | Description |
+| :-- | :-- | :-- |
+| `enabled` | No | `true`: a text wider than the lamp scrolls; `false`: it stays where it is |
+| `interval` | No | Seconds per scroll step, 0.05 to 2 (smaller is faster; default 0.2) |
+| `entity_id` | Yes | Target lamp entity |
+
+```yaml
+action: yeelight_cube.set_scroll
+data:
+  enabled: true
+  interval: 0.1
   entity_id: light.cubelite_192_168_1_102
 ```
 
@@ -841,7 +878,7 @@ data:
 
 ### `preview_gradient_modes`
 
-Generate preview matrix data for the ten text/gradient modes (every Matrix mode except Custom Draw) using the entity's current text, colors, and angle. This service does **not** change what is displayed on the lamp — instead it fires a `yeelight_cube_gradient_preview_response` event containing rendered 20×5 pixel matrices for every mode, which the Text Card reads to display live mode previews without touching the lamp. The event's `font_previews` holds the same frame in each font (in the lamp's text mode), for the card's font tiles.
+Generate preview matrix data for the ten text/gradient modes (every Matrix mode except Custom Draw) using the entity's current text, colors, and angle. This service does **not** change what is displayed on the lamp — instead it fires a `yeelight_cube_gradient_preview_response` event containing rendered 20×5 pixel matrices for every mode. The Text card does not use it: it follows the `yeelight_cube/text_previews` websocket subscription, which sends the same tiles to that browser only, as the text scrolls and after each change. The event's `font_previews` holds the same frame in each font (in the lamp's text mode), for the card's font tiles.
 
 | Field | Required | Description |
 | :-- | :-- | :-- |
@@ -1989,7 +2026,7 @@ result through an event on the HA event bus.
 
 | Category | Primary Services | Purpose |
 | :-- | :-- | :-- |
-| **Text** | `set_custom_text`, `set_text_colors` | Display text with colors |
+| **Text** | `set_custom_text`, `set_text_colors`, `set_background_color` | Display text with colors |
 | **Drawing** | `apply_custom_pixels`, `save_pixel_art`, `apply_pixel_art`, `move_pixel_art` | Create and manage pixel art |
 | **Gradients** | `set_mode`, `set_solid_color`, `set_angle`, `set_full_panel` | Control display modes |
 | **Palettes** | `save_palette`, `load_palette`, `move_palette`, `add_palettes`, `set_palettes` | Manage color collections |

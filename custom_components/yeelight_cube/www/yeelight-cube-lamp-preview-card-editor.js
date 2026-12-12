@@ -111,7 +111,7 @@ class YeelightCubeLampPreviewCardEditor extends YeelightEditorMixin(LitElement) 
         <!-- Device Orientation -->
         ${this._section("deviceOrientation", "Device Orientation", html`
             ${createToggleRow(
-              "Show Device Orientation Control",
+              "Show Device Orientation",
               "show_device_orientation",
               cfg.show_device_orientation !== false,
               (e) => this._onSwitchChange(e, e.target.id),
@@ -122,7 +122,7 @@ class YeelightCubeLampPreviewCardEditor extends YeelightEditorMixin(LitElement) 
         `)}
 
         <!-- Brightness Settings -->
-        ${this._section("brightnessSettings", "Brightness Settings", html`
+        ${this._section("brightnessSettings", "Brightness", html`
             ${createToggleRow(
               "Show Brightness Slider",
               "show_brightness",

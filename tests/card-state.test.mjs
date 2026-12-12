@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { endDraw } from "../custom_components/yeelight_cube/www/draw_card_events.js";
 import { GradientPreviewStore } from "../custom_components/yeelight_cube/www/gradient-preview-store.js";
+import { STREAM_RETRY_MS } from "../custom_components/yeelight_cube/www/stream-frames.js";
 import {
   CALL_TIMEOUT_MS,
   CardCommandController,
@@ -189,73 +190,129 @@ test("color-save failures roll back only their own pending edit", async (context
   assert.equal(notices.length, 1);
 });
 
-test("Gradient shares requests and notifies every subscriber, isolating entities", async () => {
-  let callback,
-    subscriptions = 0,
-    unsubscriptions = 0,
-    requests = 0,
-    finish;
-  const store = new GradientPreviewStore({
-    subscribeEvents(notify) {
-      subscriptions++;
-      callback = notify;
-      return () => unsubscriptions++;
-    },
-  });
+// A connection whose text_previews subscriptions are driven by hand.
+function previewConnection() {
+  const connection = { subscriptions: [], unsubscribed: 0, refreshes: [] };
+  connection.subscribeMessage = (callback, message) => {
+    const subscription = { callback, message, release: null };
+    connection.subscriptions.push(subscription);
+    return new Promise((resolve) => {
+      subscription.release = () => resolve(() => connection.unsubscribed++);
+      subscription.release();
+    });
+  };
+  connection.sendMessagePromise = (message) => {
+    connection.refreshes.push(message.entity_id);
+    return new Promise((resolve) => (connection.finish = resolve));
+  };
+  return connection;
+}
+
+const tiles = (red) => ({
+  text_previews: {
+    entity_id: "light.a",
+    rows: 5,
+    cols: 1,
+    previews: { normal: Buffer.from([red, 0, 0]).toString("base64") },
+    font_previews: {},
+  },
+});
+
+test("Gradient shares one subscription and request per lamp and notifies every subscriber, isolating entities", async () => {
+  const connection = previewConnection();
+  const store = new GradientPreviewStore(connection);
   const updates = [0, 0, 0];
   const remove = updates.map((_, index) =>
-    store.subscribe(
-      index === 2 ? "light.b" : "light.a",
-      () => updates[index]++,
-    ),
+    store.subscribe(index === 2 ? "light.b" : "light.a", () => updates[index]++),
   );
-  const hass = {
-    callService: () => {
-      requests++;
-      return new Promise((resolve) => {
-        finish = resolve;
-      });
-    },
-  };
-  const first = store.request(hass, "light.a");
-  const second = store.request(hass, "light.a");
-  assert.equal(first, second);
-  await store.connect();
+  assert.deepEqual(
+    connection.subscriptions.map((subscription) => subscription.message.entity_id),
+    ["light.a", "light.b"],
+    "one subscription per lamp",
+  );
   await Promise.resolve();
-  assert.equal(subscriptions, 1);
-  assert.equal(requests, 1);
-  const data = { entity_id: "light.a", previews: { normal: [[255, 0, 0]] } };
-  callback({ data });
-  callback({ data });
+  const first = store.request({ connection }, "light.a");
+  const second = store.request({ connection }, "light.a");
+  assert.equal(first, second);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(connection.refreshes, ["light.a"]);
+  const lampA = connection.subscriptions[0].callback;
+  lampA(tiles(255));
+  lampA(tiles(255));
   assert.deepEqual(updates, [1, 1, 0]);
-  callback({ data: { ...data, previews: { normal: [[0, 255, 0]] } } });
+  lampA(tiles(0));
   assert.deepEqual(updates, [2, 2, 0]);
-  finish();
+  assert.deepEqual(store.cache("light.a").data.previews, { normal: [[0, 0, 0]] });
+  connection.finish();
   await first;
   remove.forEach((unsubscribe) => unsubscribe());
   await Promise.resolve();
-  assert.equal(unsubscriptions, 1);
+  await Promise.resolve();
+  assert.equal(connection.unsubscribed, 2);
+});
+
+test("Gradient asks for what its cards show, and again when that changes", async () => {
+  const connection = previewConnection();
+  const store = new GradientPreviewStore(connection);
+  const modesOnly = store.subscribe("light.a", () => {}, { modes: true, fonts: false });
+  assert.deepEqual(connection.subscriptions.at(-1).message, {
+    type: "yeelight_cube/text_previews", entity_id: "light.a", modes: true, fonts: false,
+  });
+  const fonts = store.subscribe("light.a", () => {}, { modes: false, fonts: true });
+  assert.deepEqual(
+    [connection.subscriptions.length, connection.subscriptions.at(-1).message.fonts],
+    [2, true],
+    "a card showing the fonts too: asked for both",
+  );
+  const same = store.subscribe("light.a", () => {}, { modes: true, fonts: true });
+  assert.equal(connection.subscriptions.length, 2, "nothing more to ask for: kept");
+  fonts();
+  same();
+  assert.equal(connection.subscriptions.at(-1).message.fonts, false, "back to the modes only");
+  modesOnly();
 });
 
 test("Gradient releases subscriptions that resolve after the last view disconnects", async () => {
   let resolve,
     released = 0;
   const store = new GradientPreviewStore({
-    subscribeEvents: () =>
+    subscribeMessage: () =>
       new Promise((done) => {
         resolve = done;
       }),
   });
-  const remove = store.subscribe("light.a", () =>
-    assert.fail("disconnected view"),
-  );
-  const ready = store.connect();
-  await Promise.resolve();
+  const remove = store.subscribe("light.a", () => assert.fail("disconnected view"));
   remove();
   resolve(() => released++);
-  await ready;
+  await Promise.resolve();
+  await Promise.resolve();
   await Promise.resolve();
   assert.equal(released, 1);
+});
+
+test("Gradient tries a failed subscription again, never an unknown command", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let attempts = 0;
+  let error = { code: "not_found" };
+  const store = new GradientPreviewStore({
+    subscribeMessage: () => {
+      attempts++;
+      return Promise.reject(error);
+    },
+  });
+  const remove = store.subscribe("light.a", () => {});
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(attempts, 1);
+  error = { code: "unknown_command" };
+  t.mock.timers.tick(STREAM_RETRY_MS);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(attempts, 2, "tried again after the delay");
+  t.mock.timers.tick(STREAM_RETRY_MS * 3);
+  assert.equal(attempts, 2, "an older integration: never again");
+  remove();
 });
 
 import { lampActionConfig } from "../custom_components/yeelight_cube/www/mode-controls-controller.js";

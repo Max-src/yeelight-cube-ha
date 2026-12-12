@@ -1,3 +1,4 @@
+import { renderActiveLabelSettings } from "./active-label.js";
 import { renderStyleSelectorSettings } from "./style-selector-ui.js";
 import { normalizeClockAppearance } from "./preview-appearance.js";
 import {
@@ -12,7 +13,8 @@ import {
 } from "./mode-controls-settings.js";
 import { LitElement, html } from "./lib/lit-all.js";
 import "./clock-preset-manager.js";
-import { renderActionButtonSettings } from "./action-button-ui.js";
+import { renderActionButtonSettings, renderChoiceGroupSettings } from "./action-button-ui.js";
+import { clockContentKeys } from "./clock-card-controls.js";
 import { independentActionConfig } from "./action-button-utils.js";
 import {
   clockPresetLibrary,
@@ -128,12 +130,14 @@ class YeelightCubeClockCardEditor extends YeelightEditorMixin(LitElement) {
               placeholder: "Clock",
               lamps: "multiple",
             })}
+            <!-- The active label: in Global Settings on every card. -->
             ${createToggleRow(
-              "Show active-style label",
+              "Show Active Style",
               "show_active_label",
               config.show_active_label !== false,
               (e) => this._onSwitchChange(e, "show_active_label"),
             )}
+            ${config.show_active_label !== false ? renderActiveLabelSettings(config, change) : ""}
           `,
         )}
         ${this._section(
@@ -169,19 +173,19 @@ class YeelightCubeClockCardEditor extends YeelightEditorMixin(LitElement) {
           "Sliders",
           html`
             ${createToggleRow(
-              "Show brightness slider",
+              "Show Brightness Slider",
               "show_brightness",
-              config.show_brightness === true,
+              config.show_brightness !== false,
               (e) => this._onSwitchChange(e, "show_brightness"),
             )}
             ${createToggleRow(
-              "Show speed slider",
+              "Show Speed Slider",
               "show_animation_speed",
               config.show_animation_speed !== false,
               (e) => this._onSwitchChange(e, "show_animation_speed"),
             )}
             ${createToggleRow(
-              "Show intensity slider",
+              "Show Intensity Slider",
               "show_intensity",
               config.show_intensity !== false,
               (e) => this._onSwitchChange(e, "show_intensity"),
@@ -201,36 +205,42 @@ class YeelightCubeClockCardEditor extends YeelightEditorMixin(LitElement) {
           "Content & Controls",
           html`
             ${createToggleRow(
-              "Show content toggle",
+              "Show Content Toggle",
               "show_content_toggle",
               config.show_content_toggle !== false,
               (e) => this._onSwitchChange(e, "show_content_toggle"),
             )}
+            ${config.show_content_toggle !== false
+              ? renderSettingsBox(
+                  "Content Toggle Style",
+                  renderChoiceGroupSettings(config, change, clockContentKeys(config)),
+                )
+              : ""}
             ${createToggleRow(
-              "Show format toggles",
+              "Show Format Toggles",
               "show_format_toggles",
               config.show_format_toggles !== false,
               (e) => this._onSwitchChange(e, "show_format_toggles"),
             )}
             ${createToggleRow(
-              "Show color modes",
+              "Show Color Modes",
               "show_color_modes",
-              !!config.show_color_modes,
+              config.show_color_modes !== false,
               (e) => this._onSwitchChange(e, "show_color_modes"),
             )}
-            ${config.show_color_modes
+            ${config.show_color_modes !== false
               ? renderSettingsBox(
                   "Color mode style",
                   html`
                     ${renderColorModeSettings(config, change)}
                     ${createToggleRow(
-                      "Show 'save color mode' button",
+                      "Show 'Save Color Mode' Button",
                       "show_save_color_mode_button",
                       config.show_save_color_mode_button !== false,
                       (e) => this._onSwitchChange(e, "show_save_color_mode_button"),
                     )}
                     ${createToggleRow(
-                      "Show 'save clock style' button",
+                      "Show 'Save Clock Style' Button",
                       "show_save_clock_style_button",
                       config.show_save_clock_style_button !== false,
                       (e) => this._onSwitchChange(e, "show_save_clock_style_button"),
@@ -248,7 +258,7 @@ class YeelightCubeClockCardEditor extends YeelightEditorMixin(LitElement) {
         )}
         ${this._section(
           "presets",
-          "Custom clock styles and colors",
+          "Custom Clock Styles and Colors",
           html`
             <yeelight-clock-preset-manager
               .hass=${this._hass}
@@ -263,7 +273,7 @@ class YeelightCubeClockCardEditor extends YeelightEditorMixin(LitElement) {
           "Previews",
           html`
             ${createToggleRow(
-              "Show Style Browser",
+              "Show Gallery",
               "show_gallery",
               config.show_gallery !== false,
               (event) => this._onSwitchChange(event, "show_gallery"),
@@ -278,6 +288,24 @@ class YeelightCubeClockCardEditor extends YeelightEditorMixin(LitElement) {
                       allowChips: true,
                       manage: "custom styles",
                       memory: (this._galleryMemory ||= {}),
+                      toolsStyle: config.show_family_filter !== false || config.show_sort !== false,
+                      // On the gallery's top row, beside the search.
+                      toolRows: html`
+                    ${createToggleRow(
+                      "Family Filter",
+                      "show_family_filter",
+                      config.show_family_filter !== false,
+                      (event) => change("show_family_filter", event.target.checked),
+                    )}
+                    <div class="hint">Shows one family of styles; this browser remembers the choice.</div>
+                    ${createToggleRow(
+                      "Sort Toggle",
+                      "show_sort",
+                      config.show_sort !== false,
+                      (event) => change("show_sort", event.target.checked),
+                    )}
+                    <div class="hint">Default, A → Z or By family; this browser remembers the choice.</div>
+                      `,
                       renderAppearance: () =>
                         renderClockSectionAppearance(
                           config,
@@ -288,33 +316,19 @@ class YeelightCubeClockCardEditor extends YeelightEditorMixin(LitElement) {
                         ),
                     })}
                     ${createToggleRow(
-                      "Family filter",
-                      "show_family_filter",
-                      config.show_family_filter !== false,
-                      (event) => change("show_family_filter", event.target.checked),
-                    )}
-                    <div class="hint">Shows one family of styles; this browser remembers the choice.</div>
-                    ${createToggleRow(
-                      "Show style family icon",
+                      "Show Style Family Icon",
                       "show_family_icons",
                       config.show_family_icons !== false,
                       (event) => change("show_family_icons", event.target.checked),
                     )}
                     <div class="hint">The family of the effect behind the digits (🔥 Glow, ✨ Sparkles, 🎵 Music...), named when you hover it.</div>
                     ${createToggleRow(
-                      "Show style type icons",
+                      "Show Style Type Icons",
                       "show_badges",
                       config.show_badges !== false,
                       (event) => change("show_badges", event.target.checked),
                     )}
                     <div class="hint">Official, Experimental (🧪) or Custom (✏️), named when you hover them.</div>
-                    ${createToggleRow(
-                      "Sort toggle",
-                      "show_sort",
-                      config.show_sort !== false,
-                      (event) => change("show_sort", event.target.checked),
-                    )}
-                    <div class="hint">Default, A → Z or By family; this browser remembers the choice.</div>
                   `,
                 )
               : ""}

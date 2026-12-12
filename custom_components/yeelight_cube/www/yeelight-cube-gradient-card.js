@@ -1,9 +1,11 @@
+import { PICK_SENT, sendPick } from "./send-pick.js";
+import { TEXT_MODES } from "./text-modes.js";
+import { renderActiveLabels } from "./active-label.js";
 import { LitElement, html, nothing, unsafeCSS } from "./lib/lit-all.js";
 
 import { resolvePreviewAppearance } from "./preview-appearance.js";
 import { VISIBILITY_KEYS, visibleItems } from "./visible-items.js";
 
-import { SUPERSEDED } from "./card-command-controller.js";
 
 import { AngleCommandController } from "./angle-wheel-utils.js";
 import { notifyUnreported } from "./notify-utils.js";
@@ -16,7 +18,8 @@ import {
 import { defineOnce, registerCustomCard } from "./card-registration.js";
 import { createSliderDraft } from "./slider-control-utils.js";
 import { createPendingValue } from "./pending-value.js";
-import { tabBar } from "./tab-bar.js";
+import { choiceGroupOptions } from "./action-button-utils.js";
+import { renderChoiceGroup } from "./action-button-ui.js";
 import { galleryCardSize, valueKey, YeelightCardMixin, cubeLampEntities } from "./card-base.js";
 import {
   cardNotice,
@@ -32,7 +35,8 @@ import { ModeSelectorMixin } from "./gradient-mode-selector.js";
 import { GRADIENT_CARD_CSS } from "./gradient-card-styles.js";
 import { FontSelectorMixin, selectorsShown } from "./font-selector.js";
 import { TextInputMixin } from "./text-input.js";
-import { TextScrollMixin } from "./text-scroll.js";
+import { TextSettingsMixin } from "./text-settings.js";
+import { TextColorsMixin } from "./text-colors.js";
 import { sectionLayoutFromConfig } from "./section-layouts.js";
 import { isDarkTheme } from "./color-utils.js";
 
@@ -48,23 +52,9 @@ const CAPSULE_HANDLERS = new Set([
 // (visible-items.js), set in the editor's ordered list.
 // The old localStorage + eye-overlay edit mode has been removed.
 
-/** All gradient mode names, in display/iteration order. Exported so the
- * editor's visible-modes drag-drop list offers the same canonical set. */
-export const GRADIENT_MODES = [
-  "Solid Color",
-  "Letter Gradient",
-  "Column Gradient",
-  "Row Gradient",
-  "Angle Gradient",
-  "Radial Gradient",
-  "Letter Angle Gradient",
-  "Letter Vertical Gradient",
-  // The colors in a random order over the text (or the whole panel).
-  "Random Colors",
-  // The colors one pixel after another over the panel, repeated: the text
-  // shows the pattern (the whole panel: all of it).
-  "Repeating Colors",
-];
+/** All gradient mode names, in display/iteration order (text-modes.js).
+ * Exported so the editor's visible-modes list offers the same set. */
+export const GRADIENT_MODES = TEXT_MODES;
 
 // ── Unified mode selector ──────────────────────────────────────────────────
 // Historically the card had TWO ways to pick a gradient mode: a text-style
@@ -86,7 +76,7 @@ export const GRADIENT_MODES = [
  * The mode selector's layout: a known style, else the preview list (older
  * layouts are migrated by normalizeCardOptions).
  */
-function resolveModeSelectorStyle(cfg) {
+export function resolveModeSelectorStyle(cfg) {
   const style = cfg?.style_selector_style;
   return TEXT_SELECTOR_STYLES.includes(style) ||
     PREVIEW_SELECTOR_STYLES.includes(style)
@@ -100,7 +90,7 @@ function resolveModeSelectorStyle(cfg) {
 export const SELECTOR_SECTION_KEYS = Object.freeze({
   layout: "selectors_layout",
   style: "selectors_style",
-  border: "selectors_border",
+  // No border setting: the two lists are never framed (default "none").
   width: "selectors_width",
   zoom: "selectors_zoom",
   radius: "selectors_radius",
@@ -112,33 +102,64 @@ export const SELECTOR_SECTION_KEYS = Object.freeze({
 });
 export const SELECTOR_SECTION_DEFAULTS = Object.freeze({
   layout: "tabs",
+  // Two lists of previews, each with its own gallery layout (grid,
+  // carousel, wheel...): grouped in tabs, a dropdown, or one under the
+  // other; not in a layout that is itself a gallery (a carousel of
+  // carousels).
+  layouts: Object.freeze(["tabs", "dropdown", "compact", "grouped"]),
   border: "none",
   tabIcons: true,
   headers: true,
 });
 
-// The "Apply to Whole Panel" tabs: the text's pixels or the whole panel.
-const PANEL_TABS = [
+// "Apply to": the colors on the text's pixels or on the whole panel.
+export const PANEL_CHOICES = Object.freeze([
   {
-    key: "pixels",
-    label: "Pixels",
-    icon: html`<svg width="12" height="9" viewBox="0 0 12 9" fill="currentColor" style="flex-shrink:0;opacity:0.75"><rect x="0" y="0" width="3" height="3" rx="0.5"/><rect x="4.5" y="0" width="3" height="3" rx="0.5"/><rect x="9" y="0" width="3" height="3" rx="0.5"/><rect x="0" y="5" width="3" height="3" rx="0.5"/><rect x="4.5" y="5" width="3" height="3" rx="0.5"/><rect x="9" y="5" width="3" height="3" rx="0.5"/></svg>`,
+    value: "text",
+    label: "Text",
+    title: "The colors on the text's pixels",
+    icon: "mdi:format-text",
   },
   {
-    key: "panel",
-    label: "Panel",
-    icon: html`<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" style="flex-shrink:0;opacity:0.85"><rect x="0" y="0" width="5" height="5" rx="1"/><rect x="7" y="0" width="5" height="5" rx="1"/><rect x="0" y="7" width="5" height="5" rx="1"/><rect x="7" y="7" width="5" height="5" rx="1"/></svg>`,
+    value: "panel",
+    label: "Whole Panel",
+    title: "The colors on the whole panel",
+    icon: "mdi:grid",
   },
-];
+]);
+
+/** "Apply to"'s look (choiceGroupOptions keys). */
+export const PANEL_CHOICE_KEYS = Object.freeze({
+  styleKey: "panel_buttons_style",
+  contentKey: "panel_buttons_content_mode",
+  shapeKey: "panel_tabs_shape",
+});
+
+/** The color modes that use the angle (light_render: the others ignore it). */
+export const ANGLE_MODES = Object.freeze(["Angle Gradient", "Letter Angle Gradient"]);
+
+/** Whether the angle selector shows: switched on, and while the color mode
+ * uses the angle unless set to show always (angle_visibility). */
+export function angleSelectorShown(config = {}, mode) {
+  if (config.show_angle_section === false) return false;
+  return config.angle_visibility === "always" || ANGLE_MODES.includes(mode);
+}
+
+/** The active labels shown: the color mode's and the font's (the font's
+ * follows the earlier single label until set). */
+export function activeLabels(config = {}) {
+  const mode = config.show_active_mode_label === true;
+  return { mode, font: (config.show_active_font_label ?? mode) === true };
+}
 
 // The render gate's holds while the angle is set: the pointer held on its
 // slider or capsule, the slider or capsule in use, the rotary dragged, a
 // value typed (gradient-angle-control.js).
 const ANGLE_HOLDS = ["angle-pointer", "angle-slider", "angle-drag", "angle-typing"];
 
-class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelectorMixin(
+class YeelightCubeGradientCard extends TextColorsMixin(TextSettingsMixin(TextInputMixin(FontSelectorMixin(
   ModeSelectorMixin(AngleControlMixin(YeelightCardMixin(LitElement))),
-))) {
+)))) {
   static editor = [
     "yeelight-cube-gradient-card-editor",
     "./yeelight-cube-gradient-card-editor.js",
@@ -183,7 +204,6 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
     this._pendingPanel = createPendingValue({ onExpire: rerender, yieldToLamp: true });
     this._pendingFont = createPendingValue({ onExpire: rerender, yieldToLamp: true });
     this._pendingText = createPendingValue({ onExpire: rerender, yieldToLamp: true });
-    this._pendingScrollStyle = createPendingValue({ onExpire: rerender, yieldToLamp: true });
     this._previewEventListenerRegistered = false; // Track event listener for global preview cache
   }
 
@@ -197,10 +217,6 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
     );
   }
 
-  // One call for all target lamps (the backend runs them in parallel), through
-  // the card's command queue: sent in order, results from a previous
-  // configuration dropped. Rejects on failure (HA has already shown it).
-  // options.coalesce: see CardCommandController.execute.
   connectedCallback() {
     super.connectedCallback();
     // Re-establish the preview event subscription dropped on disconnect.
@@ -217,6 +233,7 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
       this._angleRelease = null;
     }
     this._angleCommands.reset();
+    clearTimeout(this._textAutoTimer);
     this._previewContext = (this._previewContext || 0) + 1;
     // Unsubscribe from preview events
     if (this._unsubscribePreviewEvents) {
@@ -234,7 +251,7 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
     this._pendingPanel.clear();
     this._pendingFont.clear();
     this._pendingText.clear();
-    this._pendingScrollStyle.clear();
+    for (const pending of [...this._textSettingPendings, ...this._textColorPendings]) pending.clear();
     if (this._anglePreviewReloadTimer) {
       clearTimeout(this._anglePreviewReloadTimer);
       this._anglePreviewReloadTimer = null;
@@ -279,19 +296,21 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
       type: "custom:yeelight-cube-text-card",
       entity: firstEntity,
       target_entities: allEntities.length > 0 ? allEntities : [],
-      style_selector_style: "preview-wheel",
+      style_selector_style: "preview-grid",
       selector_shape: "rounded",
       show_mode_selector: true,
       show_panel_toggle: true,
       show_font_selector: true,
       show_text_input: true,
+      show_alignment: true,
       show_scroll_style: true,
+      show_scroll_speed: true,
       show_active_mode_label: false,
+      show_active_font_label: false,
       rotary_unified_style: "rectangle",
       show_angle_section: true,
       angle_value_display: "none",
       show_angle_slider: false,
-      panel_toggle_style: "minimal",
       rotary_size: "100",
       gallery_background_color: "transparent",
       wheel_nav_position: "sides",
@@ -306,6 +325,10 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
       wheel_height: "195",
       gallery_matrix_box_shadow: false,
       show_card_background: true,
+      show_search: false,
+      highlight_active_mode: true,
+      text_auto_apply: true,
+      text_controls_hide_idle: true,
     };
   }
 
@@ -341,7 +364,7 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
       this._pendingPanel.value != null ||
       this._pendingFont.value != null ||
       this._pendingText.value != null ||
-      this._pendingScrollStyle.value != null
+      [...this._textSettingPendings, ...this._textColorPendings].some((pending) => pending.value != null)
     );
   }
 
@@ -360,7 +383,8 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
     this._pendingMode.settle(attrs.mode);
     this._pendingFont.settle(attrs.font);
     this._pendingText.settle(attrs.custom_text);
-    this._pendingScrollStyle.settle(attrs.scroll_style);
+    this._settleTextSettings(attrs);
+    this._settleTextColors(attrs);
 
     // The gallery's previews follow what they are drawn from (the text, its
     // angle, colors, font, alignment and scroll (and its style), the background, the
@@ -385,11 +409,10 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
       if (previewKey !== this._previewKey) {
         this._previewKey = previewKey;
         clearTimeout(this._previewReloadTimer);
-        this._previewReloadTimer = setTimeout(() => {
-          this._loadPreviews().catch((err) =>
-            console.error("[Gradient Card] Error reloading previews:", err),
-          );
-        }, 500);
+        // Skipped when a pick asked for them since this change: one
+        // request per change.
+        const changedAt = Date.now();
+        this._previewReloadTimer = setTimeout(() => this._loadPreviewsUnlessAskedSince(changedAt), 500);
       }
     }
 
@@ -432,6 +455,7 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
       attrs.matrix_mode,
       attrs.scroll_enabled,
       attrs.scroll_style,
+      attrs.scroll_speed,
       attrs.device_orientation,
       this._fontData()?.maps,
       this.config?.matrix_rotary_text_preview === true
@@ -468,33 +492,29 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
     // the fonts (show_selectors hides both).
     const showModeSelector =
       selectorsShown(this.config) && this.config.show_mode_selector !== false;
-    const showPanelToggle = this.config.show_panel_toggle !== false;
-    const showAngleSection = this.config.show_angle_section !== false;
-    const showAngleSlider = this.config.show_angle_slider !== false;
-
+    // "Apply to": the text or the whole panel, with the color modes only
+    // (the fonts always draw the text).
+    const showPanelToggle = showModeSelector && this.config.show_panel_toggle !== false;
     // Get current lamp state for runtime controls
     const colorMode = this._getCurrentMode() || "Solid Color";
+    // The angle: only while the color mode uses it, unless set to always.
+    const showAngleSection = angleSelectorShown(this.config, colorMode);
+    const showAngleSlider = this.config.show_angle_slider !== false;
     // The switched value until the lamp confirms it, else the lamp's.
     const applyToWholePanel =
       this._pendingPanel.value ?? (stateObj.attributes.full_panel || false);
 
-    // Get panel toggle style + shape + alignment from config
-    const panelToggleStyle = this.config.panel_toggle_style || "minimal";
-    const panelToggleShape = this.config.panel_toggle_shape || "round";
-    const labelAlign = this.config.active_mode_label_align || "left";
-    const panelToggleAlign = this.config.panel_toggle_align || "left";
-    const _alignToJustify = (a) =>
-      a === "center" ? "center" : a === "right" ? "flex-end" : "flex-start";
+    const { mode: showModeLabel, font: showFontLabel } = activeLabels(this.config);
 
     // Check if rotary should be in header
     const rotaryInHeader = this.config.rotary_in_header === true;
-    const showActiveModeLabel = this.config.show_active_mode_label === true;
 
     const cardContent = html`
       <div class="yc-stack">
         ${previewOnly(this) ? lampUnavailableLine() : nothing}
         ${this._textInputTemplate()}
-        ${this._scrollStyleTemplate()}
+        ${this._textSettingsTemplate()}
+        ${this._textColorsTemplate()}
         ${
           rotaryInHeader && showAngleSection
             ? html`
@@ -515,35 +535,13 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
         `
             : nothing
         }
-        ${
-          showModeSelector || showPanelToggle || this._fontSelectorShown()
-            ? html`
-        <!-- Runtime Controls: the active mode (and font) label -->
-        <div class="runtime-controls" ?hidden=${!showActiveModeLabel}>
-          <div class="control-section yc-stack yc-controls">
-            ${
-              showActiveModeLabel
-                ? html`<div class="gc-active-mode-row" style="justify-content:${_alignToJustify(labelAlign)}">
-                     <div class="gc-active-mode-label" id="gc-active-mode-label" title="Currently active mode">
-                       <span class="gc-aml-dot"></span>
-                       <span class="gc-aml-text">${itemLabel(this.config, colorMode, colorMode)}</span>
-                     </div>
-                     ${this._activeFontLabel()}
-                   </div>`
-                : nothing
-            }
-          </div>
-        </div>
-        `
-            : nothing
-        }
+        ${renderActiveLabels(this.config, [
+          showModeLabel && { id: "gc-active-mode-label", title: "Currently active mode", text: itemLabel(this.config, colorMode, colorMode) },
+          showFontLabel && { title: "Currently active font", text: this._activeFontName() },
+        ])}
         ${this._selectorsTemplate(
           showModeSelector ? this._galleryTemplate() : null,
-          showPanelToggle
-            ? html`<div class="panel-section-wrapper yc-row" style=${panelToggleStyle !== "card" && panelToggleStyle !== "tabs" ? `justify-content:${_alignToJustify(panelToggleAlign)};` : ""}>
-                ${this._renderPanelToggle(applyToWholePanel, panelToggleStyle, panelToggleShape)}
-              </div>`
-            : null,
+          showPanelToggle ? this._panelChoiceTemplate(applyToWholePanel) : null,
         )}
         ${
           showAngleSection
@@ -651,75 +649,40 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
       });
   }
 
-  _togglePanel(e) {
-    e?.preventDefault();
-    e?.stopPropagation();
-    this._setApplyToPanel(!this._applyToPanel());
-  }
-
-  // The handlers are arrow functions: grouped, the toggle is rendered by the
-  // shared section layout, which would otherwise be their `this`.
-  _renderPanelToggle(applyToWholePanel, style, shape = "round") {
-    const toggle = (e) => this._togglePanel(e);
-    const busy = this._panelBusy === true;
-    switch (style) {
-      case "switch":
-        return html`
-          <div class="panel-toggle switch" data-shape=${shape}>
-            <label @click=${toggle}>Apply to Whole Panel</label>
-            <div class="switch-container" @click=${toggle}>
-              <input type="checkbox" class="apply-to-panel" .checked=${applyToWholePanel} ?disabled=${busy} tabindex="-1">
-              <span class="switch-slider"></span>
-            </div>
-          </div>
-        `;
-
-      case "card":
-        return html`
-          <div class="panel-toggle card ${
-            applyToWholePanel ? "active" : ""
-          }" data-shape=${shape} data-toggle-card="true" @click=${toggle}>
-            <label>Apply to Whole Panel</label>
-            <div class="card-indicator"></div>
-            <input type="checkbox" class="apply-to-panel" .checked=${applyToWholePanel} ?disabled=${busy} tabindex="-1">
-          </div>
-        `;
-
-      case "tabs":
-        return html`
-          <div class="panel-toggle-tabs">
-            ${tabBar({
-              tabs: PANEL_TABS,
-              active: applyToWholePanel ? "panel" : "pixels",
-              shape,
-              label: "Apply to",
-              onSelect: (key) => this._setApplyToPanel(key === "panel"),
-            })}
-          </div>
-        `;
-
-      case "chip":
-        return html`
-          <div class="panel-toggle chip${applyToWholePanel ? " active" : ""}" data-shape=${shape} data-chip-toggle="true" @click=${toggle}>
-            <span class="chip-dot"></span>
-            <span class="chip-text">Whole Panel</span>
-          </div>
-        `;
-
-      case "minimal":
-      default:
-        return html`
-          <div class="panel-toggle minimal${applyToWholePanel ? " active" : ""}" data-shape=${shape} data-minimal-toggle="true" @click=${toggle}>
-            <span class="minimal-indicator"></span>
-            <span class="minimal-text">Whole Panel</span>
-          </div>
-        `;
+  /**
+   * The lists' (color modes, fonts) gallery config: the card's, without
+   * search or another order (a few items each: the editor offers neither).
+   * The same object while the card's config is.
+   */
+  _listConfig() {
+    if (this._listConfigFor !== this.config) {
+      this._listConfigFor = this.config;
+      this._listConfigCache = { ...this.config, show_search: false, gallery_sort: "manual" };
     }
+    return this._listConfigCache;
   }
 
   /**
-   * Return the primary entity ID (first target entity, or fallback single entity).
+   * "Apply to": the text or the whole panel, a shared choice group (tabs or
+   * buttons, panel_toggle_*). Its handler is an arrow function: grouped, it
+   * is rendered by the shared section layout.
    */
+  _panelChoiceTemplate(applyToWholePanel) {
+    return html`<div class="gc-panel-choice">
+      ${renderChoiceGroup(
+        {
+          ...choiceGroupOptions(this.config || {}, PANEL_CHOICE_KEYS),
+          label: "Apply the colors to",
+          // Never disabled while sent (the keyboard focus stays on it):
+          // _setApplyToPanel ignores a pick until the last one is done.
+          items: PANEL_CHOICES,
+          value: applyToWholePanel ? "panel" : "text",
+        },
+        (value) => this._setApplyToPanel(value === "panel"),
+      )}
+    </div>`;
+  }
+
   /**
    * Return the resolved unified mode-selector style (see resolveModeSelectorStyle).
    */
@@ -796,41 +759,29 @@ class YeelightCubeGradientCard extends TextScrollMixin(TextInputMixin(FontSelect
    * newer one back.
    */
   async _selectMode(mode) {
-    // Shown at once; its timeout starts once it is sent.
-    this._pendingMode.hold(mode);
-    this.requestUpdate();
-
     // The panel setting shown (also when its toggle is hidden), so picking
     // a mode never silently turns panel mode off.
     const applyToPanel = this._applyToPanel();
-
-    try {
-      const result = await this.callServiceOnTargetEntities(
+    // Shown at once; kept until the backend echoes the new mode back through
+    // entity state (settled in `set hass`): the service resolves before the
+    // hardware command completes (fire-and-forget backend), so clearing it
+    // then made the highlight snap back to the OLD mode until the echo
+    // arrived. Safety timeout: dropped if no echo arrives (e.g. lamp
+    // offline). Quick successive picks only send the latest one; a newer
+    // pick (still being sent) keeps its own.
+    const result = await sendPick(
+      this._pendingMode,
+      mode,
+      () => this.callServiceOnTargetEntities(
         "set_mode",
         { mode, full_panel: applyToPanel },
-        // Quick successive picks only send the latest one.
         { coalesce: "select" },
-      );
-      // Never sent: the newer pick owns the highlight and the wheel.
-      if (result === SUPERSEDED) return;
-      // Keep the pick until the backend echoes the new mode back through
-      // entity state (settled in `set hass`). The service resolves before
-      // the hardware command completes (fire-and-forget backend), so
-      // clearing after a blind delay made the highlight snap back to the OLD
-      // mode until the echo arrived — a visible blink on every selection.
-      // Safety timeout: dropped if no echo arrives (e.g. lamp offline) so
-      // the UI resyncs with reality.
-      // A newer pick (still being sent) keeps its own.
-      if (this._pendingMode.value === mode) this._pendingMode.set(mode);
-      this._renderCard();
-      // The font tiles are drawn in the lamp's mode: new ones at once (the
-      // lamp has it when the action returns).
-      if (this._fontTilesShown()) this._loadPreviews().catch(() => {});
-    } catch (error) {
-      console.error("Error changing mode:", error);
-      if (this._pendingMode.value === mode) this._pendingMode.clear();
-      this._renderCard();
-    }
+      ),
+      { shown: () => this.requestUpdate(), render: () => this._renderCard(), label: "mode" },
+    );
+    // The font tiles are drawn in the lamp's mode: new ones at once (the
+    // lamp has it when the action returns).
+    if (result === PICK_SENT && this._fontTilesShown()) this._loadPreviews().catch(() => {});
   }
 
   // Angle-related methods (from angle gradient card)

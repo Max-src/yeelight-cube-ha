@@ -328,12 +328,9 @@ export const AdjustmentControlsMixin = (Base) => class extends Base {
       return section.effects.map(
         (effect) => html`<div class="tabbed-slider-row">
           <div class="tabbed-label-row">
-            <label class="tabbed-label" data-effect=${effect.name}
+            <label class="tabbed-label" data-effect=${effect.name} title=${effect.hint || nothing}
               >${`${effect.label}: ${this._effectValueText(effect)}`}</label
             >
-            ${effect.hint
-              ? html`<span class="tabbed-hint">${effect.hint}</span>`
-              : nothing}
           </div>
           ${this._effectSlider(effect, "tabbed-slider effect-slider")}
         </div>`,
@@ -366,15 +363,12 @@ export const AdjustmentControlsMixin = (Base) => class extends Base {
       ${section.effects.map(
         (effect) => html`<div class="grouped-slider-row">
           <div class="grouped-label-row">
-            <label class="grouped-label">${effect.label}</label>
+            <label class="grouped-label" title=${effect.hint || nothing}>${effect.label}</label>
             <span class="grouped-value" data-effect=${effect.name}
               >${this._effectValueText(effect)}</span
             >
           </div>
           ${this._effectSlider(effect, "grouped-slider effect-slider")}
-          ${effect.hint
-            ? html`<span class="grouped-hint">${effect.hint}</span>`
-            : nothing}
         </div>`,
       )}
     </div>`;

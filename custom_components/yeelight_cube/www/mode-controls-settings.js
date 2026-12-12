@@ -173,7 +173,7 @@ export function renderModeControlSettings(
       : ""}`;
   if (area === "favourites")
     return html`${toggle("Show Favourites", "show_favourites", false)}${toggle(
-      "Show favourite stars",
+      "Show Favourite Stars",
       "favourites_show_stars",
     )}${config.show_favourites
       ? renderSettingsBox(
@@ -296,11 +296,11 @@ export function renderModeControlSettings(
             </div>
           </div>
           ${toggle(
-            noun === "effect" ? "Follow in effect list" : "Follow in style list",
+            noun === "effect" ? "Follow in Effect List" : "Follow in Style List",
             "rotation_follow_active",
             true,
           )}
-          ${toggle("Highlight in favourites", "rotation_highlight_favourite", true)}
+          ${toggle("Highlight in Favourites", "rotation_highlight_favourite", true)}
         `,
       )
     : ""}`;

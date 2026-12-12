@@ -277,7 +277,7 @@ export class ActionManager {
     const cfg = this.card.config || {};
     const actionsStyle = cfg.actions_buttons_style || "modern";
     const contentMode =
-      actionsStyle === "icon" ? "icon" : cfg.actions_content_mode || "icon";
+      actionsStyle === "icon" ? "icon" : cfg.actions_buttons_content_mode || "icon";
 
     const btnClass = (type) => getExportImportButtonClass(type, actionsStyle);
 
@@ -391,7 +391,7 @@ export class ActionManager {
 
     return renderActionRow(renderedActions, {
       buttonStyle: actionsStyle,
-      contentMode: config?.actions_content_mode || "icon",
+      contentMode: config?.actions_buttons_content_mode || "icon",
       slotted: true,
     });
   }

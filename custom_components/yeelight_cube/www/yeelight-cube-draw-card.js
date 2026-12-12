@@ -95,7 +95,7 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
       matrix_size: 100,
       tool_buttons_shape: "round",
       actions_buttons_style: "gradient",
-      actions_content_mode: "icon_text",
+      actions_buttons_content_mode: "icon_text",
       tool_buttons_style: "icon",
       tool_content_mode: "icon",
       swatch_shape: "round",
@@ -493,7 +493,7 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
    * The pixel-art gallery: the shared gallery (collection-gallery.js) with
    * the stored pixel arts (with this card's pending edits) and the official
    * ones. Picking one loads it into the drawing, and sends it to the lamp
-   * too with "Apply to lamp automatically". With official ones, the groups
+   * too with "Apply to Lamp Automatically". With official ones, the groups
    * (All, My drawings, each collection) are the shared section layouts
    * (<yc-sections>, the same choices as the color sections), one gallery
    * each; only the sections shown are rendered.
@@ -516,7 +516,7 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
         // Preview Hover renders the galleries in its own shadow root.
         contentStyles: this.constructor.styles,
         label: "Pixel art collections",
-        emptyLabel: "No pixel art",
+        emptyLabel: "No pixel arts yet.",
       },
     );
     return html`<yc-sections
@@ -535,7 +535,7 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
   // One gallery of pixel arts (`items`: all of them, or a section's).
   _pixelArtGallery(items, section = "all") {
     const cfg = this.config || {};
-    const autoApply = cfg.pixel_art_auto_apply_to_lamp === true;
+    const autoApply = cfg.pixel_art_auto_apply === true;
     // Each collection keeps its page (one gallery shows them in turn).
     return html`<yc-collection-gallery
       .config=${cfg}
@@ -544,7 +544,7 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
       .active=${this._activePixelArtKey()}
       .filter=${this._pixelArtFilter()}
       searchLabel="Search pixel arts"
-      emptyLabel="No pixel art saved yet."
+      emptyLabel="No pixel arts yet."
       .navigateSelects=${false}
       actionLabel=${autoApply ? "Load into the drawing and the lamp" : "Load into the drawing"}
       .onSelect=${(key) =>

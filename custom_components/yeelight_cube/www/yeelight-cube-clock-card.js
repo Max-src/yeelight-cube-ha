@@ -1,3 +1,4 @@
+import { renderActiveLabels } from "./active-label.js";
 import {
   followPreviewState,
   previewOnly,
@@ -240,14 +241,14 @@ class YeelightCubeClockCard extends ClockPresetsMixin(
       lamp_matrix_box_shadow: false,
       show_content_toggle: true,
       show_format_toggles: true,
-      show_color_modes: false,
+      show_color_modes: true,
       color_mode_selector: "buttons", // buttons | dropdown
       color_mode_shape: "rounded", // dropdown shape: square | rounded | round
       // Custom color is now a color mode; its picker style lives here.
       color_override_style: "swatch",
       // Sliders: brightness, speed and intensity share one appearance
       // config (slider_*); each can be shown/hidden independently.
-      show_brightness: false,
+      show_brightness: true,
       show_animation_speed: true,
       show_intensity: true,
       slider_style: "slider", // slider | bar | wheel | matrix | rotary | capsule
@@ -981,18 +982,16 @@ class YeelightCubeClockCard extends ClockPresetsMixin(
             : "";
     const sliders =
       !offline &&
-      (config.show_brightness === true ||
+      (config.show_brightness !== false ||
         config.show_animation_speed !== false ||
         config.show_intensity !== false)
         ? this._renderSliders(a)
         : "";
 
     return html`${!offline && config.show_active_label !== false
-        ? html`<div class="active-label">
-            ${current
-              ? itemLabel(config, clockPresetKey(current), current.name)
-              : ""}
-          </div>`
+        ? renderActiveLabels(config, [
+            current && { title: "Currently active style", text: itemLabel(config, clockPresetKey(current), current.name) },
+          ])
         : ""}${offline ? lampUnavailableLine() : ""}${config.show_current_preview !== false
         ? this._renderCurrentPreview(current)
         : ""}
@@ -1005,7 +1004,7 @@ class YeelightCubeClockCard extends ClockPresetsMixin(
         area="orientation"
         .model=${this._controls}
       ></yeelight-mode-controls>
-      ${toggles}${config.show_color_modes
+      ${toggles}${config.show_color_modes !== false
         ? this._renderColorMode(a)
         : ""}
       ${config.show_gallery !== false

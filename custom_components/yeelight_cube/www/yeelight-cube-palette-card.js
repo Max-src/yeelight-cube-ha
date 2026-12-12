@@ -78,7 +78,7 @@ class YeelightCubePaletteCard extends YeelightCardMixin(LitElement) {
       item_card_border: "always",
       remove_button_style: "none",
       buttons_style: "gradient",
-      preview_size: 50,
+      preview_size: 55,
       items_per_page: 12,
       delete_button_inside: false,
     };
@@ -177,7 +177,7 @@ class YeelightCubePaletteCard extends YeelightCardMixin(LitElement) {
         searchLabel="Search palettes"
         actionLabel="Apply to the lamps"
         .navigateSelects=${false}
-        emptyLabel="No palettes found. Add palettes to see them here."
+        emptyLabel="No palettes yet."
         .onSelect=${(key) => this._applyPalette(paletteIndex(key))}
         .onRename=${(key, name) => this._renamePalette(paletteIndex(key), name)}
         .onDelete=${(key) => this._deletePalette(paletteIndex(key))}

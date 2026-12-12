@@ -6,6 +6,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Colors in the Text card:** the text's colors (add, remove or change each one) and the **Background** color around
+  the text. New `yeelight_cube.set_background_color` action.
 - **A new Comic font**: casual and rounded, in the spirit of Comic Sans, drawn for the lamp's 5 rows. Its signs come
   from [Tiny5](https://github.com/Gissio/font_Tiny5) by Stefan Schmidt (SIL Open Font License 1.1).
 - **A new Clear font**: four columns wide with rounded letters, a little wider than Basic and very easy to read.
@@ -16,26 +18,70 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   open-licence pixel fonts (credits in the README and LICENSE-fonts.txt).
 - **Pick the font from the Text card.** Next to the color modes, a Font tab shows every font with your text in it, as
   the lamp would show it (its color mode, colors, angle, alignment and scroll position), and tells you whether the text
-  fits the lamp or will scroll. One click sets it on every lamp of the card. The color modes and the fonts share one
+  fits the lamp or will scroll (**Show Fit on Previews**, off by default). One click sets it on every lamp of the card. The color modes and the fonts share one
   selector in the card's editor (**Color Mode and Font Selector**): one layout and its settings (size, pagination...)
-  for both, grouped in tabs, a dropdown, a carousel or any other section layout of the cards. Choose which modes and
-  fonts appear and in what order, or hide the modes, the fonts or the whole selector. The active mode label now names the
-  font too.
-- **Type the lamp's text in the Text card.** Press Enter or **Show**: the lamp shows it, also when it was showing its
-  clock, an effect or a drawing. The box can be hidden in the card's editor (**Text**).
-- **Choose how the text scrolls from the Text card:** Bounce, Loop or Loop after exit, each with its own icon. The
-  buttons are dimmed with a note while the text fits the lamp (or shown only while it scrolls), and can show icons,
-  text or both. A new `yeelight_cube.set_scroll_style` action does the same in automations.
+  for both, grouped in tabs, a dropdown, or one under the other. Choose which modes and fonts appear and in what order,
+  or hide the modes, the fonts or the whole selector. A chip can name the active font, beside the active color mode's;
+  each can be shown on its own.
+- **Type the lamp's text in the Text card.** Press Enter or **Show** (a button in any of the cards' button styles), or
+  turn on **Apply to lamp automatically** to send it a moment after you stop typing: the lamp shows it, also when it was
+  showing its clock, an effect or a drawing. The input can be hidden in the card's editor (**Text Input**).
+- **The text settings in the Text card:** the alignment (left, center, right), the scrolling (Off, Bounce, Loop or
+  Re-enter, each with its own icon) and the scroll speed (slow, normal, fast), in rows or one compact row. A control that does not apply
+  now is dimmed (the alignment while the text scrolls; the scrolling and speed while it fits), or hidden with **Hide
+  controls that don't apply now**. The editor's Text Controls section has a switch per control with its own settings under it,
+  and one look for all three (tabs or buttons, icons, text or both). New
+  `yeelight_cube.set_scroll_style` and `yeelight_cube.set_scroll` (on or off, and the interval) actions do the same in
+  automations.
 
 ### Changed
+- **A new Text card starts as most people use it:** live preview grid, text applied as you type, controls that do not
+  apply hidden, no search, the active item highlighted.
+- **The Text card's previews come over their own live subscription** (`yeelight_cube/text_previews`): to the browser
+  showing them only, for every Home Assistant user (not only admins), drawn only for what the card shows, at most
+  about 7 times a second while the text scrolls; changed tiles only. The card's colors open the cards' color picker
+  and can be dragged to reorder; whether the text scrolls comes from the lamp (right on a Cube Matrix). The card no
+  longer fires `yeelight_cube_gradient_preview_response` events (`preview_gradient_modes` still does).
+- **The same look and defaults on every card.** Every one-of-a-few choice (Apply to, the text controls, the Clock's
+  Content, the device orientation and effect direction arrows, a gallery's family filter, sort and orientation
+  filter) is tabs by default, or any button style (a gallery's tools: **Gallery Tools Style**); their settings share
+  one name pattern (`<area>_buttons_style`, `<area>_buttons_content_mode`, `<area>_tabs_shape`, earlier names still
+  read). The Actions row is Modern with icon and text on every card; the brightness slider and the color modes show
+  unless switched off (the Clock and Native Effects cards differed); a gallery's Size is 55% unless set (Draw's
+  pixel arts: 100%). The Clock's and Text card's active labels are the same chips, set in Global Settings with
+  their alignment. The editors use Title Case and one name per setting; "Apply to Lamp Automatically" is
+  `pixel_art_auto_apply` on the Draw card.
+- **No explanation lines on the cards:** the Matrix Modules intro and the Lamp Preview's adjustment hints are
+  tooltips; the empty galleries say "No ... yet."
+- **"Loop after exit" is now "Re-enter"** (`reenter`): the text leaves on the left, then comes back in from the right.
+  `loop_after_exit` is still taken by `yeelight_cube.set_scroll_style` and in saved states.
+- **The Text card's angle selector shows only with a color mode that uses the angle** (Angle Gradient, Letter Angle
+  Gradient), unless set to always show; its color modes have short, clear names (Per Letter, Columns, Rows, Letter
+  Columns...), the full name in their tooltip; its lists have no search or sort (a few items each).
+- **A gallery's appearance is folded under "Appearance"** in every card's editor, and an appearance taken from the
+  card's Preview Appearance says so ("Preview Appearance" instead of "Card default").
+- **"Apply to Whole Panel" is now an "Apply to" choice with the color modes:** **Text** or **Whole Panel**, as tabs or
+  buttons in any of the cards' button styles (its earlier Minimal, Switch, Card and Chip looks are gone; a card set to
+  one shows tabs). It shows with the color modes only, and is set under them in the editor.
+- **The editors follow the cards from top to bottom.** A grouping (tabs, a dropdown...) is set before the lists inside
+  it; the filter and sort toggles of a gallery's top row are set right after its search (Clock, Native Effects, Draw);
+  the Draw editor's Preview Appearance comes right after Global Settings, as in the other editors; the Native Effects
+  card's **Gallery Matches Lamp Brightness** moved to its Previews section.
 - **Two color modes renamed after what they do, and Repeating Colors now colors the text.** Text Color Sequence is now
   **Random Colors** (the colors in a random order) and Panel Color Sequence is now **Repeating Colors** (the colors
   one pixel after another, a regular pattern). Repeating Colors always filled the whole panel; it now draws the text in
   its pattern, and fills the whole panel with **Apply to Whole Panel**, like every other mode. The former names still
   work in actions, saved states and card settings.
+- **The Text card's color mode and font previews move with a scrolling text,** step by step as the lamp shows it,
+  like the Lamp Preview card's picture. They used to stay at the position the text had when they were drawn.
 - **Random Colors and Repeating Colors keep their colors on the letters while the text scrolls.** Random Colors drew new
   colors at every scroll step (and at a brightness change); it now keeps them until the text or the colors change.
   Repeating Colors' pattern stayed in place while the letters moved over it; it now moves with them.
+- **Choice groups as tabs or buttons, everywhere.** The Text card's text controls, the clock's Time / Time & Date / Date choice,
+  the Lamp mounted arrows and the effect direction arrows share one look and one set of settings: **Tabs** (with
+  their shape) or any button style (Modern, Classic, Outline, Gradient, Icon, Pill), with icons, text or both. The
+  text controls are tabs by default; the clock's choice keeps the look of the card's other buttons and the arrows
+  their Original look until you change them. As buttons they are centred, like the arrows always were.
 - **A section's gallery keeps its page.** Switching a card's tabs (or any other section layout) away and back no longer
   sends a gallery back to the active item's page; it turns there only when another item became active meanwhile.
 - **The Gradient card is now the Text card** (`custom:yeelight-cube-text-card`), the card for everything about the

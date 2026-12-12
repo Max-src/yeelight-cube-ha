@@ -125,7 +125,7 @@ test("older option names move to the shared vocabulary", async () => {
     {
       style_selector_style: "preview-grid",
       rotary_unified_style: "compass",
-      preview_size: 50,
+      preview_size: 55,
       show_search: false,
     },
   );
@@ -284,7 +284,7 @@ test("the gradient's older gallery size joins the shared Size option", async () 
   // The same % scale (of 450 px); pixel values above 100 from older configs.
   assert.deepEqual(size("64"), sized(64));
   assert.deepEqual(size(270), sized(60));
-  assert.equal(size(undefined).preview_size, 50);
+  assert.equal(size(undefined).preview_size, 55); // unset: 55, as the other cards
   // An explicit shared value wins and the older key is dropped.
   assert.deepEqual(
     normalizeCardOptions(

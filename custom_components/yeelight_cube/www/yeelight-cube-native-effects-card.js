@@ -46,7 +46,6 @@ import {
 } from "./gallery-display-utils.js";
 import { isVerticalMount } from "./matrix-view.js";
 import { BLACK_THRESHOLD } from "./matrix-const.js";
-import { actionButtonStyles } from "./action-button-utils.js";
 import {
   renderSliderGroup,
   sliderControlStyles,
@@ -323,7 +322,7 @@ class YeelightCubeNativeEffectsCard extends NativeEffectColorsMixin(
     return [
       this.config,
       ...this._targets.flatMap((entity) => lampInputs(hass?.states?.[entity])),
-      ...(this.config?.show_color_modes
+      ...(this.config?.show_color_modes !== false
         ? [clockPresetLibrary(hass), hass?.services]
         : []),
     ];
@@ -614,7 +613,8 @@ class YeelightCubeNativeEffectsCard extends NativeEffectColorsMixin(
   _sliders(effect) {
     const attrs = this._attrs();
     const controls = [];
-    if (this.config.show_brightness)
+    // Shown unless switched off (the editor's default too).
+    if (this.config.show_brightness !== false)
       controls.push({
         label: "Brightness",
         ns: "brightness",
@@ -743,7 +743,7 @@ class YeelightCubeNativeEffectsCard extends NativeEffectColorsMixin(
           area="orientation"
           .model=${this._controls}
         ></yeelight-mode-controls>
-        ${this.config.show_color_modes &&
+        ${this.config.show_color_modes !== false &&
         Object.hasOwn(attrs, "native_effect_color_mode")
           ? html`<section class="color-modes">
               ${colorModeRow(this, {
@@ -936,8 +936,8 @@ class YeelightCubeNativeEffectsCard extends NativeEffectColorsMixin(
   static styles = [
     unsafeCSS(cardLayoutStyles),
     unsafeCSS(colorPickerStyles),
-    unsafeCSS(actionButtonStyles),
     unsafeCSS(sliderControlStyles),
+    // With the shared button styles (once: collectionGalleryStyles).
     unsafeCSS(collectionGalleryStyles),
     unsafeCSS(colorModeSelectorStyles),
     css`

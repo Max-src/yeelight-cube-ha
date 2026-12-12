@@ -15,6 +15,7 @@ import asyncio
 import base64
 import logging
 import time
+from .preview_listeners import existing_preview_listeners, light_preview_listeners
 from .const import (
     LAMP_MODES,
     MATRIX_DISPLAY_MODES,
@@ -157,6 +158,20 @@ class DisplayActionsMixin:
             self._set_scrolling(False)
             self.stop_scroll_timer()
 
+    async def async_set_scroll(self, enabled: bool | None = None, interval: float | None = None) -> None:
+        """set_scroll: whether a text wider than the matrix scrolls (the
+        Text scroll switch) and its seconds per step (the Text scroll:
+        Interval number), either or both; their entities follow."""
+        if interval is not None:
+            self._scroll_interval = round(float(interval), 2)
+            self._notify("scroll_speed")
+            await self.async_restart_scroll()
+        if enabled is not None and bool(enabled) != self._scroll_enabled:
+            self.set_scroll_enabled(bool(enabled))
+            self._notify("scroll_enabled")
+        if self.hass is not None:
+            self.async_schedule_update_ha_state()
+
     async def async_restart_scroll(self) -> None:
         """A new scroll interval takes effect at once while the text scrolls."""
         if self._is_scrolling:
@@ -172,6 +187,19 @@ class DisplayActionsMixin:
         self._create_tracked_task(self.async_apply_display_mode(), name=f"{name}_{self._ip}")
 
     # ── Display actions (light_services_display) ────────────────────────
+    def text_scrolls(self) -> bool:
+        """Whether the lamp's text is wider than the columns it is drawn in
+        (the lamp's, or a Cube Matrix's Matrix modules: _text_lanes), so it
+        scrolls while scrolling is on; as the lamp draws it (gradient_preview,
+        light_render.calculate_text_offset). The cards' text settings read it
+        (a text that fits: no scroll; one that scrolls: no alignment)."""
+        text = self._custom_text or ""
+        if not text:
+            return False
+        width = sum(self._char_advance(letter) for letter in text) - 1
+        lanes = self._text_lanes()
+        return width > (len(lanes) if lanes else self._shown_columns())
+
     def gradient_preview(self, mode: str) -> list:
         """The lamp's frame (device_profile.pixels colors) in ``mode`` from its current text, colors,
         angle and background: the lamp's own text-mode frame
@@ -235,6 +263,53 @@ class DisplayActionsMixin:
             "full_panel": self._full_panel,
         }
 
+    def text_previews_payload(self, modes: bool = True, fonts: bool = True) -> dict:
+        """The Text card's tiles as the lamp shows them now (its text,
+        colors, angle, background and scroll position): every text mode's
+        frame (``modes``) and every font's (``fonts``), with what they were
+        drawn from. preview_gradient_modes's event, and the cards'
+        subscription (add_text_preview_listener: yeelight_cube/text_previews)."""
+        return {
+            "entity_id": self.entity_id,
+            "previews": self.gradient_previews() if modes else {},
+            "rows": TOTAL_ROWS,
+            "cols": self.frame_width,
+            # The font selector's tiles, drawn the same way.
+            "font_previews": self.font_previews() if fonts else {},
+            **self.preview_details(),
+        }
+
+    def text_previews_for_listeners(self) -> dict:
+        """text_previews_payload with what the listening cards show (the
+        modes, the fonts, or both): nothing drawn that no card shows."""
+        listeners = existing_preview_listeners(self, "text")
+        wanted = listeners.options() if listeners is not None else []
+        return self.text_previews_payload(
+            modes=any(options.get("modes", True) for options in wanted),
+            fonts=any(options.get("fonts", True) for options in wanted),
+        )
+
+    def add_text_preview_listener(self, listener, on_end=None, *, modes: bool = True, fonts: bool = True):
+        """Call ``listener(payload)`` (text_previews_for_listeners) at the
+        steps of a scrolling text and when asked (refresh_text_previews), so
+        the Text card's tiles follow the lamp; ``modes`` / ``fonts``: what
+        the card shows. Returns what stops it. When the light is removed, the
+        listener is dropped and ``on_end()`` called (preview_listeners)."""
+        return light_preview_listeners(self, "text").add(listener, on_end, modes=modes, fonts=fonts)
+
+    def end_text_preview_listeners(self) -> None:
+        """The light is removed: every text preview listener is dropped, and
+        told (its ``on_end``)."""
+        self.__dict__["_text_preview_ends_on_remove"] = False
+        listeners = existing_preview_listeners(self, "text")
+        if listeners is not None:
+            listeners.end()
+
+    def refresh_text_previews(self) -> None:
+        """The Text card's tiles now, to the cards listening (a card asks
+        after a change: yeelight_cube/text_previews/refresh)."""
+        self._send_text_previews_now()
+
     async def async_show_custom_text(self, text: str) -> None:
         """set_custom_text: the text replaces the drawing (kept for later
         while the lamp shows its clock or an effect)."""
@@ -295,6 +370,17 @@ class DisplayActionsMixin:
         # Push the updated state so consumers watching the `text_colors`
         # attribute (e.g. the gradient card's live preview) refresh
         # immediately.
+        if self.hass is not None:
+            self.async_schedule_update_ha_state()
+
+    async def async_set_background_color(self, color) -> None:
+        """set_background_color: the color around the text (and of the
+        pixels a text mode leaves out), redrawn at once."""
+        self._background_color = tuple(color)
+        # Published at once: the previews drawing it follow.
+        if self.hass is not None:
+            self.async_write_ha_state()
+        await self.async_apply_display_mode(update_type="color_change")
         if self.hass is not None:
             self.async_schedule_update_ha_state()
 

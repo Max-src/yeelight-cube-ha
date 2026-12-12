@@ -1,4 +1,14 @@
-import { actionButtonStyleChoices } from "./action-button-utils.js";
+import { choiceGroupOptions } from "./action-button-utils.js";
+
+/** The arrows' config keys (action-button-utils.js choiceGroupOptions). */
+export const ORIENTATION_STYLE_KEYS = Object.freeze({
+  styleKey: "orientation_buttons_style",
+  contentKey: "orientation_buttons_content_mode",
+  shapeKey: "orientation_tabs_shape",
+  // Unset: tabs with icon and text, like every choice group (the arrows'
+  // own Original look stays a choice).
+  extraStyles: [{ value: "original", label: "Original" }],
+});
 
 import { cardSpacing } from "./card-layout-utils.js";
 
@@ -89,12 +99,7 @@ export function orientationOptions(config = {}) {
   return {
     buttons,
     directions: unified ? [...ORIENTATION_ORDER] : directions,
-    style: actionButtonStyleChoices.some(
-      ({ value }) => value === config.orientation_button_style,
-    )
-      ? config.orientation_button_style
-      : "original",
-    contentMode: config.orientation_content_mode || "icon",
+    ...choiceGroupOptions(config, ORIENTATION_STYLE_KEYS),
   };
 }
 
@@ -125,10 +130,11 @@ export function effectDirectionControlModel(config, directions, current, unavail
     directions.includes(value[0].toUpperCase() + value.slice(1)),
   );
   if (config.show_effect_direction === false || !offered.length) return null;
-  const { style, contentMode } = orientationOptions(config);
+  const { style, contentMode, shape } = orientationOptions(config);
   return {
     style,
     contentMode,
+    shape,
     buttons: offered.map((value) => {
       const { label, icon } = ORIENTATION_CHOICES.find((choice) => choice.value === value);
       return {
@@ -156,6 +162,7 @@ export function orientationControlModel(config, current, unavailable = false) {
   return {
     style: options.style,
     contentMode: options.contentMode,
+    shape: options.shape,
     buttons: options.buttons.map((value) => {
       const { label, icon, step } = ORIENTATION_CHOICES.find(
         (choice) => choice.value === value,

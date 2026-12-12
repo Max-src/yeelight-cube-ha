@@ -7,7 +7,6 @@ import { matrixModulesEditorStyles } from "./matrix-modules-editor.js";
 import { cardLayoutStyles } from "./card-layout-utils.js";
 import { orientationControlStyles } from "./orientation-control-utils.js";
 import { sliderControlStyles } from "./slider-control-utils.js";
-import { tabBarStyles } from "./tab-bar.js";
 import { carouselStyles } from "./carousel-utils.js";
 import { sectionLayoutStyles } from "./section-layouts.js";
 
@@ -80,7 +79,6 @@ export const LAMP_PREVIEW_CSS = `
          control CSS lives in the shared ./slider-control-utils.js module so
          the clock card and this card share one source of truth. */
       ${sliderControlStyles}
-      ${tabBarStyles}
       ${carouselStyles}
       /* The adjustment categories' layouts (section-layouts.js). */
       ${sectionLayoutStyles}
@@ -286,11 +284,6 @@ export const LAMP_PREVIEW_CSS = `
         color: var(--primary-color, #03a9f4);
         margin-left: 4px;
       }
-      .tabbed-hint {
-        font-size: 0.75em;
-        color: var(--secondary-text-color);
-        font-style: italic;
-      }
       .tabbed-slider {
         width: 100%;
         height: 8px;
@@ -418,12 +411,6 @@ export const LAMP_PREVIEW_CSS = `
         width: 24px;
         height: 24px;
         box-shadow: 0 4px 12px rgba(3, 169, 244, 0.6), 0 0 16px rgba(3, 169, 244, 0.4);
-      }
-      .grouped-hint {
-        font-size: 0.75em;
-        color: var(--secondary-text-color);
-        font-style: italic;
-        margin-top: 4px;
       }
 
       .radial-reset-button {

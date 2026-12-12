@@ -182,7 +182,7 @@ export function carouselSwipe(onNavigate) {
  */
 export function renderCarousel(options) {
   const { items = [], onNavigate, onSetIndex, renderItem, showAsCard = false } = options;
-  if (!items.length) return html`<div class="no-items">No items available</div>`;
+  if (!items.length) return html`<div class="no-items">No items yet.</div>`;
   const model = carouselModel(options);
   const step = (direction) => onNavigate?.(direction, items.length);
   const arrow = (direction, disabled) => html`<button

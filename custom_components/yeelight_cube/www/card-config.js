@@ -33,6 +33,13 @@ const SLIDER_CARDS = new Set(["clock", "native", "lamp-preview"]);
 // (effect-names.js), and an editor saves today's.
 const NAMED_ITEMS = Object.freeze({ clock: "clock", native: "native", gradient: "gradient" });
 
+// Every card: one pattern for a control's look (<area>_buttons_style,
+// <area>_buttons_content_mode, <area>_tabs_shape).
+const SHARED_ALIASES = Object.freeze({
+  orientation_button_style: "orientation_buttons_style",
+  orientation_content_mode: "orientation_buttons_content_mode",
+});
+
 const OPTION_ALIASES = Object.freeze({
   clock: {
     // The Clock's speed slider had its own speed_* appearance options; the
@@ -60,9 +67,26 @@ const OPTION_ALIASES = Object.freeze({
     expand_btn_style: "swatch_expand_style",
     blinds_direction: "swatch_blinds_direction",
     gradient_free_pick: "swatch_free_pick",
+    // One pattern for every card (SHARED_ALIASES).
+    actions_content_mode: "actions_buttons_content_mode",
+    pixel_art_auto_apply_to_lamp: "pixel_art_auto_apply",
   },
   gradient: {
     mode_selector_style: "style_selector_style",
+    // The scroll style's look: now the look of all the text controls.
+    scroll_style_content: "text_controls_buttons_content_mode",
+    scroll_style_shape: "text_controls_tabs_shape",
+    // One pattern for every card (SHARED_ALIASES).
+    text_controls_style: "text_controls_buttons_style",
+    text_controls_content: "text_controls_buttons_content_mode",
+    text_controls_shape: "text_controls_tabs_shape",
+    text_button_style: "text_input_buttons_style",
+    text_button_content_mode: "text_input_buttons_content_mode",
+    panel_toggle_style: "panel_buttons_style",
+    panel_toggle_content: "panel_buttons_content_mode",
+    panel_toggle_shape: "panel_tabs_shape",
+    // The active label's alignment: every card's (active-label.js).
+    active_mode_label_align: "active_label_align",
   },
   // The palette card's own gallery settings, before the shared gallery.
   palette: {
@@ -235,9 +259,10 @@ const OPTION_MIGRATIONS = Object.freeze({
       style_selector_style:
         PALETTE_LAYOUTS[config.display_mode] || "preview-list",
     }),
-    // Display Card Size (50% by default) is the gallery's Size.
+    // Display Card Size is the gallery's Size (55% unset, as on the other
+    // cards with a gallery).
     ...(config.preview_size === undefined && {
-      preview_size: Number(config.card_size) || 50,
+      preview_size: Number(config.card_size) || 55,
     }),
     ...(config.selector_shape === undefined && {
       selector_shape: "custom",
@@ -400,15 +425,16 @@ function gradientLegacyOptions(config) {
     config.show_panel_toggle === undefined
   )
     options.show_panel_toggle = false;
-  const toggle = { default: "minimal", segmented: "tabs" }[
-    config.panel_toggle_style
-  ];
-  if (toggle) options.panel_toggle_style = toggle;
+  // "Apply to" is a choice group now: its earlier looks show as tabs.
+  if (["default", "segmented", "minimal", "switch", "card", "chip"].includes(config.panel_toggle_style))
+    options.panel_toggle_style = "tabs";
   return options;
 }
 
+// The gallery's Size unset: 55%, as on the Clock, Native Effects and
+// Palette cards (Draw's pixel arts: 100%).
 function gradientPreviewSize(value) {
-  const size = Number(value) || 50;
+  const size = Number(value) || 55;
   return size > 100 ? Math.round(size / 4.5) : size;
 }
 
@@ -458,6 +484,10 @@ const RETIRED_OPTIONS = Object.freeze({
     "wheel_size",
     "rect_size",
     "default_size",
+    // "Apply to" (a choice group, centred) and the selectors' grouping
+    // (never framed) no longer have these.
+    "panel_toggle_align",
+    "selectors_border",
   ],
   "color-list-editor": ["rounded_cards"],
   palette: [
@@ -479,7 +509,7 @@ export function normalizeCardOptions(config, card) {
 
 function withCardOptions(config, card) {
   if (NAMED_ITEMS[card]) config = withCanonicalNames(config, NAMED_ITEMS[card]);
-  const aliases = OPTION_ALIASES[card] || {};
+  const aliases = { ...SHARED_ALIASES, ...(OPTION_ALIASES[card] || {}) };
   const retired = RETIRED_OPTIONS[card] || [];
   const migrated = OPTION_MIGRATIONS[card]?.(config) || {};
   if (

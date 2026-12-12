@@ -309,7 +309,7 @@ module.exports = async (t) => {
       document.body.append(editor);
       await editor.updateComplete;
       results.editorToggle = editor.shadowRoot.textContent.includes(
-        "Show favourite stars",
+        "Show Favourite Stars",
       );
       editor.remove();
     }

@@ -13,7 +13,7 @@ module.exports = async (t) => {
     {
       tag: gradient,
       service: "set_full_panel",
-      config: { panel_toggle_style: "tabs" },
+      config: { panel_buttons_style: "tabs" },
       send: "tab",
     },
     { tag: "yeelight-cube-draw-card", service: "apply_custom_pixels", send: "_sendToLamp" },
@@ -42,7 +42,7 @@ module.exports = async (t) => {
           await mount(tag, { ...config, entity: "light.b", target_entities: ["light.b", "light.a"] });
           calls.length = 0;
           if (send === "tab")
-            card.shadowRoot.querySelectorAll('.panel-toggle-tabs .yc-tabs [role="tab"]')[1]?.click();
+            card.shadowRoot.querySelectorAll('.gc-panel-choice [role="tab"]')[1]?.click();
           else if (send === "_applyPalette") await card._applyPalette(0);
           else if (send === "saveColors") await card.saveColors([[0, 0, 255]]);
           else if (send === "handleEffectChange")

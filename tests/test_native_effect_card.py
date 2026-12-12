@@ -48,9 +48,46 @@ class NativeEffectCardTests(unittest.IsolatedAsyncioTestCase):
             {"handle_set_scroll_style"},
             {"asyncio": asyncio, "_resolve_entities": lambda *args: targets},
         )["handle_set_scroll_style"]
-        await handler(SimpleNamespace(data={"entity_id": ["light.a", "light.b"], "style": "loop_after_exit"}))
+        await handler(SimpleNamespace(data={"entity_id": ["light.a", "light.b"], "style": "reenter"}))
         for target in targets:
-            target.async_set_scroll_style.assert_awaited_once_with("loop_after_exit")
+            target.async_set_scroll_style.assert_awaited_once_with("reenter")
+
+    async def test_scroll_is_set_on_every_target(self):
+        # set_scroll (the Text card's scrolling Off and speed): every lamp,
+        # with what was given (None: unchanged).
+        targets = [light_state(async_set_scroll=AsyncMock()) for _ in range(2)]
+        handler = _load_standalone_functions(
+            SERVICES_SOURCE,
+            {"handle_set_scroll"},
+            {"asyncio": asyncio, "_resolve_entities": lambda *args: targets},
+        )["handle_set_scroll"]
+        await handler(SimpleNamespace(data={"entity_id": ["light.a", "light.b"], "enabled": False}))
+        for target in targets:
+            target.async_set_scroll.assert_awaited_once_with(False, None)
+            target.async_set_scroll.reset_mock()
+        await handler(SimpleNamespace(data={"entity_id": ["light.a", "light.b"], "interval": 0.1}))
+        for target in targets:
+            target.async_set_scroll.assert_awaited_once_with(None, 0.1)
+
+    async def test_background_color_is_set_on_every_target(self):
+        # set_background_color (the Text card's Background swatch): every lamp.
+        targets = [light_state(async_set_background_color=AsyncMock()) for _ in range(2)]
+        ran = []
+
+        def run_on_lamps(name, lamps, apply):
+            ran.append(name)
+            return asyncio.gather(*(apply(lamp) for lamp in lamps))
+
+        handler = _load_standalone_functions(
+            SERVICES_SOURCE,
+            {"handle_set_background_color"},
+            {"asyncio": asyncio, "_resolve_entities": lambda *args: targets, "run_on_lamps": run_on_lamps},
+        )["handle_set_background_color"]
+        await handler(SimpleNamespace(data={"entity_id": ["light.a", "light.b"], "color": (0, 0, 40)}))
+        await asyncio.sleep(0)
+        self.assertEqual(["SET_BACKGROUND_COLOR"], ran)
+        for target in targets:
+            target.async_set_background_color.assert_awaited_once_with((0, 0, 40))
 
     def setUp(self):
         self.target = light_state(

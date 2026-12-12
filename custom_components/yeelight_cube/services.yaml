@@ -261,6 +261,21 @@ set_text_colors:
       selector:
         boolean:
 
+set_background_color:
+  name: Set Background Color
+  description: The color around the text, behind the letters (black by default).
+  target:
+    entity:
+      integration: yeelight_cube
+      domain: light
+  fields:
+    color:
+      description: "An RGB color, e.g. [0, 0, 40] for a dark blue"
+      example: "[0, 0, 40]"
+      required: true
+      selector:
+        color_rgb:
+
 apply_custom_pixels:
   name: Apply Custom Pixels
   description: "Display a pixel art frame on the matrix. Positions run left-to-right then bottom-to-top (row * width + column: 0-99 on the 20x5 matrix); missing positions stay black."
@@ -1083,7 +1098,7 @@ set_scroll_style:
       domain: light
   fields:
     style:
-      description: "bounce: back and forth; loop: right to left, the text repeated after a short gap like a news ticker; loop_after_exit: right to left, coming back from the right edge once it has left"
+      description: "bounce: back and forth; loop: right to left, the text repeated after a short gap like a news ticker; reenter: right to left, the text coming back in from the right edge once it has left (loop_after_exit, its earlier name, is still taken)"
       example: "loop"
       required: true
       selector:
@@ -1091,7 +1106,33 @@ set_scroll_style:
           options:
             - "bounce"
             - "loop"
-            - "loop_after_exit"
+            - "reenter"
+
+set_scroll:
+  name: Set Text Scrolling
+  description: Whether a text wider than the lamp scrolls, and how fast. Either or both.
+  target:
+    entity:
+      integration: yeelight_cube
+      domain: light
+  fields:
+    enabled:
+      description: Scroll a text wider than the lamp (off, it stays where it is)
+      example: true
+      required: false
+      selector:
+        boolean:
+    interval:
+      description: Seconds per scroll step (0.05 to 2; smaller is faster)
+      example: 0.2
+      required: false
+      selector:
+        number:
+          min: 0.05
+          max: 2
+          step: 0.05
+          unit_of_measurement: s
+          mode: box
 
 set_font:
   name: Set Font

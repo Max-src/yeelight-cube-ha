@@ -127,7 +127,7 @@
             "actions": "Actions",
             "speed": "Sliders",
             "display": "Content & Controls",
-            "presets": "Custom clock styles and colors",
+            "presets": "Custom Clock Styles and Colors",
             "previews": "Previews",
             "favourites": "Favourites",
             "rotation": "Clock Mode Rotation"
@@ -265,7 +265,7 @@
                 }
             },
             "colors": "Color Modes & Controls",
-            "presets": "Custom colors",
+            "presets": "Custom Colors",
             "previews": "Previews",
             "favourites": "Favourites",
             "rotation": "Effect Rotation"
@@ -337,7 +337,7 @@
                     "show_device_orientation": true
                 }
             },
-            "brightnessSettings": "Brightness Settings",
+            "brightnessSettings": "Brightness",
             "colorAdjustments": "Color Adjustments"
         }
     },
@@ -366,8 +366,8 @@
         },
         "editors": {
             "global": "Global Settings",
-            "colorlist": "Color List Settings",
-            "actions": "Add/Shuffle/Save Actions"
+            "colorlist": "Color List",
+            "actions": "Actions"
         }
     },
     "palette": {
@@ -400,7 +400,7 @@
         "editors": {
             "global": "Global Settings",
             "palettes": "Palettes",
-            "importExport": "Import/Export Actions"
+            "importExport": "Import & Export"
         }
     },
     "gradient": {
@@ -429,17 +429,17 @@
                 "config": {
                     "style_selector_style": "dropdown",
                     "rotary_unified_style": "wheel",
-                    "panel_toggle_style": "tabs"
+                    "panel_buttons_style": "tabs"
                 }
             }
         },
         "editors": {
             "global": "Global Settings",
             "preview_appearance": "Preview Appearance",
-            "text": "Text",
-            "label": "Active Mode and Font Label",
+            "text": "Text Input",
+            "text_controls": "Text Controls",
+            "colors": "Colors",
             "mode": "Color Mode and Font Selector",
-            "panel": "Apply to Whole Panel",
             "angle": "Angle Selector"
         }
     },
@@ -490,13 +490,13 @@
         "editors": {
             "global": "Global Settings",
             "layout": "Layout",
-            "colors": "Colors Section",
+            "colors": "Colors",
             "tools": "Drawing Tools",
             "preview_appearance": "Preview Appearance",
-            "matrix": "Drawing Matrix Section",
-            "actions": "Action Buttons",
-            "pixelart": "Pixel Art Section",
-            "importExport": "Import/Export Actions"
+            "matrix": "Drawing Matrix",
+            "actions": "Actions",
+            "pixelart": "Pixel Arts",
+            "importExport": "Import & Export"
         }
     },
     "camera": {

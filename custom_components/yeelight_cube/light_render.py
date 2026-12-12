@@ -28,7 +28,7 @@ from .const import (
     PANEL_FULL_CHAR,
     SCROLL_BOUNCE,
     SCROLL_LOOP,
-    SCROLL_LOOP_AFTER_EXIT,
+    SCROLL_REENTER,
     SCROLL_LOOP_GAP,
     TEXT_RENDER_MODES,
 )
@@ -164,7 +164,7 @@ class MatrixRenderMixin:
         style = getattr(self, "_scroll_style", SCROLL_BOUNCE)
         if style == SCROLL_LOOP:
             return 0, total_text_width + SCROLL_LOOP_GAP - 1
-        if style == SCROLL_LOOP_AFTER_EXIT:
+        if style == SCROLL_REENTER:
             return -(total_columns - 1), total_text_width
         return 0, total_text_width - total_columns
 

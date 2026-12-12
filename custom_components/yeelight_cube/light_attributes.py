@@ -203,6 +203,8 @@ class AttributesMixin:
             # note_command_result); the cards name it.
             "last_command_error": self._last_command_error,
             "text_colors": self._text_colors,
+            # Whether the text is wider than the lamp (light_actions_display).
+            "text_scrolls": self.text_scrolls(),
             "clock_style": NATIVE_CLOCK_STYLES.get(
                 self._native_clock_style,
                 NATIVE_CLOCK_STYLES[DEFAULT_NATIVE_CLOCK_STYLE],

@@ -327,6 +327,9 @@
         "set_scroll_style": {
             "service": "mdi:arrow-left-right"
         },
+        "set_scroll": {
+            "service": "mdi:format-text-wrapping-overflow"
+        },
         "set_alignment": {
             "service": "mdi:format-align-center"
         },
@@ -380,6 +383,9 @@
         },
         "set_matrix_modules": {
             "service": "mdi:view-grid-plus-outline"
+        },
+        "set_background_color": {
+            "service": "mdi:format-color-fill"
         }
     }
 }

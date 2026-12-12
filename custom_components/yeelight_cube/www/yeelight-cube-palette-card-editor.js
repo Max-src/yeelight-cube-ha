@@ -74,7 +74,7 @@ class YeelightCubePaletteCardEditor extends YeelightEditorMixin(LitElement) {
                 allowChips: true,
                 noun: "Palette",
                 manage: "palettes",
-                defaultSize: 50,
+                defaultSize: 55,
                 memory: (this._galleryMemory ||= {}),
                 renderAppearance: (cfg, onChange) =>
                   this._renderPaletteAppearance(cfg, onChange),
@@ -84,7 +84,7 @@ class YeelightCubePaletteCardEditor extends YeelightEditorMixin(LitElement) {
         `)}
 
         <!-- Import/Export Actions Section -->
-        ${this._section("importExport", "Import/Export Actions", html`
+        ${this._section("importExport", "Import & Export", html`
             ${createToggleRow(
               "Show Export Button",
               "show_export_button",

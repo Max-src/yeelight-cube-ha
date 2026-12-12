@@ -1,5 +1,6 @@
 import { html, nothing } from "./lib/lit-all.js";
 import { createButtonGroup } from "./button-group-utils.js";
+import { tabBar } from "./tab-bar.js";
 import {
   actionButtonModel,
   actionButtonStyleChoices,
@@ -9,6 +10,10 @@ import {
   getExportImportButtonClass,
   actionButtonGroupModel,
   handleActionButtonGroupEvent,
+  CHOICE_TABS,
+  choiceGroupOptions,
+  choiceGroupStyleChoices,
+  tabShapeChoices,
 } from "./action-button-utils.js";
 
 export function renderActionRow(content, options = {}) {
@@ -89,7 +94,7 @@ export function renderActionButtonContent(
         : "";
   const visual = swatch
     ? html`<span class=${`btn-swatch${shape}`} style=${`background:${swatch}`}></span>`
-    : html`<ha-icon icon=${icon}></ha-icon>`;
+    : iconTemplate(icon);
   switch (contentMode) {
     case "icon":
       return visual;
@@ -151,6 +156,84 @@ export function renderActionButtonGroup(options, onChange) {
   >
     ${actionButtonGroupModel(options).map(renderActionButton)}
   </div>`;
+}
+
+/** An icon: an mdi name as <ha-icon>, or a template of its own (an SVG). */
+export const iconTemplate = (icon) =>
+  typeof icon === "string" ? html`<ha-icon icon=${icon}></ha-icon>` : icon;
+
+/**
+ * A choice group (one value out of a few) in its style
+ * (action-button-utils.js choiceGroupOptions): the shared tab bar, or a row of
+ * buttons in a button style. Every choice group of the cards renders here, so
+ * they all take the same styles.
+ *
+ * @param {Object} p
+ * @param {string} p.style - "tabs" or a button style (actionButtonStyleChoices)
+ * @param {string} [p.contentMode] - "icon", "text" or "icon_text"
+ * @param {string} [p.shape] - the tabs' shape: "rounded", "round" or "square"
+ * @param {string} p.label - what it chooses, for assistive technology
+ * @param {Array<{value: string, label: string, icon?: *, title?: string, disabled?: boolean}>} p.items
+ *   `icon`: an mdi name or a template
+ * @param {string} p.value - the chosen value (none of them: nothing chosen)
+ * @param {Function} [onChange] - (value) when another is picked. Tabs
+ *   without it leave a click to the caller's handler around them (each tab
+ *   carries its value in data-value), as the orientation arrows do.
+ */
+export function renderChoiceGroup(
+  { style, contentMode = "icon_text", shape = "rounded", label, items, value },
+  onChange,
+) {
+  if (style === CHOICE_TABS)
+    return tabBar({
+      tabs: items.map((item) => ({
+        key: item.value,
+        label: item.label,
+        icon: item.icon ? iconTemplate(item.icon) : undefined,
+        title: item.title,
+        disabled: item.disabled,
+      })),
+      active: value,
+      noneActive: true,
+      onSelect: onChange
+        ? (key) => key !== value && onChange(key)
+        : undefined,
+      shape,
+      content: contentMode,
+      label,
+      className: "yc-choice-tabs",
+    });
+  return renderActionButtonGroup(
+    { buttonStyle: style, contentMode, label, items, value },
+    onChange,
+  );
+}
+
+/**
+ * A choice group's settings in a card's editor: its style (Tabs or a button
+ * style), what its buttons show, and the tabs' shape. The keys and defaults
+ * are choiceGroupOptions's; without a contentKey, no Content Mode (the
+ * group shows icons only).
+ */
+export function renderChoiceGroupSettings(config, onChange, keys = {}) {
+  const options = choiceGroupOptions(config, keys);
+  const row = (label, key, choices, value) => html`<div class="form-row">
+    <label>${label}</label>
+    ${createButtonGroup(choices, value, (event) =>
+      onChange(key, event.currentTarget.dataset.value),
+    )}
+  </div>`;
+  return html`
+    ${row("Buttons Style", keys.styleKey, [...(keys.extraStyles || []), ...choiceGroupStyleChoices], options.style)}
+    ${(keys.extraStyles || []).some((choice) => choice.value === options.style) ||
+    options.style === "icon" ||
+    !keys.contentKey
+      ? nothing
+      : row("Content Mode", keys.contentKey, actionButtonContentChoices, options.contentMode)}
+    ${options.style === CHOICE_TABS
+      ? row("Tab Shape", keys.shapeKey, tabShapeChoices, options.shape)
+      : nothing}
+  `;
 }
 
 export function renderActionButtonSettings(

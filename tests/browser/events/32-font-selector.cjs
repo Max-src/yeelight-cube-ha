@@ -29,7 +29,22 @@ module.exports = async (t) => {
     });
     hass = lamp({ content_mode: "Matrix", mode: "Solid Color", font: "basic", custom_text: "IIIIIIII", alignment: "left" });
     // The fonts alone (the color modes hidden): no group.
+    // Whether the text fits, under each tile: none by default.
     await mount(tag, { entity: "light.a", style_selector_style: "preview-grid", show_mode_selector: false });
+    const metaByDefault = card.shadowRoot.querySelector("yc-collection-gallery.font-gallery").items.map((item) => item.meta ?? null);
+    const fitRow = async (config) => {
+      const editor = await customElements.get(tag).getConfigElement();
+      editor.hass = hass;
+      editor.setConfig({ entity: "light.a", ...config });
+      document.querySelector("main").append(editor);
+      await editor.updateComplete;
+      const shown = [...editor.shadowRoot.querySelectorAll(".toggle-label")].some((label) => label.textContent.trim() === "Show Fit on Previews");
+      editor.remove();
+      return shown;
+    };
+    const fitSwitch = { previews: await fitRow({}), buttons: await fitRow({ style_selector_style: "filled" }) };
+    // Shown when set so (show_font_fit).
+    await mount(tag, { entity: "light.a", style_selector_style: "preview-grid", show_mode_selector: false, show_font_fit: true });
     hass = saved;
     const galleries = () => card.shadowRoot.querySelectorAll("yc-collection-gallery");
     const fonts = card.shadowRoot.querySelector("yc-collection-gallery.font-gallery");
@@ -37,7 +52,10 @@ module.exports = async (t) => {
     const items = fonts.items.map((item) => ({ font: item.dataMode, meta: item.meta }));
     const lit = fonts.items.map((item) => item.colorData.filter((c) => c.some(Boolean)).length);
     const tiles = fonts.querySelectorAll("[data-mode]").length;
-    const hintWithText = !!card.shadowRoot.querySelector(".gc-font-hint");
+    // Nothing under the gallery (no line on the card).
+    const under = () =>
+      card.shadowRoot.querySelectorAll(".font-section > :not(yc-collection-gallery, .font-section, .gc-section-title)").length;
+    const hintWithText = under();
     const sent = [];
     card.hass = {
       ...card._hass,
@@ -50,7 +68,7 @@ module.exports = async (t) => {
     // The lamp shows a clock: the font only shows with a text.
     card.hass = lamp({ content_mode: "Clock", font: "fat" });
     await card.updateComplete;
-    const hintWithClock = card.shadowRoot.querySelector(".gc-font-hint")?.textContent;
+    const hintWithClock = under();
     // Hidden in the editor: no font selector.
     card.setConfig({ entity: "light.a", style_selector_style: "filled", show_font_selector: false });
     await card.updateComplete;
@@ -63,8 +81,10 @@ module.exports = async (t) => {
     await editor.updateComplete;
     const editorText = editor.shadowRoot.textContent;
     editor.remove();
-    return { items, lit, tiles, hintWithText, sent, shown, hintWithClock, hidden, editorText };
+    return { items, lit, tiles, hintWithText, sent, shown, hintWithClock, hidden, editorText, metaByDefault, fitSwitch };
   }, gradient);
+  assert.deepEqual(result.metaByDefault, [null, null, null], "font selector: no fit line by default");
+  assert.deepEqual(result.fitSwitch, { previews: true, buttons: false }, "editor: Show Fit on Previews, with previews only");
   assert.deepEqual(result.items, [
     { font: "basic", meta: "Fits: 15 of 20 columns" },
     { font: "fat", meta: "Scrolls: 23 columns" },
@@ -72,7 +92,7 @@ module.exports = async (t) => {
   ], "font selector: a tile per font, whether the text fits");
   assert.deepEqual(result.lit, [40, 70, 40], "font selector: the lamp's text in each font");
   assert.equal(result.tiles, 3, "font selector: the tiles are drawn");
-  assert.equal(result.hintWithText, false, "font selector: no hint while the lamp shows text");
+  assert.equal(result.hintWithText, 0, "font selector: no line under it");
   assert.deepEqual(
     result.sent
       .filter(([service]) => service === "set_font")
@@ -81,7 +101,7 @@ module.exports = async (t) => {
     "font selector: a pick is sent",
   );
   assert.equal(result.shown, "fat", "font selector: a pick shows at once");
-  assert.match(result.hintWithClock || "", /displays text/, "font selector: hint without a text");
+  assert.equal(result.hintWithClock, 0, "font selector: no line under it, also without a text");
   assert.equal(result.hidden, 1, "font selector: hidden by show_font_selector");
   assert.match(result.editorText, /Color Mode and Font Selector/, "editor: one selector section");
   assert.match(result.editorText, /Show Fonts/, "editor: the fonts can be hidden");
@@ -110,7 +130,7 @@ module.exports = async (t) => {
     };
     await card.updateComplete;
     const input = card.shadowRoot.querySelector(".gc-text-input");
-    const button = () => card.shadowRoot.querySelector(".gc-text-send");
+    const button = () => card.shadowRoot.querySelector('.text-section button[type="submit"]');
     const before = { value: input.value, disabled: button().disabled };
     input.value = "Hello";
     input.dispatchEvent(new Event("input"));
@@ -137,7 +157,7 @@ module.exports = async (t) => {
       sent: sent.filter(([service]) => service.startsWith("set_")).map(([service, data]) => [service, data.text ?? data.mode]),
       picker: (window.customCards || []).map((entry) => entry.type).filter((type) => /text|gradient/.test(type)),
       oldType: !!customElements.get("yeelight-cube-gradient-card"),
-      stub: customElements.get(tag).getStubConfig(hass).type,
+      stub: customElements.get(tag).getStubConfig(hass),
     };
   }, gradient);
   assert.deepEqual(text.before, { value: "OLD", disabled: true }, "text box: the lamp's text, nothing to send");
@@ -152,7 +172,47 @@ module.exports = async (t) => {
   );
   assert.deepEqual(text.picker, ["yeelight-cube-text-card"], "the card picker offers the Text card");
   assert.equal(text.oldType, true, "dashboards with the former Gradient card keep working");
-  assert.equal(text.stub, "custom:yeelight-cube-text-card");
+  // A new card's config (before any change in the editor; the lamps: the
+  // user's).
+  const { entity, target_entities: targets, ...stub } = text.stub;
+  assert.equal(typeof entity, "string");
+  assert.ok(Array.isArray(targets));
+  assert.deepEqual(stub, {
+    type: "custom:yeelight-cube-text-card",
+    style_selector_style: "preview-grid",
+    selector_shape: "rounded",
+    show_mode_selector: true,
+    show_panel_toggle: true,
+    show_font_selector: true,
+    show_text_input: true,
+    show_alignment: true,
+    show_scroll_style: true,
+    show_scroll_speed: true,
+    show_active_mode_label: false,
+    show_active_font_label: false,
+    rotary_unified_style: "rectangle",
+    show_angle_section: true,
+    angle_value_display: "none",
+    show_angle_slider: false,
+    rotary_size: "100",
+    gallery_background_color: "transparent",
+    wheel_nav_position: "sides",
+    preview_show_titles: false,
+    gallery_pixel_style: "circle",
+    gallery_ignore_black_pixels: true,
+    preview_size: 64,
+    gallery_spacing_mode: "normal",
+    rectangle_shape: "rectangle",
+    show_selector_dot: true,
+    compass_snap_to_coordinates: false,
+    wheel_height: "195",
+    gallery_matrix_box_shadow: false,
+    show_card_background: true,
+    show_search: false,
+    highlight_active_mode: true,
+    text_auto_apply: true,
+    text_controls_hide_idle: true,
+  }, "a new card's config");
 
   // --- Grouped: the two selectors in the shared section layouts ------------
   const grouped = await page.evaluate(async (tag) => {
@@ -171,7 +231,11 @@ module.exports = async (t) => {
     await mount(tag, { entity: "light.a", style_selector_style: "filled" });
     hass = saved;
     const root = card.shadowRoot;
-    const tabs = () => [...root.querySelectorAll('.gc-selectors [role="tab"]')].map((tab) => tab.textContent.trim());
+    // The section tabs (not "Apply to"'s, inside the color modes).
+    const tabs = () =>
+      [...root.querySelectorAll('.gc-selectors [role="tab"]')]
+        .filter((tab) => !tab.closest(".gc-panel-choice"))
+        .map((tab) => tab.textContent.trim());
     const shown = () => ({
       modes: !!root.querySelector(".mode-gallery"),
       fonts: !!root.querySelector(".font-gallery"),
@@ -184,7 +248,7 @@ module.exports = async (t) => {
     const onError = (event) => errors.push(event.message);
     window.addEventListener("error", onError);
     card.hass = { ...card._hass, callService: async (domain, service, data) => panel.push([service, data.full_panel]) };
-    root.querySelector(".gc-selectors .panel-toggle")?.click();
+    root.querySelector('.gc-selectors .gc-panel-choice [data-value="panel"]')?.click();
     await new Promise((resolve) => setTimeout(resolve, 50));
     await card.updateComplete;
     window.removeEventListener("error", onError);
@@ -219,19 +283,19 @@ module.exports = async (t) => {
     const hiddenAll = {
       galleries: root.querySelectorAll("yc-collection-gallery").length,
       group: !!root.querySelector(".gc-selectors"),
-      panel: !!root.querySelector(".panel-toggle"),
+      panel: !!root.querySelector(".gc-panel-choice"),
     };
-    // The color modes hidden: the fonts alone, the panel toggle still there.
+    // The color modes hidden: the fonts alone, without "Apply to" (theirs).
     card.setConfig({ ...card.config, show_selectors: true, show_mode_selector: false });
     await card.updateComplete;
     const fontsAlone = {
       group: !!root.querySelector(".gc-selectors"),
       fonts: !!root.querySelector(".font-gallery"),
-      panel: !!root.querySelector(".panel-toggle"),
+      panel: !!root.querySelector(".gc-panel-choice"),
     };
     return { first, second, sent: sent.filter(([service]) => service === "set_font"), dropdown, buttons, tiles, hiddenAll, fontsAlone };
   }, gradient);
-  assert.deepEqual(grouped.first.panel, { sent: [["set_full_panel", true]], errors: [] }, "grouped: the panel toggle works in the section layout");
+  assert.deepEqual(grouped.first.panel, { sent: [["set_full_panel", true]], errors: [] }, "grouped: \"Apply to\" works in the section layout");
   delete grouped.first.panel;
   assert.deepEqual(grouped.first, { tabs: ["Color mode", "Font"].map((t) => grouped.first.tabs.find((x) => x.includes(t))), modes: true, fonts: false, titled: false }, "grouped: tabs, the color modes first");
   assert.equal(grouped.first.tabs.length, 2);
@@ -240,10 +304,10 @@ module.exports = async (t) => {
   assert.equal(grouped.dropdown, true, "grouped: every shared section layout (a dropdown)");
   assert.equal(grouped.buttons, false, "one layout: buttons for the color modes, buttons for the fonts");
   assert.equal(grouped.tiles, true, "one layout: a preview list for both");
-  assert.deepEqual(grouped.hiddenAll, { galleries: 0, group: false, panel: true }, "show_selectors: both hidden, the panel toggle stays");
-  assert.deepEqual(grouped.fontsAlone, { group: false, fonts: true, panel: true }, "the color modes hidden: the fonts alone");
+  assert.deepEqual(grouped.hiddenAll, { galleries: 0, group: false, panel: false }, "show_selectors: both hidden, and \"Apply to\" with the color modes");
+  assert.deepEqual(grouped.fontsAlone, { group: false, fonts: true, panel: false }, "the color modes hidden: the fonts alone, no \"Apply to\"");
 
-  // --- Side by side: the fonts as wide as the color modes; both chips ------
+  // --- One under the other: the fonts as wide as the color modes; both chips
   const side = await page.evaluate(async (tag) => {
     const light = hass.states["light.a"];
     const I = [0, 20, 40, 60, 80];
@@ -259,7 +323,7 @@ module.exports = async (t) => {
     await mount(tag, {
       entity: "light.a",
       style_selector_style: "preview-album",
-      selectors_layout: "side",
+      selectors_layout: "compact",
       show_search: true,
       show_active_mode_label: true,
       item_labels: { basic: "Plain" },
@@ -270,12 +334,13 @@ module.exports = async (t) => {
     const width = (selector) => Math.round(root.querySelector(selector).getBoundingClientRect().width);
     return {
       galleries: [width(".mode-gallery"), width(".font-gallery")],
-      search: [width(".mode-gallery .yc-gallery-tools input"), width(".font-gallery .yc-gallery-tools input")],
-      chips: [...root.querySelectorAll(".gc-active-mode-row .gc-aml-text")].map((chip) => chip.textContent.trim()),
+      // No search in the Text card's lists (a few items each).
+      search: root.querySelectorAll(".yc-gallery-tools input").length,
+      chips: [...root.querySelectorAll(".yc-active-labels .yc-active-label-text")].map((chip) => chip.textContent.trim()),
     };
   }, gradient);
-  assert.equal(side.galleries[0], side.galleries[1], "side by side: the fonts as wide as the color modes");
-  assert.equal(side.search[0], side.search[1], "side by side: the same search field");
+  assert.equal(side.galleries[0], side.galleries[1], "compact: the fonts as wide as the color modes");
+  assert.equal(side.search, 0, "no search field, also when set");
   assert.deepEqual(side.chips, ["Solid Color", "Plain"], "the active mode and font chips (renamed)");
 
   // --- A tab switched away and back keeps its gallery's page -------------
@@ -337,40 +402,40 @@ module.exports = async (t) => {
     await mount(tag, { entity: "light.a", style_selector_style: "filled" });
     hass = saved;
     const root = card.shadowRoot;
-    const tabs = () => [...root.querySelectorAll(".gc-scroll-row [role=tab]")];
+    const tabs = () => [...root.querySelectorAll('[data-text-setting="scroll"] [role=tab]')];
     const state = () => ({
       active: tabs().find((tab) => tab.getAttribute("aria-selected") === "true")?.dataset.tab,
       icons: tabs().filter((tab) => tab.querySelector("svg")).length,
-      note: root.querySelector(".gc-scroll-row .gc-scroll-hint")?.textContent ?? null,
+      note: root.querySelector('[data-text-setting] .gc-scroll-hint, [data-text-setting] .hint')?.textContent ?? null,
     });
     const wide = state();
     const sent = [];
     card.hass = { ...lamp({ custom_text: "I".repeat(15) }), callService: async (domain, service, data) => sent.push([service, data.style]) };
-    tabs().find((tab) => tab.dataset.tab === "loop_after_exit").click();
+    tabs().find((tab) => tab.dataset.tab === "reenter").click();
     await card.updateComplete;
     const picked = state().active;
-    // A text that fits: dimmed, with a line; hidden with "when it scrolls".
-    card.hass = lamp({ custom_text: "II", scroll_style: "loop_after_exit" });
+    // A text that fits: dimmed, no line; hidden with "when it scrolls".
+    card.hass = lamp({ custom_text: "II", scroll_style: "reenter" });
     await card.updateComplete;
     const fits = state();
     card.setConfig({ ...card.config, scroll_style_visibility: "scrolling" });
     await card.updateComplete;
     const hiddenWhenFits = tabs().length;
-    // Icons only: the labels stay named.
+    // Icons only (the former scroll_style_content: now all the text controls'): the labels stay named.
     card.setConfig({ ...card.config, scroll_style_visibility: "always", scroll_style_content: "icon" });
     await card.updateComplete;
     const iconsOnly = {
-      bar: !!root.querySelector(".gc-scroll-row .yc-tabs-icons-only"),
+      bar: !!root.querySelector('[data-text-setting="scroll"] .yc-tabs-icons-only'),
       names: tabs().map((tab) => tab.getAttribute("title")),
     };
     return { wide, sent: sent.filter(([service]) => service === "set_scroll_style"), picked, fits, hiddenWhenFits, iconsOnly };
   }, gradient);
-  assert.deepEqual(scroll.wide, { active: "bounce", icons: 3, note: null }, "scroll style: the lamp's, three icons, no note while it scrolls");
-  assert.deepEqual(scroll.sent, [["set_scroll_style", "loop_after_exit"]], "scroll style: a pick is sent");
-  assert.equal(scroll.picked, "loop_after_exit", "scroll style: a pick shows at once");
-  assert.equal(scroll.fits.active, "loop_after_exit");
-  assert.match(scroll.fits.note, /does not scroll/, "scroll style: a text that fits says so");
+  assert.deepEqual(scroll.wide, { active: "bounce", icons: 4, note: null }, "scroll style: the lamp's, Off and three styles with icons, no note while it scrolls");
+  assert.deepEqual(scroll.sent, [["set_scroll_style", "reenter"]], "scroll style: a pick is sent");
+  assert.equal(scroll.picked, "reenter", "scroll style: a pick shows at once");
+  assert.equal(scroll.fits.active, "reenter");
+  assert.equal(scroll.fits.note, null, "scroll style: no line under it while the text fits");
   assert.equal(scroll.hiddenWhenFits, 0, "scroll style: hidden while it fits, when set so");
   assert.equal(scroll.iconsOnly.bar, true, "scroll style: icons only");
-  assert.equal(scroll.iconsOnly.names.length, 3);
+  assert.equal(scroll.iconsOnly.names.length, 4);
 };

@@ -7,9 +7,11 @@
  *   renderSectionLayoutSettings({
  *     config,
  *     set: (key, value) => …,          // store one option
- *     keys: { layout, style, border, width, zoom, radius,
+ *     keys: { layout, style, border, width, zoom, radius,  // no border:
+ *                                                        // no Section Border
  *             buttonShape, wrap, overlay, tabIcons, headers },
- *     defaults: { layout, border, tabIcons, headers },
+ *     defaults: { layout, border, tabIcons, headers,
+ *                 layouts },           // the layouts offered (default: all)
  *     styled: ["grouped", …],          // layouts the style shows in
  *     extra,                           // the card's own rows
  *   })
@@ -58,7 +60,12 @@ export function renderSectionLayoutSettings({
   styled = ["grouped"],
   extra = nothing,
 }) {
-  const layout = config[keys.layout] || defaults.layout;
+  const choices = defaults.layouts
+    ? LAYOUT_CHOICES.filter((choice) => defaults.layouts.includes(choice.value))
+    : LAYOUT_CHOICES;
+  const layout = choices.some((choice) => choice.value === config[keys.layout])
+    ? config[keys.layout]
+    : defaults.layout;
   const radius = (fallback) =>
     createSliderRow(
       "Card Roundness",
@@ -98,13 +105,13 @@ export function renderSectionLayoutSettings({
       onWrapChange: (event) => set(keys.wrap, event.target.checked),
       extra: radius(12),
     }),
-    tabs: toggle("Tab icons", keys.tabIcons, defaults.tabIcons),
-    "preview-hover": toggle("Open as overlay", keys.overlay, false),
-    compact: toggle("Section titles", keys.headers, defaults.headers),
+    tabs: toggle("Tab Icons", keys.tabIcons, defaults.tabIcons),
+    "preview-hover": toggle("Open as Overlay", keys.overlay, false),
+    compact: toggle("Section Titles", keys.headers, defaults.headers),
   }[layout];
   const shown = LAYOUT_CHOICES.find((choice) => choice.value === layout);
   return html`
-    ${buttons("Layout", keys.layout, LAYOUT_CHOICES, layout, set)}
+    ${buttons("Layout", keys.layout, choices, layout, set)}
     ${options ? renderSettingsBox(`${shown.label} Settings`, options) : nothing}
     ${styled.includes(layout)
       ? buttons(
@@ -119,7 +126,8 @@ export function renderSectionLayoutSettings({
           set,
         )
       : nothing}
-    ${buttons(
+    ${keys.border
+      ? buttons(
           "Section Border",
           keys.border,
           [
@@ -129,7 +137,8 @@ export function renderSectionLayoutSettings({
           ],
           config[keys.border] || defaults.border,
           set,
-        )}
+        )
+      : nothing}
     ${extra}
   `;
 }

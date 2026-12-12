@@ -322,7 +322,8 @@ module.exports = async (t) => {
 
   // --- Orientation: Lamp Preview and Native (inside the mode controls) -----
   await page.evaluate(
-    (tag) => mount(tag, { entity: "light.a", show_device_orientation: true }),
+    // The arrows' Original look (the default, tabs: 33-choice-groups.cjs).
+    (tag) => mount(tag, { entity: "light.a", show_device_orientation: true, orientation_buttons_style: "original" }),
     lamp,
   );
   await page.locator(`${lamp} .orient-btn[data-value="down"]`).click();
@@ -337,6 +338,7 @@ module.exports = async (t) => {
         mount(tag, {
           entity: "light.a",
           show_device_orientation: true,
+          orientation_buttons_style: "original",
           show_actions: true,
         }),
       tag,

@@ -257,7 +257,7 @@ module.exports = async (t) => {
     };
   });
   await paletteCard({});
-  assert.match((await paletteView()).empty, /No palettes found/);
+  assert.match((await paletteView()).empty, /No palettes yet\./);
   await page.evaluate(() => {
     hass.states = { ...hass.states, "sensor.pal": window.savedPalettes };
   });

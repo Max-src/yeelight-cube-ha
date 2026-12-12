@@ -10,7 +10,6 @@ import {
 import { exportImportButtonStyles } from "./action-button-utils.js";
 import { carouselStyles } from "./carousel-utils.js";
 import { collectionGalleryStyles } from "./collection-gallery.js";
-import { tabBarStyles } from "./tab-bar.js";
 import { sectionLayoutStyles } from "./section-layouts.js";
 
 export const drawCardStyles = css`
@@ -40,7 +39,6 @@ export const drawCardStyles = css`
 
   /* The pixel-art gallery: the shared gallery (collection-gallery.js). */
   ${unsafeCSS(collectionGalleryStyles)}
-  ${unsafeCSS(tabBarStyles)}
   /* The color sections' layouts (section-layouts.js). */
   ${unsafeCSS(sectionLayoutStyles)}
 

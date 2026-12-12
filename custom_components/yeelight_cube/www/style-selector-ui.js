@@ -1,7 +1,10 @@
 import { html } from "./lib/lit-all.js";
 import { createButtonGroup } from "./button-group-utils.js";
+import { renderChoiceGroupSettings } from "./action-button-ui.js";
+import { GALLERY_TOOLS_KEYS } from "./action-button-utils.js";
 import { createToggleRow, createSliderRow } from "./form-row-utils.js";
 import {
+  renderFold,
   renderSettingsBox,
   renderSelectorShapeRows,
   renderDeleteButtonSettings,
@@ -77,6 +80,11 @@ const PREVIEW_STYLE_CHOICES = [
  * @param {Object} [options.memory] - an object the editor keeps: switching
  *   Selector Type back restores the style last picked in that family
  * @param {number} [options.defaultSize] - the card's preview_size default
+ * @param {*} [options.toolRows] - the card's own rows for the gallery's top
+ *   row (its filter and sort toggles), right after Text Search, as on the
+ *   card
+ * @param {boolean} [options.toolsStyle] - one of those tools is shown: their
+ *   look (Gallery Tools Style: tabs or a button style) under them
  * @param {Function} [options.renderAppearance] - (config, onChange) => the
  *   card's appearance rows (previews and Original only); default: the
  *   matrix rows. Cards whose items are not matrices (palettes) render
@@ -96,6 +104,11 @@ export function renderStyleSelectorSettings(
     manage = "",
     defaultSize = 55,
     renderAppearance = renderGalleryMatrixSettings,
+    toolRows = "",
+    toolsStyle = false,
+    // false: no Text Search or Order (a card with a few items: its own
+    // order, nothing to search).
+    tools = true,
   } = {},
 ) {
   const style = gallerySelectorStyle(config);
@@ -107,6 +120,17 @@ export function renderStyleSelectorSettings(
       (event) => onChange("preview_size", Number(event.target.value)),
       "%",
     );
+  // The items' shape (and the navigation buttons' with arrows).
+  const shapeRows = () =>
+    style !== "original"
+      ? renderSelectorShapeRows(config, onChange, {
+          showButtonShape: [
+            "preview-carousel",
+            "preview-wheel",
+            "preview-album",
+          ].includes(style),
+        })
+      : "";
   const textChoices = allowChips
     ? [...TEXT_STYLE_CHOICES, CHIPS_CHOICE]
     : TEXT_STYLE_CHOICES;
@@ -128,12 +152,20 @@ export function renderStyleSelectorSettings(
     memory[family] = value;
     onChange("style_selector_style", value);
   };
-  return html`${createToggleRow(
+  const toolsRows = html`${toolRows}${toolsStyle
+    ? renderSettingsBox(
+        "Gallery Tools Style",
+        renderChoiceGroupSettings(config, onChange, GALLERY_TOOLS_KEYS),
+      )
+    : ""}`;
+  return html`${tools
+      ? html`${createToggleRow(
       "Text Search",
       "show_search",
       config.show_search !== false,
       (event) => onChange("show_search", event.target.checked),
     )}
+    ${toolsRows}
     <div class="form-row">
       <label>Order</label>
       ${createButtonGroup(
@@ -144,7 +176,8 @@ export function renderStyleSelectorSettings(
         config.gallery_sort === "name" ? "name" : "manual",
         (event) => onChange("gallery_sort", event.currentTarget.dataset.value),
       )}
-    </div>
+    </div>`
+      : toolsRows}
     <div class="form-row">
       <label>Selector Type</label>
       ${createButtonGroup(
@@ -295,7 +328,12 @@ export function renderStyleSelectorSettings(
               config.preview_show_titles !== false,
               (event) => onChange("preview_show_titles", event.target.checked),
             )}
-            ${sizeRow()}${renderAppearance(config, onChange)}
+            ${sizeRow()}
+            ${renderFold("Appearance", html`
+              ${renderAppearance(config, onChange)}
+              ${shapeRows()}
+              ${renderItemBorderRow(config, onChange)}
+            `)}
           `}
     ${manage
       ? renderSettingsBox(
@@ -314,16 +352,8 @@ export function renderStyleSelectorSettings(
           `,
         )
       : ""}
-    ${style !== "original"
-      ? renderSelectorShapeRows(config, onChange, {
-          showButtonShape: [
-            "preview-carousel",
-            "preview-wheel",
-            "preview-album",
-          ].includes(style),
-        })
-      : ""}
-    ${family !== "text" ? renderItemBorderRow(config, onChange) : ""}`;
+    ${family === "text" ? renderFold("Appearance", shapeRows()) : ""}
+`;
 }
 
 // A border around every item (item_card_border): never, only with a dark
@@ -445,11 +475,10 @@ function renderOriginalSelectorSettings(
         )}
       `,
     )}
-    ${renderSettingsBox(
-      "Gallery Appearance",
-      html`
-        ${sizeRow()}${renderAppearance(config, onChange)}
-      `,
-    )}
+    ${sizeRow()}
+    ${renderFold("Appearance", html`
+      ${renderAppearance(config, onChange)}
+      ${renderItemBorderRow(config, onChange)}
+    `)}
   `;
 }

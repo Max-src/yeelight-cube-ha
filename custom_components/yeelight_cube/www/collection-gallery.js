@@ -143,7 +143,8 @@ import { isActivationKey } from "./card-shell.js";
 import { defineOnce } from "./card-registration.js";
 import { isDarkTheme } from "./color-utils.js";
 import { actionButtonStyles } from "./action-button-utils.js";
-import { renderActionButtonGroup } from "./action-button-ui.js";
+import { renderChoiceGroup } from "./action-button-ui.js";
+import { galleryToolsOptions } from "./action-button-utils.js";
 import { itemLabel, itemMatchesQuery, sortGalleryItems } from "./card-config.js";
 
 // Class prefix of the album markup (album-view-coverflow.js).
@@ -304,6 +305,12 @@ export const collectionGalleryStyles = `
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 4px;
+  }
+  /* As tabs: as wide as their icons too. */
+  .yc-gallery-tools > .yc-tabs {
+    width: auto;
+    max-width: 100%;
+    flex: 0 1 auto;
   }
   .yc-gallery-tools > .shared-button-group .shared-action-button {
     flex: 0 0 auto;
@@ -601,13 +608,12 @@ class YcCollectionGallery extends LitElement {
             }}
           />`
             : ""}${filter
-            ? renderActionButtonGroup(
+            ? renderChoiceGroup(
                 {
+                  ...galleryToolsOptions(this.config),
                   label: filter.label,
                   items: filter.choices,
                   value: filter.value,
-                  buttonStyle: this.config.buttons_style || "modern",
-                  contentMode: "icon",
                 },
                 (value) => {
                   this.page = 0;
@@ -618,13 +624,12 @@ class YcCollectionGallery extends LitElement {
                 },
               )
             : ""}${sort
-            ? renderActionButtonGroup(
+            ? renderChoiceGroup(
                 {
+                  ...galleryToolsOptions(this.config),
                   label: sort.label,
                   items: sort.choices,
                   value: sort.value,
-                  buttonStyle: this.config.buttons_style || "modern",
-                  contentMode: "icon",
                 },
                 (value) => {
                   this.page = 0;

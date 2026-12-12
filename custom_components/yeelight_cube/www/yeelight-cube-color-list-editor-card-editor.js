@@ -60,9 +60,9 @@ class YeelightCubeColorListEditorCardEditor extends YeelightEditorMixin(LitEleme
             })}
         `)}
 
-        ${this._section("colorlist", "Color List Settings", html`
+        ${this._section("colorlist", "Color List", html`
             ${createToggleRow(
-              "Show Color Section",
+              "Show Colors",
               "show_color_section",
               cfg.show_color_section !== false,
               (e) => {
@@ -70,7 +70,7 @@ class YeelightCubeColorListEditorCardEditor extends YeelightEditorMixin(LitEleme
               },
             )}
             ${createToggleRow(
-              "Enable Color Picker",
+              "Show Color Picker",
               "enable_color_picker",
               cfg.enable_color_picker !== false,
               (e) => {
@@ -234,7 +234,7 @@ class YeelightCubeColorListEditorCardEditor extends YeelightEditorMixin(LitEleme
         `)}
 
         <!-- Add/Shuffle/Save Actions Section -->
-        ${this._section("actions", "Add/Shuffle/Save Actions", html`
+        ${this._section("actions", "Actions", html`
             ${createToggleRow(
               "Show Add Color Button",
               "show_add_color_button",
@@ -244,7 +244,7 @@ class YeelightCubeColorListEditorCardEditor extends YeelightEditorMixin(LitEleme
               },
             )}
             ${createToggleRow(
-              "Show Randomize Button",
+              "Show Shuffle Button",
               "show_randomize_button",
               cfg.show_randomize_button !== false,
               (e) => {

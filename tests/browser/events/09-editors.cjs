@@ -214,10 +214,10 @@ module.exports = async (t) => {
       },
       "collection",
     ),
-    // The shared album at the palette's default Size (50%) and its former
+    // The shared album at the palette's default Size (55%, as the other cards) and its former
     // 16 px card roundness (custom item radius).
     {
-      width: "218px",
+      width: "240px",
       radius: "16px",
       padding: "28px 14px",
       perspective: "1200px",

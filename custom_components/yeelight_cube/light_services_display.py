@@ -15,7 +15,11 @@ from homeassistant.helpers import config_validation as cv  # type: ignore
 from .color_utils import hex_to_rgb
 from .const import (
     DEVICE_ORIENTATIONS,
+    LEGACY_SCROLL_STYLES,
     SCROLL_STYLES,
+    scroll_style_name,
+    SCROLL_INTERVAL_MAX,
+    SCROLL_INTERVAL_MIN,
     MODE_CLOCK,
     MODE_NATIVE_EFFECT,
     DOMAIN,
@@ -32,6 +36,7 @@ from .light_services_common import (
     BYPASS_LOCK_FIELD,
     LAMP_TARGET_FIELDS,
     COLOR_LIST_SCHEMA,
+    RGB_SCHEMA,
     require_admin,
     _resolve_entity,
     _resolve_entities,
@@ -46,29 +51,12 @@ def async_register_display_services(hass: HomeAssistant) -> None:
     run_on_lamps = make_lamp_runner(hass)
 
     async def handle_preview_gradient_modes(service_call):
-        """Generate full preview matrices (5 rows, the lamp's frame width:
-        device_profile.width) for all gradient modes using entity's current state."""
-
+        """Every text mode's and every font's frame (5 rows, the lamp's frame
+        width: device_profile.width) from the lamp's current state, fired
+        as a yeelight_cube_gradient_preview_response event (the cards follow
+        the yeelight_cube/text_previews subscription instead)."""
         target_entity = _resolve_entity(service_call, "PREVIEW_GRADIENT_MODES")
-        
-        # Every text mode's preview from the lamp's actual state.
-        previews = target_entity.gradient_previews()
-
-        # Fire event with preview data
-        hass.bus.async_fire(
-            f"{DOMAIN}_gradient_preview_response",
-            {
-                "entity_id": target_entity.entity_id,
-                "previews": previews,
-                "rows": 5,
-                "cols": target_entity.frame_width,
-                # The font selector's tiles, drawn the same way.
-                "font_previews": target_entity.font_previews(),
-                **target_entity.preview_details(),
-            }
-        )
-        
-        return previews
+        hass.bus.async_fire(f"{DOMAIN}_gradient_preview_response", target_entity.text_previews_payload())
 
     hass.services.async_register(
         DOMAIN,
@@ -201,9 +189,33 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         "set_scroll_style",
         handle_set_scroll_style,
         schema=vol.Schema({
-            vol.Required("style"): vol.In(list(SCROLL_STYLES)),
+            # An earlier name of a style is taken too (const.LEGACY_SCROLL_STYLES).
+            vol.Required("style"): vol.All(vol.In([*SCROLL_STYLES, *LEGACY_SCROLL_STYLES]), scroll_style_name),
             **LAMP_TARGET_FIELDS,
         })
+    )
+
+    async def handle_set_scroll(service_call):
+        enabled = service_call.data.get("enabled")
+        interval = service_call.data.get("interval")
+        targets = _resolve_entities(service_call, "SET_SCROLL")
+
+        await asyncio.gather(*(target.async_set_scroll(enabled, interval) for target in targets))
+
+    hass.services.async_register(
+        DOMAIN,
+        "set_scroll",
+        handle_set_scroll,
+        schema=vol.All(
+            vol.Schema({
+                vol.Optional("enabled"): cv.boolean,
+                vol.Optional("interval"): vol.All(
+                    vol.Coerce(float), vol.Range(min=SCROLL_INTERVAL_MIN, max=SCROLL_INTERVAL_MAX)
+                ),
+                **LAMP_TARGET_FIELDS,
+            }),
+            cv.has_at_least_one_key("enabled", "interval"),
+        ),
     )
 
     async def handle_set_alignment(service_call):
@@ -309,6 +321,25 @@ def async_register_display_services(hass: HomeAssistant) -> None:
             vol.Required("text_colors", description="Array of RGB color arrays, e.g. [[255,0,0], [0,255,0]] for red to green gradient"): COLOR_LIST_SCHEMA,
             **LAMP_TARGET_FIELDS,
             vol.Optional("save_as_palette", default=False, description="Save these colors as a palette for later use"): bool,
+        })
+    )
+
+    async def handle_set_background_color(service_call):
+        color = service_call.data["color"]
+        targets = _resolve_entities(service_call, "SET_BACKGROUND_COLOR")
+
+        async def _apply_one(target_entity):
+            await target_entity.async_set_background_color(color)
+
+        run_on_lamps("SET_BACKGROUND_COLOR", targets, _apply_one)
+
+    hass.services.async_register(
+        DOMAIN,
+        "set_background_color",
+        handle_set_background_color,
+        schema=vol.Schema({
+            vol.Required("color"): RGB_SCHEMA,
+            **LAMP_TARGET_FIELDS,
         })
     )
 

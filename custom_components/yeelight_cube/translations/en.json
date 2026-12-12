@@ -722,6 +722,16 @@
                 }
             }
         },
+        "set_background_color": {
+            "name": "Set Background Color",
+            "description": "The color around the text, behind the letters (black by default).",
+            "fields": {
+                "color": {
+                    "name": "Color",
+                    "description": "An RGB color, e.g. [0, 0, 40] for a dark blue"
+                }
+            }
+        },
         "apply_custom_pixels": {
             "name": "Apply Custom Pixels",
             "description": "Display a pixel art frame on the matrix. Positions run left-to-right then bottom-to-top (row * width + column: 0-99 on the 20x5 matrix); missing positions stay black.",
@@ -1164,7 +1174,21 @@
             "fields": {
                 "style": {
                     "name": "Style",
-                    "description": "bounce: back and forth; loop: right to left, the text repeated after a short gap like a news ticker; loop_after_exit: right to left, coming back from the right edge once it has left"
+                    "description": "bounce: back and forth; loop: right to left, the text repeated after a short gap like a news ticker; reenter: right to left, the text coming back in from the right edge once it has left (loop_after_exit, its earlier name, is still taken)"
+                }
+            }
+        },
+        "set_scroll": {
+            "name": "Set Text Scrolling",
+            "description": "Whether a text wider than the lamp scrolls, and how fast. Either or both.",
+            "fields": {
+                "enabled": {
+                    "name": "Enabled",
+                    "description": "Scroll a text wider than the lamp (off, it stays where it is)"
+                },
+                "interval": {
+                    "name": "Interval",
+                    "description": "Seconds per scroll step (0.05 to 2; smaller is faster)"
                 }
             }
         },

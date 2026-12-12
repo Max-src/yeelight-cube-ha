@@ -30,7 +30,7 @@ export const PixelArtActionsMixin = (Base) => class extends Base {
   }
 
   // A saved pixel art picked in the gallery: loaded, and sent to the lamp
-  // with "Apply to lamp automatically" (named, so the lamp's Pixel Art
+  // with "Apply to Lamp Automatically" (named, so the lamp's Pixel Art
   // select shows it).
   async _handlePixelArtCanvasClick(idx, autoApplyToLamp) {
     return this._pickPixelArt(

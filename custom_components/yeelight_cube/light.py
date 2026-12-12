@@ -215,6 +215,7 @@ class YeelightCubeLight(
         "external_display",
         "mount_profile",
         "button_effects",
+        "text_scrolls",
     })
 
     @property

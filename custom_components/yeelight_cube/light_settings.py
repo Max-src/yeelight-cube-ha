@@ -21,6 +21,7 @@ from .const import (
     ORIENTATION_NORMAL,
     POWER_ON_STATES,
     SCROLL_STYLES,
+    scroll_style_name,
 )
 from .effect_catalog import (
     clock_style_colors,
@@ -203,7 +204,9 @@ class SettingsMixin:
     async def async_set_scroll_style(self, style: str) -> None:
         """How a text wider than the matrix scrolls (const.SCROLL_STYLES):
         back and forth, or a loop. A text scrolling starts again from its
-        beginning in the new style."""
+        beginning in the new style (an earlier name of a style is taken:
+        const.LEGACY_SCROLL_STYLES)."""
+        style = scroll_style_name(style)
         if style not in SCROLL_STYLES:
             raise ValueError(f"Unsupported scroll style: {style}")
         if style == self._scroll_style:

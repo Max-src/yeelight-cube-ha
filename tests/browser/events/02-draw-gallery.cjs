@@ -12,7 +12,7 @@ module.exports = async (t) => {
         pixelart_sensor: "sensor.pixel",
         pixel_art_gallery_mode: "gallery",
         pixel_art_allow_rename: true,
-        pixel_art_auto_apply_to_lamp: true,
+        pixel_art_auto_apply: true,
       }),
     draw,
   );
@@ -259,7 +259,8 @@ module.exports = async (t) => {
         [...sections.querySelectorAll("yc-collection-gallery .gallery-item[data-mode]")].map(
           (node) => node.dataset.mode,
         );
-      const tabs = () => [...sections.querySelectorAll('[role="tab"]')];
+      // The sections' tabs (not a gallery's filter, also tabs).
+      const tabs = () => [...sections.querySelectorAll('[role="tab"]')].filter((tab) => !tab.closest(".yc-gallery-tools"));
       const labels = tabs().map((tab) => tab.textContent.trim());
       const all = modes();
       tabs()[2].click(); // Nature

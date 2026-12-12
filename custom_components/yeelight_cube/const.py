@@ -87,18 +87,30 @@ TEXT_RENDER_MODES = tuple(m for m in MATRIX_DISPLAY_MODES if m != "Custom Draw")
 
 # How a text wider than the matrix scrolls (the Text scroll: Style select):
 # back and forth; always right to left with the text repeated after a gap
-# of SCROLL_LOOP_GAP columns, like a news ticker; or always right to left,
-# the text coming back from the right edge once its last letter has left.
+# of SCROLL_LOOP_GAP columns, like a news ticker; or re-entering: always
+# right to left, the text coming back in from the right edge once its last
+# letter has left.
 SCROLL_BOUNCE = "bounce"
 SCROLL_LOOP = "loop"
-SCROLL_LOOP_AFTER_EXIT = "loop_after_exit"
+SCROLL_REENTER = "reenter"
 SCROLL_STYLES = {
     SCROLL_BOUNCE: "Bounce",
     SCROLL_LOOP: "Loop",
-    SCROLL_LOOP_AFTER_EXIT: "Loop after exit",
+    SCROLL_REENTER: "Re-enter",
 }
+# Earlier names of the scroll styles, still taken (actions, saved states).
+LEGACY_SCROLL_STYLES = {"loop_after_exit": SCROLL_REENTER}
+
+
+def scroll_style_name(style: str) -> str:
+    """A scroll style by its name now (an earlier one's too)."""
+    return LEGACY_SCROLL_STYLES.get(style, style)
 DEFAULT_SCROLL_STYLE = SCROLL_BOUNCE
 SCROLL_LOOP_GAP = 3
+# Seconds per scroll step: the Text scroll: Interval number and set_scroll.
+SCROLL_INTERVAL_MIN = 0.05
+SCROLL_INTERVAL_MAX = 2.0
+SCROLL_INTERVAL_DEFAULT = 0.2
 
 # Legacy 2-way content flip (kept for saved-state migration and the matrix/pixel
 # 180° flip). The 4-way DEVICE_ORIENTATIONS map onto these two values.

@@ -11,27 +11,30 @@ import { html } from "./lib/lit-all.js";
 import "./collection-gallery.js";
 import { previewContext } from "./preview-context.js";
 import { frameWidth } from "./matrix-view.js";
+import { selectorsShown } from "./font-selector.js";
 
 // Short button labels (filled, chips) of the modes.
-const MODE_LABELS = {
+// Each mode's short name on its button or tile (what it colors), its full
+// name in the tooltip and the active label.
+export const MODE_LABELS = Object.freeze({
   "Solid Color": "Solid",
-  "Letter Gradient": "Letter Grad",
-  "Column Gradient": "Column Grad",
-  "Row Gradient": "Row Grad",
-  "Angle Gradient": "Angle Grad",
-  "Radial Gradient": "Radial Grad",
-  "Letter Vertical Gradient": "Letter Vert",
+  "Letter Gradient": "Per Letter",
+  "Column Gradient": "Columns",
+  "Row Gradient": "Rows",
+  "Angle Gradient": "Angle",
+  "Radial Gradient": "Radial",
+  "Letter Vertical Gradient": "Letter Columns",
   "Letter Angle Gradient": "Letter Angle",
   "Random Colors": "Random",
   "Repeating Colors": "Repeating",
-};
+});
 
 export const ModeSelectorMixin = (Base) => class extends Base {
   /** The shared gallery, declared like on the Clock and Native cards. */
   _galleryTemplate() {
     return html`<yc-collection-gallery
       class="mode-gallery"
-      .config=${this.config}
+      .config=${this._listConfig()}
       .memory=${this._galleryMemory("modes")}
       .items=${this._galleryItems()}
       .active=${this._getCurrentMode()}
@@ -45,7 +48,8 @@ export const ModeSelectorMixin = (Base) => class extends Base {
    * Hand the gallery its current items and active mode at once, without
    * rendering the card: new previews (they arrive in the shared store, not
    * in the card's state) and an angle being dragged (`angle`: the chip
-   * swatches follow it live while the card's renders wait).
+   * swatches follow it live while the card's renders wait). Returns
+   * whether the gallery is drawn (false: not yet, or not shown).
    */
   _refreshGallery(angle) {
     // The modes' gallery (the font selector has its own); grouped as
@@ -55,10 +59,11 @@ export const ModeSelectorMixin = (Base) => class extends Base {
     const gallery =
       root?.querySelector(selector) ??
       root?.querySelector("yc-preview-hover")?.shadowRoot?.querySelector(selector);
-    if (!gallery) return;
-    gallery.config = this.config;
+    if (!gallery) return false;
+    gallery.config = this._listConfig();
     gallery.items = this._galleryItems(angle);
     gallery.active = this._getCurrentMode();
+    return true;
   }
 
   /**
@@ -71,7 +76,7 @@ export const ModeSelectorMixin = (Base) => class extends Base {
     const item = (mode) => ({
       dataMode: mode,
       name: mode,
-      title: mode.replace(" Gradient", ""),
+      title: MODE_LABELS[mode] || mode,
       label: MODE_LABELS[mode] || mode,
     });
     const style = this._getModeSelectorStyle();
@@ -128,6 +133,18 @@ export const ModeSelectorMixin = (Base) => class extends Base {
     if (!(cache.data && Date.now() - cache.timestamp < 5000)) this._loadPreviews();
   }
 
+  /**
+   * Previews asked for, unless they were since `since` (ms): a request
+   * reads the lamp's state when it is answered, so a later one already
+   * shows that change.
+   */
+  _loadPreviewsUnlessAskedSince(since) {
+    if ((this._previewsAskedAt || 0) >= since) return;
+    this._loadPreviews().catch((err) =>
+      console.error("[Gradient Card] Error reloading previews:", err),
+    );
+  }
+
   async _loadPreviews() {
     if (!this.isConnected) return;
     // Preview data is only needed when the mode selector uses a preview style.
@@ -144,6 +161,7 @@ export const ModeSelectorMixin = (Base) => class extends Base {
     const context = this._previewContext;
 
     try {
+      this._previewsAskedAt = Date.now();
       await gradientPreviewStore(this._hass.connection).request(
         this._hass,
         entityId,
@@ -209,6 +227,7 @@ export const ModeSelectorMixin = (Base) => class extends Base {
     if (!this._isPreviewSelectorActive()) return;
 
     this._previewEventListenerRegistered = true;
+    this._previewsPainted = false;
     // The lamp whose previews it follows (another one: subscribed again,
     // _hassReceived).
     this._previewEventsEntity = this._primaryEntity();
@@ -218,13 +237,30 @@ export const ModeSelectorMixin = (Base) => class extends Base {
     ).subscribe(this._primaryEntity(), () => {
       if (!this.isConnected) return;
 
-      // New previews: the gallery repaints them in place; the font tiles
-      // with the card.
+      // New previews: each gallery repaints them in place (a gallery not
+      // shown, another tab: its render reads them). The first ones can
+      // come as the card subscribes, before its galleries are drawn: the
+      // card renders with them.
       this._refreshGallery();
-      if (this._fontTilesShown?.()) this._renderCard();
+      this._refreshFontGallery?.();
+      if (!this._previewsPainted) {
+        this._previewsPainted = true;
+        this._renderCard();
+      }
       // The matrix angle control can show the text from the same previews.
       if (this.config?.matrix_rotary_text_preview === true) this._renderCard();
-    });
+    }, this._previewNeeds());
+  }
+
+  /** What this card shows of the previews: the modes' tiles (or the text
+   * on the matrix angle control), the fonts' tiles. */
+  _previewNeeds() {
+    const modes =
+      (selectorsShown(this.config) &&
+        this.config?.show_mode_selector !== false &&
+        PREVIEW_SELECTOR_STYLES.includes(this._getModeSelectorStyle())) ||
+      this.config?.matrix_rotary_text_preview === true;
+    return { modes, fonts: this._fontTilesShown?.() === true };
   }
 
   getModeGradientColors(mode, textColors, currentAngle) {

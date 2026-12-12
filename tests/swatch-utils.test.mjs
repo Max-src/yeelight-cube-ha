@@ -167,14 +167,31 @@ test("older Gradient options arrive in today's names, for the card and its edito
     preview_display_mode: "wheel",
     show_color_mode_selector: false,
     panel_toggle_style: "segmented",
+    panel_toggle_shape: "round",
+    text_controls_style: "pill",
+    scroll_style_content: "icon",
+    text_button_style: "outline",
   }, "gradient");
   assert.equal(config.rotary_unified_style, "rectangle");
   assert.equal(config.rectangle_shape, "square");
   assert.equal(config.compass_labels_mode, "none");
   assert.equal(config.style_selector_style, "preview-wheel");
   assert.equal(config.show_panel_toggle, false);
-  assert.equal(config.panel_toggle_style, "tabs");
-  for (const old of ["compass_show_labels", "preview_display_mode", "show_color_mode_selector"])
+  assert.equal(config.panel_buttons_style, "tabs");
+  // One key pattern for a control's look (<area>_buttons_style...).
+  assert.deepEqual(
+    [config.panel_tabs_shape, config.text_controls_buttons_style, config.text_controls_buttons_content_mode, config.text_input_buttons_style],
+    ["round", "pill", "icon", "outline"],
+  );
+  assert.deepEqual(normalizeCardOptions({ orientation_button_style: "tabs", orientation_content_mode: "text" }, "clock"), {
+    orientation_buttons_style: "tabs", orientation_buttons_content_mode: "text",
+  });
+  const draw = normalizeCardOptions({ actions_content_mode: "icon", pixel_art_auto_apply_to_lamp: true }, "draw");
+  assert.deepEqual(
+    [draw.actions_buttons_content_mode, draw.pixel_art_auto_apply, "actions_content_mode" in draw, "pixel_art_auto_apply_to_lamp" in draw],
+    ["icon", true, false, false],
+  );
+  for (const old of ["compass_show_labels", "preview_display_mode", "show_color_mode_selector", "panel_toggle_style", "text_controls_style", "text_button_style"])
     assert.equal(old in config, false);
   // A shape chosen since is kept; merged text styles become "filled".
   const beam = normalizeCardOptions({ rotary_unified_style: "beam", compass_shape: "star", style_selector_style: "pills" }, "gradient");

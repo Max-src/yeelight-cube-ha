@@ -98,7 +98,7 @@ class YeelightCubeDrawCardEditor extends YeelightEditorMixin(LitElement) {
           )}
         </div>
         ${createToggleRow(
-          "Orientation filter",
+          "Orientation Filter",
           "pixel_art_orientation_filter",
           this._config.pixel_art_orientation_filter !== false,
           (e) => this._onSwitchChange(e, "pixel_art_orientation_filter"),
@@ -199,7 +199,7 @@ class YeelightCubeDrawCardEditor extends YeelightEditorMixin(LitElement) {
     return {
       colors: {
         icon: "🎨",
-        title: "Colors Section",
+        title: "Colors",
         desc: "Color palettes and picker",
       },
       tools: {
@@ -214,7 +214,7 @@ class YeelightCubeDrawCardEditor extends YeelightEditorMixin(LitElement) {
       },
       actions: {
         icon: "⚡",
-        title: "Action Buttons",
+        title: "Actions",
         desc: "Save, apply, clear buttons",
       },
       pixelart: {
@@ -331,11 +331,19 @@ class YeelightCubeDrawCardEditor extends YeelightEditorMixin(LitElement) {
             })}
         `)}
 
+        <!-- The look shared by the drawing matrix and the pixel-art
+             previews, right after Global as in the other editors. -->
+        ${this._section(
+          "preview_appearance",
+          "Preview Appearance",
+          this._renderAppearance("shared"),
+        )}
+
         <!-- Layout Section -->
         ${this._section("layout", "Layout", this._renderLayoutSection())}
 
         <!-- Colors Section -->
-        ${this._section("colors", "Colors Section", html`
+        ${this._section("colors", "Colors", html`
             ${createToggleRow(
               "Show Recent Colors",
               "show_recent_colors",
@@ -424,12 +432,7 @@ class YeelightCubeDrawCardEditor extends YeelightEditorMixin(LitElement) {
         `)}
 
         <!-- Drawing Matrix Section -->
-        ${this._section(
-          "preview_appearance",
-          "Preview Appearance",
-          this._renderAppearance("shared"),
-        )}
-        ${this._section("matrix", "Drawing Matrix Section", html`
+        ${this._section("matrix", "Drawing Matrix", html`
             ${createSliderRow(
               "Matrix Size",
               this._config.matrix_size || 100,
@@ -445,7 +448,7 @@ class YeelightCubeDrawCardEditor extends YeelightEditorMixin(LitElement) {
         `)}
 
         <!-- Action Buttons Section -->
-        ${this._section("actions", "Action Buttons", html`
+        ${this._section("actions", "Actions", html`
             <!-- The actions shown and their order; spacers are empty slots
                  (any number) for alignment -->
             <div class="form-row"><label>Actions</label></div>
@@ -468,25 +471,36 @@ class YeelightCubeDrawCardEditor extends YeelightEditorMixin(LitElement) {
                 (key, value) => this._setOption(key, value),
                 {
                   styleKey: "actions_buttons_style",
-                  contentKey: "actions_content_mode",
+                  contentKey: "actions_buttons_content_mode",
                   defaultContentMode: "icon",
                 },
               )}
             </div>
         `)}
 
-        ${this._section("pixelart", "Pixel Art Section", html`
+        ${this._section("pixelart", "Pixel Arts", html`
             <!-- 1. Core Behavior -->
             ${createToggleRow(
-              "Apply to lamp automatically",
-              "pixel_art_auto_apply_to_lamp",
-              this._config.pixel_art_auto_apply_to_lamp === true,
-              (e) => this._onSwitchChange(e, "pixel_art_auto_apply_to_lamp"),
+              "Apply to Lamp Automatically",
+              "pixel_art_auto_apply",
+              this._config.pixel_art_auto_apply === true,
+              (e) => this._onSwitchChange(e, "pixel_art_auto_apply"),
             )}
 
-            <!-- 2. The shared gallery settings (the same as every card with a
+            <!-- 2. Top to bottom as on the card: the groups (each official
+                 collection shown, then how they are laid out), then the
+                 galleries inside them. -->
+            ${this._officialPixelArtSettings()}
+            ${renderSectionLayoutSettings({
+              config: this._config,
+              set: (key, value) => this._setOption(key, value),
+              keys: PIXEL_ART_GROUP_KEYS,
+              defaults: PIXEL_ART_GROUP_DEFAULTS,
+              styled: ["grouped", "compact"],
+            })}
+            <!-- 3. The shared gallery settings (the same as every card with a
                  gallery); the pixel-art previews use the "Pixel Art"
-                 appearance. -->
+                 appearance; the orientation filter beside the search. -->
             ${renderStyleSelectorSettings(
               this._config,
               (key, value) => this._setOption(key, value),
@@ -497,24 +511,15 @@ class YeelightCubeDrawCardEditor extends YeelightEditorMixin(LitElement) {
                 defaultSize: 100,
                 memory: (this._galleryMemory ||= {}),
                 renderAppearance: () => this._renderAppearance("art"),
+                toolRows: this._orientationSettings(),
+                toolsStyle: this._config.pixel_art_orientation_filter !== false,
               },
             )}
-            ${this._orientationSettings()}
             ${this._arrangeSettings("pixel_arts")}
-            ${this._officialPixelArtSettings()}
-            <!-- The groups (All, My drawings, each official collection):
-                 the shared section layouts, as for the color sections. -->
-            ${renderSectionLayoutSettings({
-              config: this._config,
-              set: (key, value) => this._setOption(key, value),
-              keys: PIXEL_ART_GROUP_KEYS,
-              defaults: PIXEL_ART_GROUP_DEFAULTS,
-              styled: ["grouped", "compact"],
-            })}
         `)}
 
         <!-- Import/Export Actions Section -->
-        ${this._section("importExport", "Import/Export Actions", html`
+        ${this._section("importExport", "Import & Export", html`
             ${createToggleRow(
               "Show Export Button",
               "show_pixelart_export_button",

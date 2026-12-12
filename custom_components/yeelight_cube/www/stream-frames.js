@@ -14,9 +14,12 @@ export const STREAM_FRAME_FRESH_MS = 1000;
 // while a preview still shows the lamp.
 export const STREAM_RETRY_MS = 5000;
 
+import { openSubscription } from "./ws-subscription.js";
+
 const subscriptions = new Map();
 
-function decodeFrame(text) {
+/** A frame as the integration sends it (base64 R, G, B bytes): [r, g, b]s. */
+export function decodeFrame(text) {
   const bytes = atob(text);
   const frame = [];
   for (let index = 0; index + 2 < bytes.length; index += 3)
@@ -31,9 +34,7 @@ function decodeFrame(text) {
 function close(subscription) {
   if (subscription.closed) return;
   subscription.closed = true;
-  subscription.unsubscribe
-    ?.then((unsubscribe) => unsubscribe?.())
-    .catch(() => {});
+  subscription.handle?.close();
 }
 
 // No more frames come from it: it is made again after STREAM_RETRY_MS.
@@ -49,28 +50,21 @@ function subscribe(connection, entityId) {
   // The frame as sent (base64), unpacked when a preview asks for it: frames
   // arrive 25 a second, a preview may paint fewer (or none: hidden tab).
   const subscription = { connection, text: null, frame: null, unpacked: null, at: 0, users: 0 };
-  // A connection without subscriptions (a test page): no frames.
-  subscription.unsubscribe =
-    typeof connection.subscribeMessage !== "function"
-      ? null
-      : connection
-          .subscribeMessage(
-            (message) => {
-              // The integration ended it (the light was removed).
-              if (message?.ended) return ended(subscription);
-              if (typeof message?.frame !== "string") return;
-              subscription.text = message.frame;
-              subscription.at = Date.now();
-            },
-            { type: "yeelight_cube/stream_frames", entity_id: entityId },
-          )
-          // Not subscribed (the light not there yet, an older integration
-          // without the command): previews draw as before, and it is tried
-          // again later.
-          .catch(() => {
-            ended(subscription);
-            return null;
-          });
+  // A connection without subscriptions (a test page): no frames. Not
+  // subscribed (the light not there yet, an older integration without the
+  // command): previews draw as before, and it is tried again later.
+  subscription.handle = openSubscription(
+    connection,
+    { type: "yeelight_cube/stream_frames", entity_id: entityId },
+    (message) => {
+      // The integration ended it (the light was removed).
+      if (message?.ended) return ended(subscription);
+      if (typeof message?.frame !== "string") return;
+      subscription.text = message.frame;
+      subscription.at = Date.now();
+    },
+    () => ended(subscription),
+  );
   subscriptions.set(entityId, subscription);
   return subscription;
 }

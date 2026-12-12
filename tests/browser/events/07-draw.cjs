@@ -431,10 +431,11 @@ module.exports = async (t) => {
     const gallery = () => card.shadowRoot.querySelector("yc-sections yc-collection-gallery");
     const modes = () => [...gallery().querySelectorAll("[data-mode]")].map((node) => node.dataset.mode);
     const tools = gallery().querySelector(".yc-gallery-tools");
-    const toggle = tools?.querySelector('.shared-button-group[role="radiogroup"]');
+    // The filter: a choice group (tabs by default, or buttons).
+    const toggle = tools?.querySelector('[role="tablist"], [role="radiogroup"]');
     const result = {
       beside: !!tools?.querySelector(".yc-gallery-search") && !!toggle,
-      choices: [...(toggle?.querySelectorAll("button[data-value]") || [])].map((b) => b.dataset.value),
+      choices: [...(toggle?.querySelectorAll("[data-value]") || [])].map((b) => b.dataset.value),
       all: modes(),
     };
     toggle.querySelector('[data-value="vertical"]').click();
@@ -445,7 +446,7 @@ module.exports = async (t) => {
     tabs[1].click(); // My drawings: only horizontal ones
     await wait();
     result.otherSection = {
-      checked: gallery().querySelector('.yc-gallery-tools [aria-checked="true"]')?.dataset.value,
+      checked: gallery().querySelector('.yc-gallery-tools [aria-checked="true"], .yc-gallery-tools [aria-selected="true"]')?.dataset.value,
       empty: gallery().querySelector(".empty")?.textContent.trim(),
     };
     result.stored = JSON.parse(localStorage.getItem("yeelight_cube_pixel_art_orientation"));
@@ -462,7 +463,7 @@ module.exports = async (t) => {
       pixel_art_orientation: "horizontal", pixel_art_orientation_filter: false, show_matrix_section: false,
     });
     await wait();
-    result.hidden = { toggle: !!gallery().querySelector(".yc-gallery-tools .shared-button-group"), modes: modes() };
+    result.hidden = { toggle: !!gallery().querySelector('.yc-gallery-tools [role="tablist"], .yc-gallery-tools [role="radiogroup"]'), modes: modes() };
     localStorage.removeItem("yeelight_cube_pixel_art_orientation");
     hass = previous;
     return result;

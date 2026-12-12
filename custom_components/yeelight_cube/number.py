@@ -12,7 +12,13 @@ from homeassistant.core import HomeAssistant, callback  # type: ignore
 from homeassistant.helpers.entity import EntityCategory  # type: ignore
 from homeassistant.helpers.entity_platform import AddEntitiesCallback  # type: ignore
 
-from .const import LITE_STREAM_FPS_DEFAULT, MODE_NATIVE_EFFECT
+from .const import (
+    LITE_STREAM_FPS_DEFAULT,
+    MODE_NATIVE_EFFECT,
+    SCROLL_INTERVAL_DEFAULT,
+    SCROLL_INTERVAL_MAX,
+    SCROLL_INTERVAL_MIN,
+)
 from .effect_catalog import INTENSITY_RANGE, LAMP_ANIMATION_EFFECTS, SPEED_RANGE
 from .runtime_data import lamp_of
 from .entity import CubeControlEntity, remove_retired_entities
@@ -98,7 +104,7 @@ class SettingNumber:
 
 SETTING_NUMBERS = (
     SettingNumber(
-        "scroll_speed", "_scroll_interval", 0.05, 2.0, 0.05, 0.2,
+        "scroll_speed", "_scroll_interval", SCROLL_INTERVAL_MIN, SCROLL_INTERVAL_MAX, 0.05, SCROLL_INTERVAL_DEFAULT,
         unit="s", digits=2, translation_key="scroll_speed", category=EntityCategory.CONFIG,
         topic="scroll_speed", after=_restart_scroll,
     ),

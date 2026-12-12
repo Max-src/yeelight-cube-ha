@@ -5,8 +5,9 @@ import { html, unsafeHTML } from "./lib/lit-all.js";
 import {
   DEFAULT_BUTTON_STYLE,
   DEFAULT_BUTTON_CONTENT_MODE,
+  choiceGroupOptions,
 } from "./action-button-utils.js";
-import { renderActionButtonGroup } from "./action-button-ui.js";
+import { renderActionButtonGroup, renderChoiceGroup } from "./action-button-ui.js";
 import { colorModeRow } from "./color-mode-ui.js";
 import { matchingColorOption } from "./color-mode-selector-utils.js";
 import {
@@ -26,6 +27,16 @@ const CONTENT_OPTIONS = [
   { value: "time_date", label: "Time & Date", icon: "mdi:calendar-clock" },
   { value: "date", label: "Date", icon: "mdi:calendar" },
 ];
+
+/**
+ * The Content choice's config keys (choiceGroupOptions): unset, tabs with
+ * icon and text, like every choice group.
+ */
+export const clockContentKeys = () => ({
+  styleKey: "content_buttons_style",
+  contentKey: "content_buttons_content_mode",
+  shapeKey: "content_tabs_shape",
+});
 
 export const ClockControlsMixin = (Base) => class extends Base {
   _controlGroup(options, onChange) {
@@ -53,8 +64,13 @@ export const ClockControlsMixin = (Base) => class extends Base {
     const cur = a.clock_content || (a.clock_show_date ? "time_date" : "time");
     return html`<div class="section">
       <div data-clock-control="content">
-        ${this._controlGroup(
-          { label: "Content", items: CONTENT_OPTIONS, value: cur },
+        ${renderChoiceGroup(
+          {
+            ...choiceGroupOptions(this.config, clockContentKeys(this.config)),
+            label: "Content",
+            items: CONTENT_OPTIONS,
+            value: cur,
+          },
           (value) => this._applyContent(value),
         )}
       </div>
@@ -152,7 +168,8 @@ export const ClockControlsMixin = (Base) => class extends Base {
     // Speed and intensity only while the clock's background reads them;
     // otherwise hidden or greyed out (sliderWhenUsed).
     const style = this._lampStyle();
-    const showBrightness = this.config.show_brightness === true;
+    // Shown unless switched off, as on every card with lamp sliders.
+    const showBrightness = this.config.show_brightness !== false;
     const showSpeed = this.config.show_animation_speed !== false;
     const showIntensity = this.config.show_intensity !== false;
 

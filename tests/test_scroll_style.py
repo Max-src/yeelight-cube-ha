@@ -148,7 +148,7 @@ class LoopTests(unittest.TestCase):
 
 class LoopAfterExitTests(unittest.TestCase):
     def test_it_comes_back_from_the_right_edge_once_the_text_has_left(self):
-        light, loop = scrolling_light(CONST.SCROLL_LOOP_AFTER_EXIT)
+        light, loop = scrolling_light(CONST.SCROLL_REENTER)
         width = text_width(light)
         self.assertEqual((-19, width), (light._min_scroll_offset, light._max_scroll_offset))
         seen = offsets(light, width + 3)
@@ -160,7 +160,7 @@ class LoopAfterExitTests(unittest.TestCase):
         self.assertEqual({light._scroll_interval}, {round(delay, 9) for delay in loop.delays[1:]})
 
     def test_one_empty_frame_then_the_text_enters_alone(self):
-        light, _ = scrolling_light(CONST.SCROLL_LOOP_AFTER_EXIT)
+        light, _ = scrolling_light(CONST.SCROLL_REENTER)
         width = text_width(light)
 
         def shown_at(scroll):
@@ -176,7 +176,7 @@ class LoopAfterExitTests(unittest.TestCase):
         self.assertTrue(shown_at(-19))
 
     def test_the_lamp_draws_the_text_coming_back(self):
-        light, _ = scrolling_light(CONST.SCROLL_LOOP_AFTER_EXIT)
+        light, _ = scrolling_light(CONST.SCROLL_REENTER)
         light._scroll_offset = -15
         run(light._apply_display_mode_internal())
         width = light._panel_width()
@@ -312,6 +312,26 @@ class StyleSettingTests(unittest.TestCase):
         self.assertEqual(CONST.SCROLL_LOOP, light._scroll_style)
         self.assertEqual((0, 1), (light._scroll_offset, light._scroll_direction))
 
+    def test_set_scroll_turns_it_off_and_on_and_sets_its_interval(self):
+        # set_scroll (the Text card's Off and speed): the switch's and the
+        # interval number's own setting, their entities told.
+        light, _ = scrolling_light(CONST.SCROLL_BOUNCE)
+        told = []
+        light._notify = lambda *topics: told.extend(topics)
+        restarted = []
+        light.start_scroll_timer = lambda: restarted.append(light._scroll_interval)
+        run(light.async_set_scroll(interval=0.1))
+        self.assertEqual(0.1, light._scroll_interval)
+        self.assertEqual([0.1], restarted)  # at once while it scrolls
+        light.stop_scroll_timer = lambda: None
+        run(light.async_set_scroll(enabled=False))
+        self.assertFalse(light._scroll_enabled)
+        self.assertFalse(light._is_scrolling)
+        run(light.async_set_scroll(enabled=True))
+        self.assertTrue(light._scroll_enabled)
+        self.assertTrue(light._is_scrolling)
+        self.assertEqual(["scroll_speed", "scroll_enabled", "scroll_enabled"], told)
+
     def test_an_unknown_style_is_refused(self):
         light = make_light()
         with self.assertRaises(ValueError):
@@ -320,7 +340,7 @@ class StyleSettingTests(unittest.TestCase):
 
     def test_the_select_offers_both_styles(self):
         spec = next(spec for spec in SELECT.SETTING_SELECTS if spec.unique_suffix == "scroll_style")
-        self.assertEqual(["Bounce", "Loop", "Loop after exit"], list(spec.labels.values()))
+        self.assertEqual(["Bounce", "Loop", "Re-enter"], list(spec.labels.values()))
         self.assertEqual("async_set_scroll_style", spec.setter)
 
     def test_the_style_comes_back_after_a_restart(self):
@@ -333,6 +353,48 @@ class StyleSettingTests(unittest.TestCase):
         fresh = make_light()
         fresh._restore_state(types.SimpleNamespace(state="on", attributes={"scroll_style": "zigzag"}))
         self.assertEqual(CONST.SCROLL_BOUNCE, fresh._scroll_style)
+        # A state saved with the earlier name of Re-enter.
+        fresh = make_light()
+        fresh._restore_state(types.SimpleNamespace(state="on", attributes={"scroll_style": "loop_after_exit"}))
+        self.assertEqual(CONST.SCROLL_REENTER, fresh._scroll_style)
+
+    def test_the_earlier_name_of_re_enter_is_still_taken(self):
+        # loop_after_exit (before Re-enter): an action, and the light's setter.
+        self.assertEqual("reenter", CONST.SCROLL_REENTER)
+        self.assertEqual(CONST.SCROLL_REENTER, CONST.scroll_style_name("loop_after_exit"))
+        self.assertEqual(CONST.SCROLL_LOOP, CONST.scroll_style_name(CONST.SCROLL_LOOP))
+        light = make_light()
+        run(light.async_set_scroll_style("loop_after_exit"))
+        self.assertEqual(CONST.SCROLL_REENTER, light._scroll_style)
+        source = (Path(__file__).parents[1] / "custom_components" / "yeelight_cube" / "light_services_display.py").read_text(encoding="utf-8")
+        self.assertIn("vol.All(vol.In([*SCROLL_STYLES, *LEGACY_SCROLL_STYLES]), scroll_style_name)", source)
+
+
+
+class TextScrollsTests(unittest.TestCase):
+    def test_the_lights_say_whether_the_text_is_wider_than_the_lamp(self):
+        # text_scrolls: the cards' text settings read it (as the lamp draws).
+        light = make_light()
+        for text, wider in (("HI", False), ("", False), (LONG_TEXT, True)):
+            light._custom_text = text
+            self.assertEqual(wider, light.text_scrolls(), text)
+            self.assertEqual(wider, light.extra_state_attributes["text_scrolls"])
+
+
+class BackgroundColorTests(unittest.TestCase):
+    def test_the_background_is_set_and_reported(self):
+        # set_background_color: kept, redrawn, and reported to the cards.
+        light = make_light()
+        drawn = []
+
+        async def redraw(**kwargs):
+            drawn.append(kwargs.get("update_type"))
+
+        light.async_apply_display_mode = redraw
+        run(light.async_set_background_color((0, 0, 40)))
+        self.assertEqual((0, 0, 40), light._background_color)
+        self.assertEqual(["color_change"], drawn)
+        self.assertEqual([0, 0, 40], list(light.extra_state_attributes["background_color"]))
 
 
 if __name__ == "__main__":

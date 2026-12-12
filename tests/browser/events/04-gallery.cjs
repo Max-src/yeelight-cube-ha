@@ -132,7 +132,7 @@ module.exports = async (t) => {
         .querySelector('yc-collection-gallery [data-mode="Rainbow"]')
         ?.textContent.trim(),
       active: card.shadowRoot
-        .querySelector(".active-label")
+        .querySelector(".yc-active-labels")
         ?.textContent.trim(),
     }));
   assert.deepEqual(await clockLabels(), {
@@ -213,7 +213,7 @@ module.exports = async (t) => {
   await page.waitForTimeout(150);
   assert.deepEqual(
     await page.evaluate(() => ({
-      chip: card.shadowRoot.querySelector(".gc-aml-text")?.textContent.trim(),
+      chip: card.shadowRoot.querySelector(".yc-active-label-text")?.textContent.trim(),
       button: card.shadowRoot
         .querySelector('yc-collection-gallery [data-mode="Angle Gradient"]')
         ?.textContent.trim(),
@@ -711,7 +711,7 @@ module.exports = async (t) => {
       return {
         // The family filter's toggle (not the sort's beside it).
         toggles: [
-          ...root.querySelectorAll('.yc-gallery-tools > .shared-button-group:not([aria-label="Sort"]) [data-value]'),
+          ...root.querySelectorAll('.yc-gallery-tools > :not([aria-label="Sort"]) [data-value]'),
         ].map(
           (node) => node.dataset.value,
         ),

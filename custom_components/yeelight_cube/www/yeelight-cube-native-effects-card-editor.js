@@ -140,11 +140,6 @@ class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement
                     "%",
                   )}
                   ${this._renderAppearance("lamp")}
-                  ${this._toggle(
-                    "Gallery Matches Lamp Brightness",
-                    "preview_brightness",
-                    false,
-                  )}
                 `,
               )
             : ""}
@@ -184,7 +179,7 @@ class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement
               "Color Mode Style",
               html`${renderColorModeSettings(config, change)}
               ${this._toggle(
-                "Show 'save color mode' button",
+                "Show 'Save Color Mode' Button",
                 "show_save_color_mode_button",
               )}
               ${renderVisibleColorModes(this, NATIVE_COLOR_MODES)}`,
@@ -199,7 +194,7 @@ class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement
       )}
       ${this._section(
         "presets",
-        "Custom colors",
+        "Custom Colors",
         html`<yeelight-clock-preset-manager
           .hass=${this.hass}
           .showLibrary=${true}
@@ -230,7 +225,7 @@ class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement
         "previews",
         "Previews",
         html`
-          ${this._toggle("Show Effect Browser", "show_gallery")}
+          ${this._toggle("Show Gallery", "show_gallery")}
           ${config.show_gallery !== false
             ? renderSettingsBox(
                 "Browser Settings",
@@ -262,36 +257,46 @@ class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement
                       noun: "Effect",
                       memory: (this._galleryMemory ||= {}),
                       renderAppearance: () => this._renderAppearance("gallery"),
-                    },
-                  )}
+                      toolsStyle: config.show_family_filter !== false || config.show_sort !== false,
+                      // On the gallery's top row, beside the search.
+                      toolRows: html`
                   ${createToggleRow(
-                    "Family filter",
+                    "Family Filter",
                     "show_family_filter",
                     config.show_family_filter !== false,
                     (event) => change("show_family_filter", event.target.checked),
                   )}
                   <div class="hint">Shows one family of effects; this browser remembers the choice.</div>
                   ${createToggleRow(
-                    "Show effect family icon",
+                    "Sort Toggle",
+                    "show_sort",
+                    config.show_sort !== false,
+                    (event) => change("show_sort", event.target.checked),
+                  )}
+                  <div class="hint">Default, A → Z or By family; this browser remembers the choice.</div>
+                      `,
+                    },
+                  )}
+                  <!-- The gallery's previews (not the lamp preview's). -->
+                  ${this._toggle(
+                    "Gallery Matches Lamp Brightness",
+                    "preview_brightness",
+                    false,
+                  )}
+                  ${createToggleRow(
+                    "Show Effect Family Icon",
                     "show_family_icons",
                     config.show_family_icons !== false,
                     (event) => change("show_family_icons", event.target.checked),
                   )}
                   <div class="hint">Each effect's family (🔥 Glow, ✨ Sparkles, 🎵 Music...), named when you hover it.</div>
                   ${createToggleRow(
-                    "Show effect type icons",
+                    "Show Effect Type Icons",
                     "show_badges",
                     config.show_badges !== false,
                     (event) => change("show_badges", event.target.checked),
                   )}
                   <div class="hint">Official or Experimental (🧪), and Directional, named when you hover them.</div>
-                  ${createToggleRow(
-                    "Sort toggle",
-                    "show_sort",
-                    config.show_sort !== false,
-                    (event) => change("show_sort", event.target.checked),
-                  )}
-                  <div class="hint">Default, A → Z or By family; this browser remembers the choice.</div>
                 `,
               )
             : ""}

@@ -344,8 +344,8 @@ export const AngleControlMixin = (Base) => class extends AngleStylesMixin(Base) 
   }
 
   _onAngleApplied() {
-    // Invalidate the response deduplication hash so the next preview_gradient_modes
-    // response is always accepted, even if the backend briefly returns data for the
+    // Invalidate the response deduplication hash so the next previews are
+    // always accepted, even if the backend briefly returns data for the
     // same angle (e.g., during rapid adjustments).
     this._previewCache().responseHash = null;
 
@@ -354,17 +354,14 @@ export const AngleControlMixin = (Base) => class extends AngleStylesMixin(Base) 
     // state update only arrives after the hardware operation completes (sending
     // pixels to the lamp), and timing/flag interactions can prevent the debounced
     // _loadPreviews() from ever firing.  A direct reload with a generous delay
-    // guarantees the wheel/gallery previews reflect the new angle.
+    // guarantees the wheel/gallery previews reflect the new angle; skipped
+    // when previews were asked for since (they read the new angle).
     if (this._anglePreviewReloadTimer) {
       clearTimeout(this._anglePreviewReloadTimer);
     }
+    const appliedAt = Date.now();
     this._anglePreviewReloadTimer = setTimeout(() => {
-      this._loadPreviews().catch((err) =>
-        console.error(
-          "[Gradient Card] Error reloading previews after angle change:",
-          err,
-        ),
-      );
+      this._loadPreviewsUnlessAskedSince(appliedAt);
     }, 800);
   }
 

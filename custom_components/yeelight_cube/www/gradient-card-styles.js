@@ -1,7 +1,7 @@
 // Stylesheet of the gradient card (adopted once per shadow root by LitElement).
+import { activeLabelStyles } from "./active-label.js";
 import { cardLayoutStyles } from "./card-layout-utils.js";
 import { collectionGalleryStyles } from "./collection-gallery.js";
-import { tabBarStyles } from "./tab-bar.js";
 import { getCapsuleCSS } from "./capsule-slider-utils.js";
 import { sectionLayoutStyles } from "./section-layouts.js";
 
@@ -381,256 +381,14 @@ export const GRADIENT_CARD_CSS = `
           r: 5;
         }
 
-        /* Default style - simple checkbox */
-        .panel-toggle.default {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-        .panel-toggle.default input[type="checkbox"] {
-          width: 16px;
-          height: 16px;
-          cursor: pointer;
-        }
-        .panel-toggle.default label {
-          font-weight: 500;
-          cursor: pointer;
-        }
-
-        /* Toggle Switch style */
-        .panel-toggle.switch {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        }
-        .panel-toggle.switch .switch-container {
-          position: relative;
-          display: inline-block;
-          width: 44px;
-          height: 24px;
-        }
-        .panel-toggle.switch input[type="checkbox"] {
-          opacity: 0;
-          width: 0;
-          height: 0;
-        }
-        .panel-toggle.switch .switch-slider {
-          position: absolute;
-          cursor: pointer;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background-color: var(--divider-color, #ccc);
-          transition: 0.3s;
-          border-radius: 24px;
-        }
-        .panel-toggle.switch .switch-slider:before {
-          position: absolute;
-          content: "";
-          height: 18px;
-          width: 18px;
-          left: 3px;
-          bottom: 3px;
-          background-color: var(--card-background-color, white);
-          transition: 0.3s;
-          border-radius: 50%;
-        }
-        .panel-toggle.switch input:checked + .switch-slider {
-          background-color: var(--primary-color, #2196F3);
-        }
-        .panel-toggle.switch input:checked + .switch-slider:before {
-          transform: translateX(20px);
-        }
-        .panel-toggle.switch label {
-          font-weight: 500;
-          cursor: pointer;
-        }
-
-        /* Card style - button-like appearance */
-        .panel-toggle.card {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 12px 16px;
-          border: 2px solid var(--divider-color, #e1e4e8);
-          border-radius: 8px;
-          background: var(--secondary-background-color, #f6f8fa);
-          cursor: pointer;
-          transition: all 0.2s ease;
-        }
-        .panel-toggle.card:hover {
-          border-color: var(--primary-color, #0969da);
-          background: var(--secondary-background-color, #f1f3f4);
-        }
-        .panel-toggle.card.active {
-          border-color: var(--primary-color, #0969da);
-          background: color-mix(in srgb, var(--primary-color) 20%, var(--card-background-color, #fff));
-        }
-        .panel-toggle.card input[type="checkbox"] {
-          display: none;
-        }
-        .panel-toggle.card label {
-          font-weight: 500;
-          cursor: pointer;
-          margin: 0;
-        }
-        .panel-toggle.card .card-indicator {
-          width: 20px;
-          height: 20px;
-          border: 2px solid var(--secondary-text-color, #6b7280);
-          border-radius: 4px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: all 0.2s ease;
-        }
-        .panel-toggle.card.active .card-indicator {
-          background: var(--primary-color, #0969da);
-          border-color: var(--primary-color, #0969da);
-          color: var(--text-primary-color, #fff);
-        }
-        .panel-toggle.card .card-indicator::after {
-          content: "✓";
-          font-size: 12px;
-          opacity: 0;
-          transition: opacity 0.2s ease;
-        }
-        .panel-toggle.card.active .card-indicator::after {
-          opacity: 1;
-        }
-
-
-        /* Chip style — single floating chip that toggles */
-        .panel-toggle.chip {
-          display: inline-flex;
-          align-items: center;
-          gap: 7px;
-          padding: 6px 14px 6px 10px;
-          border: 1.5px solid var(--divider-color, #d0d7de);
-          border-radius: 20px;
-          cursor: pointer;
-          background: transparent;
-          color: var(--secondary-text-color, #6b7280);
-          font-size: 0.85em;
-          font-weight: 500;
-          transition: all 0.2s ease;
-          user-select: none;
-        }
-        .panel-toggle.chip[data-shape="square"] { border-radius: 0; }
-        .panel-toggle.chip[data-shape="rounded"] { border-radius: 8px; }
-        .panel-toggle.chip:hover {
-          border-color: var(--primary-color, #0969da);
-          color: var(--primary-color, #0969da);
-        }
-        .panel-toggle.chip.active {
-          background: var(--primary-color, #0969da);
-          border-color: var(--primary-color, #0969da);
-          color: var(--text-primary-color, #fff);
-        }
-        .panel-toggle.chip .chip-dot {
-          width: 8px;
-          height: 8px;
-          border-radius: 2px;
-          border: 1.5px solid currentColor;
-          flex-shrink: 0;
-          transition: all 0.2s;
-        }
-        .panel-toggle.chip.active .chip-dot {
-          background: currentColor;
-        }
-
-        /* Minimal style — shape-aware dot/check indicator + text toggle */
-        .panel-toggle.minimal {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          cursor: pointer;
-          user-select: none;
-          padding: 4px 0;
-        }
-        .panel-toggle.minimal .minimal-indicator {
-          width: 16px;
-          height: 16px;
-          border-radius: 50%;
-          border: 2px solid var(--disabled-text-color, #ccc);
-          flex-shrink: 0;
-          transition: all 0.2s;
-          position: relative;
-          box-sizing: border-box;
-        }
-        /* shape variants for the indicator */
-        .panel-toggle.minimal[data-shape="rounded"] .minimal-indicator { border-radius: 4px; }
-        .panel-toggle.minimal[data-shape="square"] .minimal-indicator { border-radius: 0; }
-        .panel-toggle.minimal.active .minimal-indicator {
-          border-color: var(--primary-color, #0969da);
-          background: var(--primary-color, #0969da);
-        }
-        /* round (radio-dot) inner mark */
-        .panel-toggle.minimal.active:not([data-shape]) .minimal-indicator::after,
-        .panel-toggle.minimal.active[data-shape="round"] .minimal-indicator::after {
-          content: "";
-          position: absolute;
-          top: 3px; left: 3px;
-          width: 6px; height: 6px;
-          border-radius: 50%;
-          background: var(--text-primary-color, #fff);
-        }
-        /* square (checkbox) inner check */
-        .panel-toggle.minimal.active[data-shape="square"] .minimal-indicator::after {
-          content: "✓";
-          position: absolute;
-          top: -2px; left: 1px;
-          font-size: 12px;
-          font-weight: 700;
-          color: var(--text-primary-color, #fff);
-          line-height: 1;
-        }
-        .panel-toggle.minimal .minimal-text {
-          font-size: 0.85em;
-          font-weight: 500;
-          color: var(--secondary-text-color, #888);
-          transition: color 0.2s;
-        }
-        .panel-toggle.minimal.active .minimal-text {
-          color: var(--primary-color, #0969da);
-          font-weight: 600;
-        }
-        .panel-toggle.minimal:hover .minimal-text {
-          color: var(--primary-color, #0969da);
-        }
-        .panel-toggle.minimal:hover .minimal-indicator {
-          border-color: var(--primary-color, #0969da);
-        }
-
-        /* Switch shape variants */
-        .panel-toggle.switch[data-shape="square"] .switch-slider { border-radius: 0; }
-        .panel-toggle.switch[data-shape="square"] .switch-slider:before { border-radius: 0; }
-        .panel-toggle.switch[data-shape="rounded"] .switch-slider { border-radius: 6px; }
-        .panel-toggle.switch[data-shape="rounded"] .switch-slider:before { border-radius: 3px; }
-
-        /* Card shape variants */
-        .panel-toggle.card[data-shape="square"] { border-radius: 0; }
-        .panel-toggle.card[data-shape="square"] .card-indicator { border-radius: 0; }
-        .panel-toggle.card[data-shape="round"] { border-radius: 14px; }
-        .panel-toggle.card[data-shape="round"] .card-indicator { border-radius: 50%; }
-
         /* The mode selector: the shared gallery (collection-gallery.js). */
         ${collectionGalleryStyles}
-        ${tabBarStyles}
-        .panel-toggle-tabs {
-          width: 100%;
+        /* "Apply to": the text or the whole panel (a choice group). */
+        .gc-panel-choice {
+          display: flex;
+          justify-content: center;
+          min-width: 0;
         }
-
-        .panel-toggle input[type="checkbox"] {
-          margin: 0;
-        }
-
-        .panel-toggle label {
-          margin: 0;
-          cursor: pointer;
-        }
-
 
         /* The angle control in the header row (rotary_in_header). */
         .gc-header-rotary-row {
@@ -639,38 +397,8 @@ export const GRADIENT_CARD_CSS = `
           align-items: center;
         }
 
-        /* ── Active-mode label chip ──────────────────────────── */
-        .gc-active-mode-row {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
-          width: 100%;
-        }
-        .gc-active-mode-label {
-          margin: 0;
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 3px 10px;
-          border-radius: 999px;
-          background: color-mix(
-            in srgb,
-            var(--primary-color, #0969da) 12%,
-            transparent
-          );
-          border: 1px solid
-            color-mix(in srgb, var(--primary-color, #0969da) 30%, transparent);
-          color: var(--primary-text-color, #24292f);
-          font-size: 0.8em;
-          font-weight: 600;
-        }
-        .gc-aml-dot {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          background: var(--primary-color, #0969da);
-        }
-
+        /* ── The active label (active-label.js) ──────────── */
+        ${activeLabelStyles}
 
         /* ── Text box ───────────────────────────────────────── */
         .text-section {
@@ -694,26 +422,31 @@ export const GRADIENT_CARD_CSS = `
           outline: 2px solid var(--primary-color, #0969da);
           outline-offset: 1px;
         }
-        .gc-text-send {
+        /* The Show button (any button style) beside the input, as wide as
+           its content. */
+        .text-section .shared-action-button {
           flex: 0 0 auto;
-          padding: 8px 16px;
-          border-radius: 10px;
-          border: none;
-          background: var(--primary-color, #0969da);
-          color: var(--text-primary-color, #fff);
-          font: inherit;
-          font-weight: 600;
-          cursor: pointer;
-        }
-        .gc-text-send:disabled {
-          opacity: 0.45;
-          cursor: default;
+          width: auto;
         }
 
         /* ── Color mode and font selectors, grouped ─────────── */
         ${sectionLayoutStyles}
 
-        /* ── Scroll style ───────────────────────────────────── */
+        /* ── Text settings (alignment, scrolling, speed) ────── */
+        .gc-text-settings {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          min-width: 0;
+        }
+        /* Compact: the three side by side (wrapping), icons only. */
+        .gc-text-settings.gc-text-compact {
+          flex-direction: row;
+          flex-wrap: wrap;
+        }
+        .gc-text-compact > .gc-text-setting {
+          flex: 1 1 auto;
+        }
         .gc-scroll-row {
           display: flex;
           flex-direction: column;
@@ -726,6 +459,58 @@ export const GRADIENT_CARD_CSS = `
         /* The text does not scroll now: the choice still applies later. */
         .gc-scroll-idle {
           opacity: 0.6;
+        }
+
+        /* ── Colors: the text's and the background ─────────── */
+        .gc-colors {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          min-width: 0;
+        }
+        .gc-color-list {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          min-width: 0;
+        }
+        /* A swatch: opens the color picker; the text's are dragged to
+           reorder them (no page scroll while a finger drags one). */
+        .gc-color-swatch {
+          width: 32px;
+          height: 32px;
+          padding: 0;
+          border: 1px solid var(--divider-color, #d0d7de);
+          border-radius: 8px;
+          cursor: pointer;
+          touch-action: none;
+        }
+        .gc-color-swatch:focus-visible {
+          outline: 2px solid var(--primary-color, #0969da);
+          outline-offset: 2px;
+        }
+        .gc-color-swatch.dragging {
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+          z-index: 1;
+        }
+        .gc-background {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .gc-background-label {
+          font-size: 0.85em;
+          color: var(--secondary-text-color, #57606a);
+        }
+        .gc-color-list .shared-action-button.btn-style-icon {
+          width: 32px;
+          height: 32px;
+          min-height: 32px;
+          flex: 0 0 32px;
+          padding: 0;
         }
 
         /* ── Font selector ──────────────────────────────────── */
@@ -741,11 +526,6 @@ export const GRADIENT_CARD_CSS = `
         .gc-section-title {
           font-size: 0.85em;
           font-weight: 600;
-          color: var(--secondary-text-color, #57606a);
-        }
-        .gc-font-hint,
-        .gc-scroll-hint {
-          font-size: 0.8em;
           color: var(--secondary-text-color, #57606a);
         }
 

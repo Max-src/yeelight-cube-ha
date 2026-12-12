@@ -25,7 +25,8 @@ module.exports = async (t) => {
   // Each layout's control that opens the second section, and where the open
   // section shows (the shared component's markup).
   const OPEN_SECOND = {
-    tabs: `(root) => root.querySelectorAll('[role="tab"]')[1].click()`,
+    // The sections' tabs (the orientation arrows can be tabs too).
+    tabs: `(root) => root.querySelectorAll('yc-sections [role="tab"]')[1].click()`,
     dropdown: `(root) => { const s = root.querySelector(".ys-dropdown-select"); s.selectedIndex = 1; s.dispatchEvent(new Event("change", { bubbles: true })); }`,
     radial: `(root) => root.querySelectorAll(".ys-radial-segment")[1].dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }))`,
     categories: `(root) => root.querySelectorAll(".ys-categories-button")[1].click()`,
@@ -118,7 +119,7 @@ module.exports = async (t) => {
           headers: root.querySelectorAll(".ys-compact-header").length,
           sections: root.querySelectorAll(".ys-compact-section").length,
           rows: root.querySelectorAll(".compact-slider-row").length,
-          tab: root.querySelector('[role="tab"]')?.textContent.replace(/\s+/g, " ").trim() ?? null,
+          tab: root.querySelector('yc-sections [role="tab"]')?.textContent.replace(/\s+/g, " ").trim() ?? null,
         };
       },
       { tag, config },

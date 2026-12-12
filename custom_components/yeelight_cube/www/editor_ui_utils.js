@@ -373,10 +373,12 @@ export const YeelightEditorMixin = (Base) =>
       onReset,
       title,
       resetLabel = `Show all ${noun}s`,
+      // Settings of these items' own, under their list (in the same box).
+      extra = "",
     }) {
       return renderSettingsBox(
         title || `${noun.charAt(0).toUpperCase()}${noun.slice(1)}s`,
-        this._foldedList(
+        html`${this._foldedList(
           noun,
           `${items.length === all.length ? `All ${all.length}` : `${items.length} of ${all.length}`} ${noun}s shown`,
           () => html`<div class="hint">Shown in this order; edit a name to rename it on this card.</div>
@@ -393,7 +395,7 @@ export const YeelightEditorMixin = (Base) =>
             addPlaceholder: `Add a ${noun}…`,
             resetLabel,
           })}`,
-        ),
+        )}${extra}`,
       );
     }
 
@@ -516,7 +518,7 @@ export const YeelightEditorMixin = (Base) =>
             </div>`
           : ""}
         ${createToggleRow(
-          "Show card background",
+          "Show Card Background",
           "show_card_background",
           config.show_card_background !== false,
           (event) =>
@@ -524,7 +526,7 @@ export const YeelightEditorMixin = (Base) =>
         )}
         ${lamps
           ? createToggleRow(
-              "Show lamp status",
+              "Show Lamp Status",
               "show_lamp_status",
               config.show_lamp_status === true,
               (event) =>
@@ -574,6 +576,19 @@ export const sharedEditorStyles = css`
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+  }
+  /* Folded settings (renderFold). */
+  .yc-fold {
+    margin: 4px 0 8px;
+  }
+  .yc-fold-summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 6px 0;
+    color: var(--primary-text-color, #24292f);
+  }
+  .yc-fold-body {
+    padding-top: 4px;
   }
   .hint {
     font-size: 0.9em;
@@ -722,6 +737,18 @@ export const sharedEditorStyles = css`
  * @param {TemplateResult} content - LitElement html template with settings controls
  * @returns {TemplateResult} The settings box
  */
+/**
+ * Settings folded under one line (`title`) until opened: the details of a
+ * look most people leave as they are (a gallery's appearance). The browser
+ * keeps it open or closed while the editor shows it.
+ */
+export function renderFold(title, content) {
+  return html`<details class="yc-fold">
+    <summary class="yc-fold-summary">${title}</summary>
+    <div class="yc-fold-body">${content}</div>
+  </details>`;
+}
+
 export function renderSettingsBox(title, content) {
   return html`<div class="yc-settings-box">
     <div class="yc-settings-box-title">${title}</div>

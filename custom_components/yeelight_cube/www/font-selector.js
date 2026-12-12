@@ -5,15 +5,13 @@
 // the shared gallery (collection-gallery.js), with the color modes' gallery
 // settings (one layout, size, pagination... for both). Mixed into
 // YeelightCubeGradientCard.
+import { PICK_SENT, sendPick } from "./send-pick.js";
 import { html, nothing } from "./lib/lit-all.js";
 import { lookupNativeClockFont } from "./clock-preview-utils.js";
 import { previewContext } from "./preview-context.js";
 import { VISIBILITY_KEYS, visibleItems } from "./visible-items.js";
 import { PREVIEW_SELECTOR_STYLES } from "./selector-shared-styles.js";
-import { SUPERSEDED } from "./card-command-controller.js";
-import { valueKey } from "./card-base.js";
 import { itemLabel } from "./card-config.js";
-import { lampShowsText } from "./text-input.js";
 import {
   FONT_NAMES,
   FONT_SAMPLE_TEXT,
@@ -70,16 +68,31 @@ export const FontSelectorMixin = (Base) => class extends Base {
   }
 
   /**
-   * The active font's chip beside the active mode's (show_active_mode_label),
-   * named as the gallery names it (item_labels), while the fonts are shown.
+   * The active font's name for its label (show_active_font_label), as the
+   * gallery names it (item_labels); none without one.
    */
-  _activeFontLabel() {
+  _activeFontName() {
     const font = this._currentFont();
-    if (!font || !this._fontSelectorShown()) return nothing;
-    return html`<div class="gc-active-mode-label gc-active-font-label" title="Currently active font">
-      <span class="gc-aml-dot"></span>
-      <span class="gc-aml-text">${itemLabel(this.config, font, fontLabel(font))}</span>
-    </div>`;
+    return font ? itemLabel(this.config, font, fontLabel(font)) : "";
+  }
+
+  /**
+   * New font tiles painted in place, without rendering the card (they come
+   * at the steps of a scrolling text). Grouped as Preview Hover, the
+   * gallery is drawn in that layout's own shadow root. Returns whether it
+   * is drawn (false: another tab, or not yet: the card's render reads them).
+   */
+  _refreshFontGallery() {
+    // Not shown: nothing to paint (true: no render needed for them).
+    if (!this._fontTilesShown()) return true;
+    const selector = "yc-collection-gallery.font-gallery";
+    const root = this.shadowRoot;
+    const gallery =
+      root?.querySelector(selector) ??
+      root?.querySelector("yc-preview-hover")?.shadowRoot?.querySelector(selector);
+    if (!gallery) return false;
+    gallery.items = this._fontItems();
+    return true;
   }
 
   /** The font selector shows tiles (drawn by the backend). */
@@ -95,7 +108,7 @@ export const FontSelectorMixin = (Base) => class extends Base {
    * it (its text, mode, colors, angle, alignment, background and scroll
    * position: the backend's font_previews, like the mode previews); until
    * they arrive, or without a text, the text (or a sample) drawn here.
-   * `meta` says whether it fits or scrolls. The same array while nothing
+   * `meta` says whether it fits or scrolls (show_font_fit). The same array while nothing
    * they show changed.
    */
   _fontItems() {
@@ -112,8 +125,9 @@ export const FontSelectorMixin = (Base) => class extends Base {
     // The backend's tiles (the lamp's own frames), when it has a text.
     const previews = attrs.custom_text ? this._previewCache().data : null;
     const drawn = previews?.font_previews || null;
+    // The backend's tiles by identity: a new set is a new object
+    // (gradient-preview-store.js), no need to compare their colors.
     const key = [
-      drawn ? valueKey(drawn) : "",
       text,
       JSON.stringify(attrs.text_colors),
       JSON.stringify(attrs.background_color),
@@ -123,8 +137,9 @@ export const FontSelectorMixin = (Base) => class extends Base {
       fonts.join(","),
       attrs.scroll_enabled,
       JSON.stringify([attrs.device_orientation, attrs.matrix_modules]),
+      this.config?.show_font_fit === true,
     ].join("|");
-    if (this._fontItemsKey === key && this._fontItemsMaps === data.maps)
+    if (this._fontItemsKey === key && this._fontItemsMaps === data.maps && this._fontItemsDrawn === drawn)
       return this._fontItemsCache;
     const preview = PREVIEW_SELECTOR_STYLES.includes(style);
     const background = Array.isArray(attrs.background_color)
@@ -145,15 +160,20 @@ export const FontSelectorMixin = (Base) => class extends Base {
           ? topRowFirst(drawn[font], previews.cols || width)
           : frame.colorData,
         context,
-        meta: frame.fits
-          ? `Fits: ${frame.width} of ${width} columns`
-          : attrs.scroll_enabled === false
-            ? `Too wide: ${frame.width} columns`
-            : `Scrolls: ${frame.width} columns`,
+        // Whether the text fits, under the tile: only when the card is set
+        // to show it (show_font_fit; no helper line on the card otherwise).
+        ...(this.config?.show_font_fit === true && {
+          meta: frame.fits
+            ? `Fits: ${frame.width} of ${width} columns`
+            : attrs.scroll_enabled === false
+              ? `Too wide: ${frame.width} columns`
+              : `Scrolls: ${frame.width} columns`,
+        }),
       };
     });
     this._fontItemsKey = key;
     this._fontItemsMaps = data.maps;
+    this._fontItemsDrawn = drawn;
     this._fontItemsCache = items;
     return items;
   }
@@ -168,20 +188,15 @@ export const FontSelectorMixin = (Base) => class extends Base {
   }
 
   /**
-   * The font selector's gallery and hint, without a title (the shared
+   * The font selector's gallery, without a title (the shared
    * section layouts give it theirs), or null when it is off.
    */
   _fontSelectorContent() {
     if (!this._fontSelectorShown()) return null;
-    const attrs = this._hass?.states?.[this._primaryEntity()]?.attributes || {};
-    // The lamp shows its font with a text only (not a whole-panel color,
-    // a clock, an effect or a drawing).
-    const showsText =
-      lampShowsText(attrs) && !(this._pendingPanel.value ?? attrs.full_panel);
     return html`<div class="font-section">
       <yc-collection-gallery
         class="font-gallery"
-        .config=${this.config}
+        .config=${this._listConfig()}
         .memory=${this._galleryMemory("fonts")}
         .items=${this._fontItems()}
         .active=${this._currentFont()}
@@ -190,9 +205,6 @@ export const FontSelectorMixin = (Base) => class extends Base {
         emptyLabel="Waiting for the Font Characters sensor."
         .onSelect=${(font) => this._selectFont(font)}
       ></yc-collection-gallery>
-      ${showsText
-        ? nothing
-        : html`<div class="gc-font-hint">The lamp shows the font when it displays text.</div>`}
     </div>`;
   }
 
@@ -201,23 +213,13 @@ export const FontSelectorMixin = (Base) => class extends Base {
    * successive picks only send the latest one.
    */
   async _selectFont(font) {
-    this._pendingFont.hold(font);
-    this.requestUpdate();
-    try {
-      const result = await this.callServiceOnTargetEntities(
-        "set_font",
-        { font },
-        { coalesce: "font" },
-      );
-      if (result === SUPERSEDED) return;
-      if (this._pendingFont.value === font) this._pendingFont.set(font);
-      this._renderCard();
-      // The mode previews are drawn in the lamp's font: new ones at once.
-      this._loadPreviews().catch(() => {});
-    } catch (error) {
-      console.error("Error changing font:", error);
-      if (this._pendingFont.value === font) this._pendingFont.clear();
-      this._renderCard();
-    }
+    const result = await sendPick(
+      this._pendingFont,
+      font,
+      () => this.callServiceOnTargetEntities("set_font", { font }, { coalesce: "font" }),
+      { shown: () => this.requestUpdate(), render: () => this._renderCard(), label: "font" },
+    );
+    // The mode previews are drawn in the lamp's font: new ones at once.
+    if (result === PICK_SENT) this._loadPreviews().catch(() => {});
   }
 };
