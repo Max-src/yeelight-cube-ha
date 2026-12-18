@@ -109,6 +109,9 @@ DEFAULT_SCROLL_STYLE = SCROLL_BOUNCE
 SCROLL_LOOP_GAP = 3
 # Seconds per scroll step: the Text scroll: Interval number and set_scroll.
 SCROLL_INTERVAL_MIN = 0.05
+# The angle of the angle gradients, in degrees (the action, its number entity
+# and a restored state).
+GRADIENT_ANGLE_RANGE = (0, 360)
 SCROLL_INTERVAL_MAX = 2.0
 SCROLL_INTERVAL_DEFAULT = 0.2
 
@@ -184,32 +187,6 @@ DEVICE_ORIENTATION_TO_FLIP = {
 # 20 x 5, or 5 columns a module of a longer Cube Matrix), so every render mode
 # can treat it as one "giant letter" with no special-case branch.
 PANEL_FULL_CHAR = "\uFFFF"
-
-# Default device models that should be handled by this component
-# NOTE: Yeelight CubeLite models use "clt" prefix in their mDNS model name
-# e.g. model="yeelink.light.clt6pro", service name="yeelink-light-clt6pro-0x..."
-DEFAULT_CUBE_MODELS = [
-    "cubelite",
-    "cube-lite",
-    "yeelight-cube",
-    "yeelight-cubelite",
-    "cube lite",
-    "clt",       # CubeLite model prefix (clt6pro, clt4, etc.)
-    "matrix",
-    "panel",     # In case there are panel variations
-]
-
-# Additional patterns for device name detection
-CUBE_NAME_PATTERNS = [
-    "cubelite",
-    "cube-lite",
-    "cube lite",
-    "yeelight cube",
-    "yeelink cube",  # mDNS uses "yeelink" not "yeelight"
-    "clt",            # CubeLite model prefix in service names
-    "matrix",
-    "panel",
-]
 
 # A redraw of the integration's own (the Matrix's Matter link back, a new
 # rotation or mount profile followed): what the lamp shows drawn again as

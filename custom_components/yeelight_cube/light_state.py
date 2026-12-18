@@ -41,6 +41,9 @@ TOPICS = frozenset({
     # Sensors, events and Matter-dependent controls.
     "power", "power_cycle", "energy", "matter_link", "lamp_buttons",
     "lamp_button_event", "buttons_as_remote",
+    # The text colours, told when the light publishes new ones (the palette
+    # select shows the saved palette they match).
+    "text_colors",
 })
 
 
@@ -182,6 +185,11 @@ class LightStateMixin:
                 listeners.remove(listener)
 
         return remove
+
+    def _listened(self, *topics: str) -> bool:
+        """Whether anything listens to one of ``topics`` (work done only for
+        them is skipped otherwise)."""
+        return any(self._listeners.get(topic) for topic in topics)
 
     def _notify(self, *topics: str, args: tuple = ()) -> None:
         """Tell every listener of each topic, in order (each with ``args``)."""

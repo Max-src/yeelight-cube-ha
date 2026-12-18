@@ -27,6 +27,7 @@ from .lamp_protocol import (
     RECONNECT_COOLDOWN_MAX,
     CONNECT_TIMEOUT,
     LAMP_ERRORS,
+    CubeConnectionError,
 )
 from .music_channel import MusicChannel
 from .udp_session import UdpSession
@@ -51,6 +52,9 @@ class LampClient(UdpChannelMixin, TcpSocketMixin, BulbCommandsMixin, ConnectionH
         self.device = _GuardedBulb(ip, port)
         self._ip = ip
         self._port = port
+        # Closed (close): the light was removed or reloaded; a command still
+        # on its way then opens no new connection (_check_supported).
+        self._closed = False
         self.device_name = "Yeelight Cube Lite"
         self.capabilities = {}
         self.device_model = "Cube Lite"
@@ -284,7 +288,11 @@ class LampClient(UdpChannelMixin, TcpSocketMixin, BulbCommandsMixin, ConnectionH
     def _check_supported(self, command: str, params=None) -> None:
         """Refuse here a command this lamp does not list (a Cube Matrix has
         no set_fx_effect, set_ps...): it would only wait for an error. Also
-        one it lists but must never get (DeviceProfile.refusal)."""
+        one it lists but must never get (DeviceProfile.refusal). Nothing
+        once the client is closed: an action still running across a reload
+        would open a connection nobody closes again, next to the new one."""
+        if self._closed:
+            raise CubeConnectionError(f"{command} not sent: the lamp's connection was closed (reload or removal)")
         if not self.profile.accepts(command):
             raise BulbException({
                 "code": -1,
@@ -294,8 +302,16 @@ class LampClient(UdpChannelMixin, TcpSocketMixin, BulbCommandsMixin, ConnectionH
             raise BulbException({"code": -1, "message": refusal})
 
 
+    def reopen(self) -> None:
+        """The light added again after close (an entity id renamed before
+        Home Assistant 2026.11 removes and adds the same light): commands
+        open their connections again."""
+        self._closed = False
+
     def close(self) -> None:
-        """Close every socket to the lamp (the light is being removed)."""
+        """Close every socket to the lamp (the light is being removed); no
+        command opens one again (_check_supported)."""
+        self._closed = True
         if self._udp_recovery is not None:
             self._udp_recovery.cancel()
             self._udp_recovery = None

@@ -66,6 +66,8 @@ def storage_data(hass: HomeAssistant) -> dict:
         "favourites": data.get("favourites", {}),
         "rotation": data.get("rotation", {}),
         "drawing": data.get("drawing", {}),
+        # Right as Remote playlists of deleted lamps (remote_playlist_backup).
+        "remote_playlists": data.get("remote_playlists", []),
         "names_version": NAMES_VERSION,
     }
 
@@ -257,6 +259,7 @@ async def async_load_storage(hass: HomeAssistant) -> None:
             "favourites": stored_data.get("favourites", {}),
             "rotation": stored_data.get("rotation", {}),
             "drawing": stored_data.get("drawing", {}),
+            "remote_playlists": stored_data.get("remote_playlists", []),
         })
         hass.data[DOMAIN].pop("storage_init_error", None)
         storage_ready.set()

@@ -230,6 +230,21 @@ def _attributes(node) -> dict:
     return attributes if isinstance(attributes, dict) else {}
 
 
+def _guarded(callback: Callable[[Any, Any], None], what: str) -> Callable[[Any, Any], None]:
+    """A Matter event callback that never raises: the Matter client calls
+    its subscribers from its listen loop, and an error escaping there ends
+    that loop, so Home Assistant reloads its whole Matter integration and
+    every Matter device in the house goes unavailable, not only this lamp."""
+
+    def guarded(event, value) -> None:
+        try:
+            callback(event, value)
+        except Exception:  # noqa: BLE001 - logged; the Matter client must go on
+            _LOGGER.exception("Handling the lamp's Matter report (%s) failed", what)
+
+    return guarded
+
+
 def matter_client(hass):
     """Home Assistant's Matter client, or None (no Matter integration, not
     loaded yet)."""
@@ -323,7 +338,7 @@ class MatterLink:
             self.values[name] = attributes.get(path)
             self._unsubscribe.append(
                 client.subscribe_events(
-                    self._report_callback(name),
+                    _guarded(self._report_callback(name), name),
                     node_filter=node.node_id,
                     attr_path_filter=path,
                 )
@@ -333,7 +348,9 @@ class MatterLink:
         # so its restart would go unseen (its old reboot count kept while
         # the lamp reports the next one).
         self._unsubscribe.append(
-            client.subscribe_events(self._node_callback(), node_filter=node.node_id)
+            client.subscribe_events(
+                _guarded(self._node_callback(), "node update"), node_filter=node.node_id
+            )
         )
         _LOGGER.info("Linked to Matter node %s", node.node_id)
         for name in self._reported:

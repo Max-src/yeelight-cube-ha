@@ -542,25 +542,10 @@ function _clockCharAdvance(letter, glyph, metrics) {
   return width + 1;
 }
 
-function _clockGradientColor(palette, factor) {
-  factor = Math.max(0.0, Math.min(1.0, factor));
-  if (palette.length === 1) return palette[0];
-  const scaled = factor * (palette.length - 1);
-  const idx = Math.min(palette.length - 2, Math.floor(scaled));
-  const local = scaled - idx;
-  const s = palette[idx],
-    e = palette[idx + 1];
-  return [
-    Math.round(s[0] + (e[0] - s[0]) * local),
-    Math.round(s[1] + (e[1] - s[1]) * local),
-    Math.round(s[2] + (e[2] - s[2]) * local),
-  ];
-}
-
-// The style's colours run along the frame (`last`: its last column).
-function _clockPixelColor(styleId, charIndex, col, last = 19) {
+// A plain style's colour (styles 4-10), yellow for any other id: styles over
+// an effect (1-3, 11 and up) never come here, their glyphs show the effect.
+function _clockPixelColor(styleId) {
   const fixed = {
-    2: [0, 221, 255],
     4: [255, 255, 255],
     5: [34, 238, 178],
     6: [255, 238, 0],
@@ -569,44 +554,7 @@ function _clockPixelColor(styleId, charIndex, col, last = 19) {
     9: [0, 222, 255],
     10: [132, 24, 238],
   };
-  if (fixed[styleId]) return fixed[styleId];
-  if (styleId === 3)
-    return [
-      [243, 38, 229],
-      [43, 120, 255],
-      [21, 223, 131],
-      [125, 255, 23],
-    ][charIndex % 4];
-  if (styleId === 12)
-    return [
-      [70, 132, 255],
-      [255, 230, 39],
-    ][charIndex % 2];
-  const palettes = {
-    1: [
-      [255, 55, 20],
-      [255, 201, 30],
-      [44, 238, 88],
-      [38, 157, 255],
-      [230, 31, 224],
-    ],
-    11: [
-      [255, 93, 19],
-      [235, 64, 91],
-      [124, 25, 242],
-    ],
-    13: [
-      [35, 92, 230],
-      [73, 143, 255],
-      [229, 246, 255],
-    ],
-    14: [
-      [25, 143, 255],
-      [56, 183, 255],
-      [230, 248, 255],
-    ],
-  };
-  return _clockGradientColor(palettes[styleId] || [[255, 238, 0]], col / last);
+  return fixed[styleId] || [255, 238, 0];
 }
 
 /**
@@ -800,7 +748,7 @@ export function renderClockFrame(attrs, fontMap, metrics, phase = 0, speed = nul
               ? [255, 255, 255]
               : flatOverride
                 ? flatOverride
-                : _clockPixelColor(styleId, i, strip[col], width - 1);
+                : _clockPixelColor(styleId);
         }
       }
     }
@@ -820,7 +768,7 @@ export function renderClockFrame(attrs, fontMap, metrics, phase = 0, speed = nul
           ? [255, 255, 255]
           : flatOverride
             ? flatOverride
-            : _clockPixelColor(styleId, 0, column, width - 1);
+            : _clockPixelColor(styleId);
     }
   }
   // A Cube Matrix's spots shown as the lamp lights them (matrix-modules.js).

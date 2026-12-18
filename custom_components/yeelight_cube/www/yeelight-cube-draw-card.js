@@ -46,7 +46,7 @@ import { YeelightCardMixin, cubeLampEntities } from "./card-base.js";
 import { cardShell, lampUnavailableLine } from "./card-shell.js";
 import { previewOnly } from "./offline-preview-state.js";
 import { normalizeCardOptions } from "./card-config.js";
-import { defineOnce, registerCustomCard } from "./card-registration.js";
+import { cardDocumentation, defineOnce, registerCustomCard } from "./card-registration.js";
 import { PaletteCardsMixin } from "./draw-card-palette-cards.js";
 import { PixelArtActionsMixin } from "./draw-card-pixel-art-actions.js";
 import {
@@ -989,8 +989,9 @@ defineOnce("yeelight-cube-draw-card", YeelightCubeDrawCard);
 // Register with Home Assistant's card picker
 registerCustomCard({
     type: "yeelight-cube-draw-card",
-    name: "Yeelight Draw Card",
+    name: "Yeelight Cube Draw",
     description:
       "Draw pixel art and control your Yeelight Cube matrix display.",
     preview: true,
+    documentationURL: cardDocumentation("draw-card"),
   });

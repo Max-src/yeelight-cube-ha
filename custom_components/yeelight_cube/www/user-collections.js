@@ -38,11 +38,14 @@ export const USER_COLLECTIONS = Object.freeze({
 });
 
 /** The sensor holding a collection: the config's while it exists, else
- * the one found (sensor-lookup.js; a renamed sensor is found again). */
-export function collectionSensor(hass, config, kind) {
+ * the one found (sensor-lookup.js; a renamed sensor is found again). With
+ * `owner` (the card, editor or store asking on every state push), a sensor
+ * not found is looked for again only after COLLECTION_SENSOR_RETRY_MS, not
+ * by scanning every entity on each push. */
+export function collectionSensor(hass, config, kind, owner = null) {
   const configured = config?.[USER_COLLECTIONS[kind].sensorOption];
   if (configured && hass?.states?.[configured]) return configured;
-  return findCollectionSensor(hass, kind) ?? configured;
+  return findCollectionSensor(hass, kind, owner) ?? configured;
 }
 
 /**
@@ -51,9 +54,9 @@ export function collectionSensor(hass, config, kind) {
  * sends scalar attributes first): CollectionState.observe(items, count)
  * only trusts the array once both agree.
  */
-export function collectionItems(hass, config, kind) {
+export function collectionItems(hass, config, kind, owner = null) {
   const attributes =
-    hass?.states?.[collectionSensor(hass, config, kind)]?.attributes;
+    hass?.states?.[collectionSensor(hass, config, kind, owner)]?.attributes;
   const items =
     USER_COLLECTIONS[kind].attributes
       .map((name) => attributes?.[name])
@@ -62,6 +65,70 @@ export function collectionItems(hass, config, kind) {
     ? attributes.count
     : items.length;
   return { items, count };
+}
+
+// A sensor state from the REST API as a collection: its array, its count
+// and its content (content_hash; a sensor without one is told apart by its
+// count), or null without an array.
+function collectionAnswer(kind, state) {
+  const attributes = state?.attributes;
+  const items = USER_COLLECTIONS[kind].attributes
+    .map((name) => attributes?.[name])
+    .find(Array.isArray);
+  if (!items) return null;
+  const count = Number.isInteger(attributes.count) ? attributes.count : items.length;
+  return { items, count, hash: attributes.content_hash ?? `count:${count}` };
+}
+
+// The REST fetches of the collections, shared by every store of the page
+// (Palettes and Draw cards, the editors' Arrange blocks): per connection to
+// Home Assistant and per sensor, the request for the content last announced
+// (its hash), in flight or answered. The cards showing one collection make
+// one request per new content, not one each, and a card added later takes
+// the answer already there.
+const sharedFetches = new WeakMap();
+
+/**
+ * The `kind` collection of `sensor` with the content `wanted` (a hash; null
+ * takes any): asked again (6 times, 200 ms apart) until the REST answer has
+ * it, else the last answer as it is (`ready` false). Null when the sensor
+ * holds no array. Only an answer with the wanted content is kept for later
+ * stores.
+ */
+export function fetchCollection(hass, kind, sensor, wanted = null) {
+  const owner = hass.connection || hass.callApi;
+  let fetches = sharedFetches.get(owner);
+  if (!fetches) sharedFetches.set(owner, (fetches = new Map()));
+  const key = `${kind}\n${sensor}`;
+  const entry = fetches.get(key);
+  if (entry && wanted != null && entry.wanted === wanted) return entry.promise;
+  const forget = () => {
+    if (fetches.get(key)?.promise === promise) fetches.delete(key);
+  };
+  const promise = requestCollection(hass, kind, sensor, wanted).then(
+    (answer) => {
+      if (!answer?.ready || wanted == null) forget();
+      return answer;
+    },
+    (error) => {
+      forget();
+      throw error;
+    },
+  );
+  fetches.set(key, { wanted, promise });
+  return promise;
+}
+
+async function requestCollection(hass, kind, sensor, wanted) {
+  let answer = null;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 200));
+    answer = collectionAnswer(kind, await hass.callApi("GET", `states/${sensor}`));
+    if (!answer) return null;
+    answer.ready = wanted == null || answer.hash === wanted;
+    if (answer.ready) break;
+  }
+  return answer;
 }
 
 /**
@@ -154,10 +221,10 @@ export class CollectionStore {
   }
 
   update(hass, config) {
-    const sensor = collectionSensor(hass, config, this.kind);
+    const sensor = collectionSensor(hass, config, this.kind, this);
     const state = sensor ? hass?.states?.[sensor] : undefined;
     if (!state) return false;
-    const { items, count } = collectionItems(hass, config, this.kind);
+    const { items, count } = collectionItems(hass, config, this.kind, this);
     const hadPending = !!this.pending.pending;
     this.pending.observe(items, count);
     let changed = hadPending && !this.pending.pending;
@@ -173,14 +240,14 @@ export class CollectionStore {
 
   items(hass, config) {
     if (this.pending.pending) return this.pending.pending.items;
-    const sensor = collectionSensor(hass, config, this.kind);
+    const sensor = collectionSensor(hass, config, this.kind, this);
     if (
       this.fresh &&
       this.fresh.sensor === sensor &&
       this.fresh.hash === this.lastHash
     )
       return this.fresh.items;
-    return collectionItems(hass, config, this.kind).items;
+    return collectionItems(hass, config, this.kind, this).items;
   }
 
   async edit(hass, items, service, data, { onError } = {}) {
@@ -207,39 +274,24 @@ export class CollectionStore {
    * The sensor's array from the REST API: retried (6 times, 200 ms apart)
    * until `until(items)` holds, or else until its hash matches the one the
    * last state announced (the last try is then taken as it is). True when
-   * a fresh array was taken.
+   * a fresh array was taken. Without `until` the request is shared with
+   * every store asking for the same content (fetchCollection); content
+   * announced meanwhile is fetched next.
    */
   async fetch(hass, sensor, until = null) {
     if (!sensor || typeof hass?.callApi !== "function") return false;
-    if (!until && this._fetching) return false;
+    if (until) return this._fetchUntil(hass, sensor, until);
+    if (this._fetching) return false;
     const context = this.context;
-    if (!until) this._fetching = true;
+    this._fetching = true;
     try {
-      for (let attempt = 0; attempt < 6; attempt++) {
-        const state = await hass.callApi("GET", `states/${sensor}`);
-        if (context !== this.context) return false;
-        const attributes = state?.attributes;
-        const items = USER_COLLECTIONS[this.kind].attributes
-          .map((name) => attributes?.[name])
-          .find(Array.isArray);
-        if (!items) return false;
-        const count = Number.isInteger(attributes.count) ? attributes.count : items.length;
-        // Sensors without a content_hash are told apart by their count.
-        const hash = attributes.content_hash ?? `count:${count}`;
-        const ready = until
-          ? until(items)
-          : this.lastHash == null || hash === this.lastHash;
-        if (!ready && attempt < 5) {
-          await new Promise((resolve) => setTimeout(resolve, 200));
-          if (context !== this.context) return false;
-          continue;
-        }
-        if (!ready && until) return false;
-        this.fresh = { sensor, items, hash };
-        this.lastHash = hash;
-        this.lastCount = count;
-        this.pending.observe(items, count);
-        this.onChange?.();
+      for (let pass = 0; pass < 3; pass++) {
+        const wanted = this.lastHash;
+        const answer = await fetchCollection(hass, this.kind, sensor, wanted);
+        if (context !== this.context || !answer) return false;
+        // Newer content was announced while this one was fetched.
+        if (this.lastHash !== wanted && answer.hash !== this.lastHash && pass < 2) continue;
+        this._take(sensor, answer);
         return true;
       }
       return false;
@@ -247,7 +299,44 @@ export class CollectionStore {
       console.warn(`[${this.kind}] Could not fetch the collection:`, error);
       return false;
     } finally {
-      if (!until && context === this.context) this._fetching = false;
+      if (context === this.context) this._fetching = false;
     }
+  }
+
+  // A fetch waiting for a content of its own (an edit's result): this
+  // store's request.
+  async _fetchUntil(hass, sensor, until) {
+    const context = this.context;
+    try {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const answer = collectionAnswer(
+          this.kind,
+          await hass.callApi("GET", `states/${sensor}`),
+        );
+        if (context !== this.context || !answer) return false;
+        if (!until(answer.items)) {
+          if (attempt === 5) return false;
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          if (context !== this.context) return false;
+          continue;
+        }
+        this._take(sensor, answer);
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.warn(`[${this.kind}] Could not fetch the collection:`, error);
+      return false;
+    }
+  }
+
+  // A fetched array is the freshest: shown, and taken as the published list
+  // by the pending edit.
+  _take(sensor, { items, count, hash }) {
+    this.fresh = { sensor, items, hash };
+    this.lastHash = hash;
+    this.lastCount = count;
+    this.pending.observe(items, count);
+    this.onChange?.();
   }
 }

@@ -2,8 +2,9 @@ import importlib.util
 import unittest
 from collections import deque
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+from tests.fakes import make_light, module
 from tests.test_native_features import LIGHT_SOURCE, ROOT, _load_standalone_functions
 
 # The shared brightness mapping (light_color.hardware_brightness_for).
@@ -148,6 +149,8 @@ class LampPowerTests(unittest.TestCase):
 
         def sample(light):
             light._lamp_power_pending = False
+            # A sensor shows the estimate (nothing is sampled otherwise).
+            vars(light).setdefault("_listened", lambda *topics: True)
             light.hass = SimpleNamespace(async_add_executor_job=run_now)
             light._sample_lamp_power = lambda: methods["_sample_lamp_power"](light)
             light._lamp_power_sampled = lambda state, job: methods["_lamp_power_sampled"](
@@ -195,7 +198,7 @@ class LampPowerTests(unittest.TestCase):
         light = SimpleNamespace(
             available=True, _is_on=True, lamp_draws_matrix=True, _camera_entities=[camera],
             _lamp_power_samples=deque(maxlen=6), _lamp_power_key=("Ribbon",), _lamp_power_pending=False,
-            _lamp_power_state=lambda: ("Ribbon",),
+            _lamp_power_state=lambda: ("Ribbon",), _listened=lambda *topics: True,
             hass=SimpleNamespace(is_stopping=True, async_add_executor_job=Mock()),
         )
         methods["_sample_lamp_power"](light)
@@ -221,6 +224,72 @@ class LampPowerTests(unittest.TestCase):
         self.assertEqual(
             [lamp_power.estimated_power(frame(50, RED))], list(light._lamp_power_samples)
         )
+
+    def test_nothing_is_sampled_without_a_sensor_to_show_it(self):
+        # Both sensors disabled: no frame simulated every few seconds.
+        sample = self._sampler()
+        camera = SimpleNamespace(hass=object(), simulated_lamp_frame=Mock(return_value=frame(10, WHITE)))
+        light = SimpleNamespace(
+            available=True, _is_on=True, lamp_draws_matrix=True, _brightness=255,
+            _camera_entities=[camera], _lamp_power_samples=deque([1.0], maxlen=6),
+            _lamp_power_key=("Ribbon",), _publish_power=Mock(), _lamp_power_state=lambda: ("Ribbon",),
+            _listened=lambda *topics: False,
+        )
+        sample(light)
+        camera.simulated_lamp_frame.assert_not_called()
+        self.assertEqual(0, len(light._lamp_power_samples))
+        light._listened = lambda *topics: "energy" in topics
+        sample(light)
+        camera.simulated_lamp_frame.assert_called_once()
+
+    def test_the_power_sensor_is_written_for_a_real_change_or_every_ten_seconds(self):
+        # A streamed or scrolling picture changes the estimate every frame:
+        # the power sensor is told a change of 0.5 W or more (or of source) at
+        # once, a smaller one at most every 10 s, the last one always; the
+        # energy total is told every change.
+        light_power = module("light_power")
+        now = [100.0]
+        timers = []
+
+        class Loop:
+            def call_later(self, delay, function):
+                timer = SimpleNamespace(delay=delay, function=function, cancelled=False)
+                timer.cancel = lambda: setattr(timer, "cancelled", True)
+                timers.append(timer)
+                return timer
+
+        light = make_light(available=True, lamp_draws_matrix=False)
+        light.hass = SimpleNamespace(loop=Loop())
+        told = {"power": [], "energy": []}
+        light.add_listener("power", lambda: told["power"].append(light.estimated_power))
+        light.add_listener("energy", lambda power: told["energy"].append(power))
+        with patch.object(light_power, "time", SimpleNamespace(monotonic=lambda: now[0])):
+            light._last_frame_power = 3.0
+            light._publish_power()
+            light._last_frame_power = 3.2  # small, 2 s later: waits
+            now[0] += 2
+            light._publish_power()
+            light._last_frame_power = 3.3
+            now[0] += 1
+            light._publish_power()
+            self.assertEqual([3.0], told["power"])
+            self.assertEqual([3.0, 3.2, 3.3], told["energy"])
+            self.assertEqual([8.0], [timer.delay for timer in timers])  # one timer
+            now[0] += 7
+            timers[0].function()  # the last value, when the interval ends
+            self.assertEqual([3.0, 3.3], told["power"])
+            light._last_frame_power = 4.0  # a real change: at once
+            now[0] += 1
+            light._publish_power()
+            self.assertEqual([3.0, 3.3, 4.0], told["power"])
+            light._last_frame_power = 4.1
+            light._publish_power()
+            light._last_frame_power = 4.0  # back to what is shown: nothing left to tell
+            light._publish_power()
+            self.assertTrue(timers[-1].cancelled)
+            light._is_on = False  # another source ("off"): at once
+            light._publish_power()
+            self.assertEqual([3.0, 3.3, 4.0, lamp_power.BASE_W], told["power"])
 
     def test_lamp_samples_use_the_native_mode_brightness(self):
         sample = self._sampler()

@@ -45,7 +45,7 @@ from .lamp_renderers import (
     lamp_effect_frame,
     led_appearance,
 )
-from .clock_face import clock_digit_pixels, clock_face_columns, clock_geometry, clock_text
+from .clock_face import clock_digit_pixels, clock_face_columns, clock_text
 from .device_profile import _spot_colour
 from .lamp_studio import clock_studio_runs, studio_clock_background_at, studio_drive, studio_render
 from .matrix_view import (
@@ -557,12 +557,13 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
         it is drawn vertical (the lamp stands on one end and the "Camera
         follows orientation" option is on), and whether it is drawn small for
         a live stream of an effect the lamp renders itself (_LIVE_VIEWS)."""
-        orientation = self._state().orientation
+        state = self._state()  # once: one frame never mixes two states
+        orientation = state.orientation
         vertical = is_vertical_mount(orientation) and bool(
             self._config_entry.options.get(CONF_CAMERA_FOLLOWS_ORIENTATION, False)
         )
-        live = self._live_streams > 0 and self._shows_lamp_renderer()
-        colors = self._get_matrix_colors()
+        live = self._live_streams > 0 and self._shows_lamp_renderer(state)
+        colors = self._get_matrix_colors(state)
         return viewer_frame(colors, orientation), vertical, live
 
     def _state(self, state=None):
@@ -621,7 +622,7 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
             return False
         return effect in LAMP_RENDERED_EFFECTS
 
-    def _get_matrix_colors(self) -> list[tuple]:
+    def _get_matrix_colors(self, state=None) -> list[tuple]:
         """The matrix colors scaled by a perceptual brightness curve, like
         the JS lamp-preview card does with ``matrix_colors`` (the lamp dims
         in hardware, so the published colors are never darkened):
@@ -629,7 +630,7 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
             effective = FLOOR + (1 - FLOOR) × (brightness/255)^GAMMA
             pixel     = min(255, round(v × effective))
         """
-        state = self._state()
+        state = self._state(state)
         width = self._width(state)
         pixels = width * ROWS
         if not state.is_on:
@@ -875,7 +876,7 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
         # blocks streams this frame: device_profile.columns), on its clock
         # face (its first 4 Matrix modules: clock_geometry).
         geometry = self._clock_geometry(state)
-        for index, char_index, col in clock_digit_pixels(text, colon_visible, digit_flags, turned, **geometry):
+        for index, _char_index, _col in clock_digit_pixels(text, colon_visible, digit_flags, turned, **geometry):
             if not 0 <= index < len(matrix):
                 continue
             if effect_frame is not None:
@@ -885,7 +886,7 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
             elif flat_override is not None:
                 matrix[index] = flat_override
             else:
-                matrix[index] = self._clock_pixel_color(style_id, char_index, col, width)
+                matrix[index] = self._clock_pixel_color(style_id)
         # A Cube Matrix's modules off the face (Panels, Spots, a fifth Matrix
         # module: clock_face_columns) show the background itself; a plain
         # style's background is its colour, lit in full (filmed 25 Nov).
@@ -903,7 +904,7 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
                 elif flat_override is not None:
                     matrix[index] = flat_override
                 else:
-                    matrix[index] = self._clock_pixel_color(style_id, 0, col, width)
+                    matrix[index] = self._clock_pixel_color(style_id)
 
         # Lamp order, like every frame (_view_frame turns it for the viewer).
         return matrix
@@ -911,10 +912,10 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
     def _clock_geometry(self, state=None) -> dict:
         """Where the lamp shows the clock (clock_face.clock_geometry: its
         columns, its frame's width, its blocks' columns)."""
-        profile = getattr(self._light_entity, "device_profile", None)
-        columns = self._columns(state) or COLS
-        if profile is not None and getattr(profile, "columns", None) == columns:
-            return clock_geometry(profile)
+        state = self._state(state)
+        if state.clock_geometry:
+            return state.clock_geometry
+        columns = state.columns or COLS
         return {"columns": columns, "width": max(COLS, columns), "blocks": None}
 
     def _clock_background_seconds(self, state=None) -> float:
@@ -956,33 +957,11 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
             return now - self._clock_preview_started_at
 
     @staticmethod
-    def _gradient_color(
-        palette: list[tuple[int, int, int]], factor: float
-    ) -> tuple[int, int, int]:
-        """Interpolate across a multi-stop RGB palette."""
-        factor = max(0.0, min(1.0, factor))
-        if len(palette) == 1:
-            return palette[0]
-        scaled = factor * (len(palette) - 1)
-        index = min(len(palette) - 2, int(scaled))
-        local = scaled - index
-        start, end = palette[index], palette[index + 1]
-        return tuple(
-            round(start[channel] + (end[channel] - start[channel]) * local)
-            for channel in range(3)
-        )
-
-    def _clock_pixel_color(
-        self,
-        style_id: int,
-        char_index: int,
-        col: int,
-        width: int = COLS,
-    ) -> tuple[int, int, int]:
-        """Approximate the official clock preview palette for one LED (its
-        frame column ``col`` of ``width``: the palette runs along the frame)."""
+    def _clock_pixel_color(style_id: int) -> tuple[int, int, int]:
+        """A plain clock style's colour (one with no animated background:
+        clock_style_effect gives none), like the cards' clock preview
+        (clock-preview-utils.js _clockPixelColor); yellow for any other."""
         fixed = {
-            2: (0, 221, 255),
             4: (255, 255, 255),
             5: (34, 238, 178),
             6: (255, 238, 0),
@@ -991,31 +970,7 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
             9: (0, 222, 255),
             10: (132, 24, 238),
         }
-        if style_id in fixed:
-            return fixed[style_id]
-        if style_id == 3:
-            return [(243, 38, 229), (43, 120, 255), (21, 223, 131), (125, 255, 23)][
-                char_index % 4
-            ]
-        if style_id == 12:
-            return [(70, 132, 255), (255, 230, 39)][char_index % 2]
-
-        palettes = {
-            1: [
-                (255, 55, 20),
-                (255, 201, 30),
-                (44, 238, 88),
-                (38, 157, 255),
-                (230, 31, 224),
-            ],
-            11: [(255, 93, 19), (235, 64, 91), (124, 25, 242)],
-            13: [(35, 92, 230), (73, 143, 255), (229, 246, 255)],
-            14: [(25, 143, 255), (56, 183, 255), (230, 248, 255)],
-        }
-        return self._gradient_color(
-            palettes.get(style_id, [(255, 238, 0)]),
-            col / (max(COLS, width) - 1),
-        )
+        return fixed.get(style_id, (255, 238, 0))
 
     def _face_view_columns(self, width: int) -> list[tuple[str, int]]:
         """Each spot's and panel's type and first column in the viewer's

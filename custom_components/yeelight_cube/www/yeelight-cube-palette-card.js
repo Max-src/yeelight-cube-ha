@@ -7,7 +7,7 @@ import {
   normalizeImportedPalettes,
   MAX_PALETTE_IMPORT_BYTES,
 } from "./palette-data-utils.js";
-import { defineOnce, registerCustomCard } from "./card-registration.js";
+import { cardDocumentation, defineOnce, registerCustomCard } from "./card-registration.js";
 import { normalizeCardOptions } from "./card-config.js";
 import { CollectionStore, collectionSensor } from "./user-collections.js";
 import "./collection-gallery.js";
@@ -106,7 +106,7 @@ class YeelightCubePaletteCard extends YeelightCardMixin(LitElement) {
   // What the card shows from hass (card-base _hassChanged): the palettes'
   // sensor and the lamp's colors (they decide the active palette).
   _hassInputs(hass) {
-    const sensor = collectionSensor(hass, this.config, "palettes");
+    const sensor = collectionSensor(hass, this.config, "palettes", this);
     return [this.config, sensor ? hass?.states?.[sensor] : undefined, this._lampTextColors(hass)];
   }
 
@@ -342,8 +342,9 @@ defineOnce("yeelight-cube-palette-card", YeelightCubePaletteCard);
 if (typeof window !== "undefined") {
   registerCustomCard({
     type: "yeelight-cube-palette-card",
-    name: "Yeelight Palettes Card",
+    name: "Yeelight Cube Palettes",
     description: "View and manage palettes for the Yeelight Cube.",
     preview: true,
+    documentationURL: cardDocumentation("palettes-card"),
   });
 }

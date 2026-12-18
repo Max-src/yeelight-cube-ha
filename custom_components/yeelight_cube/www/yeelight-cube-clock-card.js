@@ -78,7 +78,7 @@ import {
   viewerFrame,
   withPendingMount,
 } from "./matrix-view.js";
-import { defineOnce, registerCustomCard } from "./card-registration.js";
+import { cardDocumentation, defineOnce, registerCustomCard } from "./card-registration.js";
 import { ClockPreviewMixin } from "./clock-card-preview.js";
 import { ClockControlsMixin } from "./clock-card-controls.js";
 import { ClockPresetsMixin } from "./clock-card-presets.js";
@@ -1123,9 +1123,9 @@ defineOnce("yeelight-cube-clock-card", YeelightCubeClockCard);
 
 registerCustomCard({
   type: "yeelight-cube-clock-card",
-  name: "Yeelight Cube Clock Card",
+  name: "Yeelight Cube Clock",
   description:
     "Select, configure and visualise the lamp's built-in clock: styles, content, format and color.",
   preview: true,
-  documentationURL: "https://github.com/Max-src/yeelight-cube-ha",
+  documentationURL: cardDocumentation("clock-card"),
 });

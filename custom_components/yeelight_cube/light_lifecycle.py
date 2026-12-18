@@ -31,6 +31,10 @@ class LifecycleMixin:
 
     async def async_added_to_hass(self):
         _LOGGER.debug("[INIT] async_added_to_hass called for %s", self._lamp_name)
+        # Added again after its removal closed its connection (an entity id
+        # renamed before Home Assistant 2026.11 removes and adds the same
+        # light): it sends again.
+        self._lamp_client.reopen()
         await super().async_added_to_hass()
         # The clock's UTC offset changes on the hour (daylight saving time):
         # async_update checks it then, a few seconds past, instead of a poll
@@ -140,6 +144,7 @@ class LifecycleMixin:
         if self._lamp_power_unsub is not None:
             self._lamp_power_unsub()
             self._lamp_power_unsub = None
+        self._cancel_power_publish()
 
         # Stop any server-side rotation loop owned by this entity. Its saved
         # state is kept: a restart or reload resumes it.

@@ -1,6 +1,11 @@
 import { CARD_NAMES as names } from "./card-list.js";
 const STORAGE_KEY = "yeelight-cube:frontend-diagnostics";
 const LIMIT = 40;
+// The report is written to sessionStorage at most once a second (a snapshot
+// reads every resource timing): at once when the page is hidden or left.
+const PERSIST_MS = 1000;
+// The same event again within this time counts as a repeat of the first.
+const REPEAT_MS = 5000;
 const base = new URL(".", import.meta.url).pathname;
 
 function safeText(value) {
@@ -86,18 +91,50 @@ function install() {
     };
   }
 
+  let persistTimer = null;
+  let persistedAt = -Infinity;
+
   function persist() {
+    clearTimeout(persistTimer);
+    persistTimer = null;
     if (!enabled) return;
+    persistedAt = Date.now();
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot()));
     } catch {}
   }
 
+  // Persist within PERSIST_MS of the last write: one write for a burst.
+  function persistSoon() {
+    if (!enabled || persistTimer) return;
+    persistTimer = setTimeout(
+      persist,
+      Math.max(0, persistedAt + PERSIST_MS - Date.now()),
+    );
+  }
+
+  // Each event's content and when it last happened (repeats).
+  const seen = new WeakMap();
+
   function record(kind, details = {}) {
     if (!enabled) return;
-    current.events.push({ at: new Date().toISOString(), kind, ...details });
-    if (current.events.length > LIMIT) current.events.shift();
-    persist();
+    const now = Date.now();
+    // An event repeating in a loop (the same error...): counted on its
+    // first one instead of pushing the others out of the buffer.
+    const key = JSON.stringify([kind, details]);
+    let same = null;
+    for (let index = current.events.length - 1; index >= 0 && !same; index--)
+      if (seen.get(current.events[index])?.key === key) same = current.events[index];
+    if (same && now - seen.get(same).at < REPEAT_MS) {
+      same.repeats = (same.repeats || 0) + 1;
+      seen.get(same).at = now;
+    } else {
+      const event = { at: new Date(now).toISOString(), kind, ...details };
+      seen.set(event, { key, at: now });
+      current.events.push(event);
+      if (current.events.length > LIMIT) current.events.shift();
+    }
+    persistSoon();
   }
 
   const onError = (event) => {
@@ -117,8 +154,12 @@ function install() {
     });
   const onOffline = () => record("offline");
   const onOnline = () => record("online");
-  const onPageHide = () => record("pagehide");
-  const onVisibility = () => persist();
+  const onPageHide = () => {
+    record("pagehide");
+    persist();
+  };
+  const onVisibility = () =>
+    document.visibilityState === "hidden" ? persist() : persistSoon();
   window.addEventListener("error", onError, true);
   window.addEventListener("unhandledrejection", onRejection);
   window.addEventListener("offline", onOffline);
@@ -151,6 +192,8 @@ function install() {
     stop() {
       enabled = false;
       clearTimeout(timer);
+      clearTimeout(persistTimer);
+      persistTimer = null;
       window.removeEventListener("error", onError, true);
       window.removeEventListener("unhandledrejection", onRejection);
       window.removeEventListener("offline", onOffline);

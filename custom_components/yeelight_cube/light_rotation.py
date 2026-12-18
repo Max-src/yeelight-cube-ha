@@ -70,6 +70,88 @@ def canonical_item_name(kind: str, name: str) -> str:
     return canonical_effect_name(name)
 
 
+def normalize_rotation_items(items, kind="native") -> list:
+    """Normalize rotation entries to ``{"name", "color_mode", "color"}`` dicts.
+
+    Accepts legacy plain strings (color mode defaults to "normal") and
+    dicts of the form ``{"name": ..., "color_mode": ..., "color": [r,g,b]}``
+    produced by the cards' favourites system. A former effect or clock
+    style name (``kind``) is read as today's.
+    """
+    result = []
+    seen = set()
+    for entry in items or []:
+        if isinstance(entry, str):
+            name, color_mode, color = entry.strip(), "normal", None
+        elif isinstance(entry, dict):
+            name = str(entry.get("name", "")).strip()
+            color_mode = entry.get("color_mode") or "normal"
+            color = entry.get("color")
+        else:
+            continue
+        if not name:
+            continue
+        name = canonical_item_name(kind, name)
+        if color_mode not in NATIVE_COLOR_MODES and color_mode != "custom":
+            color_mode = "normal"
+        if color_mode == "custom":
+            if (
+                isinstance(color, (list, tuple))
+                and len(color) == 3
+                and all(isinstance(c, int) and 0 <= c <= 255 for c in color)
+            ):
+                color = list(color)
+            else:
+                # A custom mode without a valid color falls back to normal.
+                color_mode, color = "normal", None
+        else:
+            color = None
+        # Uniqueness is per (name, color mode): the same style may appear
+        # twice when favourited under two different color modes.
+        color_key = (name, color_mode, tuple(color) if color else None)
+        if color_key in seen:
+            continue
+        seen.add(color_key)
+        result.append(
+            {"name": name, "color_mode": color_mode, "color": color}
+        )
+    return result
+
+
+def rotation_check(kind: str, items, clock_presets) -> tuple[list[str], int]:
+    """A rotation list checked when it starts: the names that are no native
+    effect or clock style at all (a typo: refused), and how many of its
+    entries a step can show, counted as the rotation plays them
+    (normalize_rotation_items: one per name and colour). An animation (each
+    step would upload its GIF again) or a clock preset no longer saved
+    (``clock_presets``: the saved ones) is no error: a favourites list may
+    hold one, and a step skips it as before (_apply_rotation_native /
+    _apply_rotation_clock); it is not counted."""
+    preset_ids = {
+        preset.get("id") for preset in clock_presets or ()
+        if preset.get("kind", "style") == "style"
+    }
+    style_names = {style["name"] for style in NATIVE_CLOCK_STYLES.values()}
+    unknown, playable = [], 0
+    for item in normalize_rotation_items(items, kind):
+        name = item["name"]
+        if kind == "clock" and name.startswith(CLOCK_PRESET_PREFIX):
+            playable += name[len(CLOCK_PRESET_PREFIX):] in preset_ids
+        elif kind == "clock":
+            if name in style_names:
+                playable += 1
+            elif name not in unknown:
+                unknown.append(name)
+        else:
+            spec = ALL_NATIVE_EFFECTS.get(name)
+            if spec is None:
+                if name not in unknown:
+                    unknown.append(name)
+            elif not spec.get("animation"):
+                playable += 1
+    return unknown, playable
+
+
 def _former_names(kind, items) -> bool:
     """Whether saved entries (favourites, a rotation) of ``kind`` name an
     effect or clock style by a name it had before."""
@@ -195,51 +277,8 @@ class RotationMixin:
         return style["name"] if style else None
 
     def _normalize_rotation_items(self, items, kind="native") -> list:
-        """Normalize rotation entries to ``{"name", "color_mode", "color"}`` dicts.
-
-        Accepts legacy plain strings (color mode defaults to "normal") and
-        dicts of the form ``{"name": ..., "color_mode": ..., "color": [r,g,b]}``
-        produced by the cards' favourites system. A former effect or clock
-        style name (``kind``) is read as today's.
-        """
-        result = []
-        seen = set()
-        for entry in items or []:
-            if isinstance(entry, str):
-                name, color_mode, color = entry.strip(), "normal", None
-            elif isinstance(entry, dict):
-                name = str(entry.get("name", "")).strip()
-                color_mode = entry.get("color_mode") or "normal"
-                color = entry.get("color")
-            else:
-                continue
-            if not name:
-                continue
-            name = canonical_item_name(kind, name)
-            if color_mode not in NATIVE_COLOR_MODES and color_mode != "custom":
-                color_mode = "normal"
-            if color_mode == "custom":
-                if (
-                    isinstance(color, (list, tuple))
-                    and len(color) == 3
-                    and all(isinstance(c, int) and 0 <= c <= 255 for c in color)
-                ):
-                    color = list(color)
-                else:
-                    # A custom mode without a valid color falls back to normal.
-                    color_mode, color = "normal", None
-            else:
-                color = None
-            # Uniqueness is per (name, color mode): the same style may appear
-            # twice when favourited under two different color modes.
-            color_key = (name, color_mode, tuple(color) if color else None)
-            if color_key in seen:
-                continue
-            seen.add(color_key)
-            result.append(
-                {"name": name, "color_mode": color_mode, "color": color}
-            )
-        return result
+        """Rotation entries as one rotation plays them (normalize_rotation_items)."""
+        return normalize_rotation_items(items, kind)
 
     def _normalize_favourites(self, items, kind="native") -> list:
         """Normalize a favourites list the way rotation items are normalized

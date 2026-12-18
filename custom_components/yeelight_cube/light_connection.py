@@ -16,8 +16,10 @@ from homeassistant.exceptions import HomeAssistantError  # type: ignore
 from homeassistant.core import callback  # type: ignore
 from yeelight import BulbException  # type: ignore
 
+from . import rediscovery
 from .command_errors import note_command_result
-from .const import LAMP_MODES, MATRIX_DISPLAY_MODES
+from .errors import failed
+from .const import DOMAIN, LAMP_MODES, MATRIX_DISPLAY_MODES
 from .lamp_protocol import (
     LAMP_ERRORS,
     CubeConnectionError,
@@ -120,8 +122,6 @@ class ConnectionMixin:
         self._health_check_task = None
         # Health check interval is adaptive (computed dynamically):
         # 10s during active failures, 15s when recently online, 60s when long-dead
-        # Throttle runtime SSDP rediscovery (lamp may have changed IP via DHCP).
-        self._last_rediscovery_attempt = 0.0
 
         # Per coalesce key, bumped by each operation queued with it; an older
         # one still waiting for the lamp is skipped (_execute_hardware_op).
@@ -355,6 +355,20 @@ class ConnectionMixin:
             )
             note_command_result(self, op_name, e)
         return False
+
+    async def _execute_or_fail(self, func, op_name: str, **options) -> None:
+        """``func`` under the lamp's lock (_execute_hardware_op) for a change
+        the user waits on (a control, an action that awaits the lamp): when
+        it did not run or failed, the translated command_failed error is
+        raised, so nothing is published as done that the lamp did not do."""
+        before = getattr(self, "_last_connection_error", None)
+        if await self._execute_hardware_op(func, op_name, **options) is not False:
+            return
+        error = getattr(self, "_last_connection_error", None)
+        raise failed(
+            "command_failed",
+            error=error if error and error != before else "the lamp did not apply it (see the log)",
+        )
 
     def recent_hard_timeouts(self) -> list[float]:
         """The hard timeouts (time.monotonic()) of the last
@@ -768,6 +782,10 @@ class ConnectionMixin:
         it. ``outage``: how long it was unreachable (None: it never was, the
         operations only failed)."""
         self._lamp_client.mark_recovered()  # Fresh socket, backoff reset
+        entry = getattr(self, "_config_entry", None)
+        if self.hass is not None and entry is not None:
+            # Its next outage starts with a scan for a new address at once.
+            rediscovery.lamp_answers(self.hass.data.setdefault(DOMAIN, {}), entry.entry_id)
         self._display_retry_count = 0
         self._direct_mode_lost()  # Force FX mode re-send
         if outage is not None:
@@ -858,12 +876,9 @@ class ConnectionMixin:
         DHCP can move the lamp while the entry is loaded; probing the stale IP
         forever can never recover. Rediscovery matches by hardware device_id
         and updates the config entry, whose update listener reloads the entry
-        with the new address.
+        with the new address. How often: rediscovery.scan_due, the schedule
+        the entry's setup retries share.
         """
-        now = time.time()
-        if now - self._last_rediscovery_attempt < 60:
-            return
-        self._last_rediscovery_attempt = now
         if self._config_entry is None or self.hass is None:
             return
         try:

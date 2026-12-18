@@ -14,6 +14,7 @@ import sys
 import asyncio
 import base64
 import colorsys
+import contextlib
 import datetime
 import json
 from pathlib import Path
@@ -106,12 +107,28 @@ class TranslatedError(ValueError, RuntimeError):
         super().__init__(STRINGS["exceptions"][key]["message"].format(**placeholders))
 
 
+@contextlib.contextmanager
+def _command_errors():
+    """errors.command_errors, with the tests' translated error: the lamp not
+    reached or refusing becomes command_failed; translated errors pass."""
+    input_error = import_pure_module("input_error").InputError
+    try:
+        yield
+    except TranslatedError:
+        raise
+    except input_error as err:
+        raise TranslatedError(err.key, **err.placeholders) from err
+    except (*PROTOCOL.LAMP_ERRORS, TimeoutError) as err:
+        raise TranslatedError("command_failed", error=str(err) or type(err).__name__) from err
+
+
 # errors.py's helpers, for the functions the tests load on their own.
 ERRORS = {
     "invalid": TranslatedError,
     "failed": TranslatedError,
     "invalid_input": lambda err: TranslatedError(err.key, **err.placeholders),
     "InputError": import_pure_module("input_error").InputError,
+    "command_errors": _command_errors,
 }
 
 _DEFAULT_NAMESPACE = {
@@ -122,7 +139,7 @@ _DEFAULT_NAMESPACE = {
         "DEFAULT_NATIVE_EFFECT_SPEED", "streamed_slot", "INTERNAL_REDRAW",
     )},
     # What an animation's GIF is drawn with (light_native.animation_look).
-    **{name: COLOR_ADJUSTMENTS[name] for name in ("ADJUSTMENT_DEFAULTS", "active_adjustments")},
+    **{name: COLOR_ADJUSTMENTS[name] for name in ("ADJUSTMENT_DEFAULTS", "ADJUSTMENT_RANGES", "active_adjustments")},
     # The palette color mode's rule (light_native imports it).
     **{name: LAMP_RENDERERS[name] for name in (
         "palette_music_flow", "palette_words", "music_palette", "clock_palette_words",
@@ -570,8 +587,11 @@ class NativeFeatureTests(unittest.TestCase):
         light._lamp_client.reply = None
         before = light._power_on_state
         other = next(state for state in CONST.POWER_ON_STATES if state != before)
-        with self.assertRaises(PROTOCOL.CubeConnectionError):
+        # Under the lamp's lock (never alongside a frame): its failure is the
+        # translated command_failed error, not a raw connection error.
+        with self.assertRaises(HomeAssistantError) as raised:
             run_on_loop(light.async_set_power_on_state(other))
+        self.assertEqual("command_failed", raised.exception.translation_key)
         self.assertEqual(before, light._power_on_state)
         with self.assertRaises(PROTOCOL.CubeConnectionError):
             run_on_loop(light.async_set_button_effects(["Rainbow"]))
@@ -819,6 +839,41 @@ class NativeFeatureTests(unittest.TestCase):
         light.async_apply_display_mode.assert_awaited_once_with(update_type="color_change")
         light.apply.assert_not_awaited()
         self.assertEqual(palette["colors"], light._text_colors)
+
+    def test_the_palette_dropdown_shows_the_palette_the_colours_match(self):
+        # Colours set anywhere (a card, set_text_colors, load_palette,
+        # restore) are told once, when the light publishes them; the
+        # dropdown then shows the saved palette with those colours, or none.
+        select = module("select")
+        sunset = {"name": "Sunset", "colors": [[255, 80, 0], [120, 0, 200]]}
+        same = {"name": "Same", "colors": [[255, 80, 0], [120, 0, 200]]}
+        ocean = {"name": "Ocean", "colors": [[0, 40, 255]]}
+        hass = FakeHass({CONST.DOMAIN: {"palettes_v2": [sunset, same, ocean]}})
+        light = make_light()
+        entity = select.YeelightCubePaletteSelect(light, "192.0.2.10", None, hass)
+        told = []
+        light.add_listener("text_colors", lambda: told.append(1))
+        light.add_listener("text_colors", entity.async_update_from_light)
+        light._text_colors = [(0, 40, 255)]
+        light.async_write_ha_state()
+        self.assertEqual("Ocean", entity._attr_current_option)
+        light.async_write_ha_state()  # nothing new: not told again
+        self.assertEqual(1, len(told))
+        light._text_colors = [(1, 2, 3)]
+        light.async_write_ha_state()
+        self.assertIsNone(entity._attr_current_option)
+        # Two palettes with the same colours: the first, or the one chosen.
+        light._text_colors = [(255, 80, 0), (120, 0, 200)]
+        light.async_write_ha_state()
+        self.assertEqual("Sunset", entity._attr_current_option)
+        light.async_apply_palette_colors = AsyncMock(side_effect=lambda colors: (
+            setattr(light, "_text_colors", colors), light.async_write_ha_state()))
+        run_on_loop(entity.async_select_option("Same"))
+        self.assertEqual("Same", entity._attr_current_option)
+        # A palette deleted while shown is cleared with the options.
+        hass.data[CONST.DOMAIN]["palettes_v2"] = [ocean]
+        entity.async_update_from_collection()
+        self.assertIsNone(entity._attr_current_option)
 
     def test_health_recovery_restarts_active_music_flow(self):
         # A turn_on redraw does not leave Music Flow (the recovery restarts

@@ -95,13 +95,18 @@ class MusicChannelTests(unittest.TestCase):
             await asyncio.sleep(0.1)
             self.assertTrue(channel.is_open)
             self.assertEqual(channel.sessions_opened, 1)
+            # Connected: no longer listening (a second lamp gets the music
+            # port), and the connection still carries frames.
+            self.assertIsNone(channel._server)
+            self.assertIsNone(await channel.request("update_leds", ["BBBB"]))
+            await asyncio.sleep(0.1)
             channel.close(); lamp.server.close()
             return lamp
         lamp = run(scenario())
         self.assertEqual(lamp.tcp_methods, ["set_music"])
         # What every new connection holds first (direct mode), then the commands.
         self.assertEqual([line["method"] for line in lamp.music_lines],
-                         ["activate_fx_mode", "set_bright", "update_leds"])
+                         ["activate_fx_mode", "set_bright", "update_leds", "update_leds"])
 
     def test_reads_get_the_lamps_answer_over_tcp(self):
         async def scenario():

@@ -9,7 +9,8 @@
  *     .items=${items}                 // the gallery's visible items
  *     .active=${key}                  // the active item (centred when it changes)
  *     .geometry=${geometry}           // wheelGeometry() of gallery-layouts.js
- *     .renderItem=${(item, index, style, centred) => …}
+ *     .renderItem=${(item, index, style, centred, full) => …}
+ *                                     // full: draw its preview (preview-window.js)
  *     .onMove=${(key) => …}           // the centred item after a move, or null
  *   ></yc-wheel>`
  *
@@ -19,6 +20,7 @@
  */
 import { LitElement, html, nothing } from "./lib/lit-all.js";
 import { defineOnce } from "./card-registration.js";
+import { inPreviewWindow } from "./preview-window.js";
 
 // Pixels of vertical drag that move the wheel one item.
 const DRAG_STEP = 40;
@@ -194,7 +196,13 @@ class YcWheel extends LitElement {
           @mouseleave=${() => this._endDrag()}
         >
           ${this.items.map((item, index) =>
-            this.renderItem(item, index, wheelItemPlace(index, this.center), index === this.center),
+            this.renderItem(
+              item,
+              index,
+              wheelItemPlace(index, this.center),
+              index === this.center,
+              inPreviewWindow(index, this.center, geometry.previewRadius),
+            ),
           )}
         </div>
       </div>

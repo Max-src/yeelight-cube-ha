@@ -9,7 +9,7 @@ import json
 import sys
 import types
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 from ha_stubs import import_pure_module  # noqa: E402
@@ -154,6 +154,28 @@ class MatterLinkTests(unittest.TestCase):
         self.reports = []
         self.client = FakeClient([node(1, {"0/40/2": 0x117C}), node(2, dict(CUBE_ATTRIBUTES))])
         self.link = LINK.MatterLink(hass_with(self.client), lambda *report: self.reports.append(report))
+
+    def test_an_error_handling_a_report_never_reaches_the_matter_client(self):
+        # The Matter client calls its subscribers from its listen loop: an
+        # error escaping there would reload Home Assistant's whole Matter
+        # integration. It is logged, and the next report is handled.
+        handled = []
+
+        def on_report(name, value, initial):
+            if not initial and value == 34:
+                raise RuntimeError("broken")
+            handled.append((name, value, initial))
+
+        link = LINK.MatterLink(hass_with(self.client), on_report)
+        self.assertTrue(link.refresh(LAMP_IP, None))
+        with self.assertLogs(LINK._LOGGER, "ERROR"):
+            self.client.push(2, LINK.EFFECT, 34)
+        self.client.push(2, LINK.EFFECT, 35)
+        self.assertEqual(("effect", 35, False), handled[-1])
+        node_update = self.client.subscriptions[(2, None)]
+        with self.assertLogs(LINK._LOGGER, "ERROR"):
+            node_update(types.SimpleNamespace(value="node_updated"),
+                        node(2, {**CUBE_ATTRIBUTES, LINK.EFFECT: 34}))
 
     def test_links_follows_and_releases(self):
         self.assertTrue(self.link.refresh(LAMP_IP, None))
@@ -600,12 +622,36 @@ class FollowedReportTests(unittest.TestCase):
         def update_entry(target, options):
             target.options = options
 
-        self.light.hass = types.SimpleNamespace(config_entries=types.SimpleNamespace(async_update_entry=update_entry))
+        # data: the integration's (no playlist kept from a deleted entry).
+        self.light.hass = types.SimpleNamespace(
+            config_entries=types.SimpleNamespace(async_update_entry=update_entry), data={},
+        )
         self.light._config_entry = entry
         self.light._matter = types.SimpleNamespace(linked=True, node_id=2, values={})
         self.light._matter_commands = Channel()
         self.light._lamp_client = types.SimpleNamespace(forget_running_effect=lambda: None)
         return entry, sent
+
+    def test_a_playlist_kept_from_a_deleted_entry_is_written_back(self):
+        # The lamp was deleted with Right as Remote on (its slots black) and
+        # added again with it off: its own playlist goes back on the lamp.
+        entry, sent = self.remote_lamp([(36, 1000), (36, 1001)])
+        entry.options = {}
+        entry.data = {"matter_mac": "cc:ba:97:44:38:98"}
+        self.light.hass.data = {"yeelight_cube": {"remote_playlists": [
+            {"keys": ["mac:ccba97443898"], "playlist": [[39, 39], [42, 42]]},
+        ]}}
+        # The storage write (Home Assistant's Store): a stand-in.
+        save = Mock()
+        with patch.dict(sys.modules, {
+            f"{REMOTE.__package__}.storage": types.SimpleNamespace(async_schedule_save=save),
+        }):
+            self.light.sync_remote_playlist()
+        save.assert_called_once()
+        writes = [payload for name, payload in sent if name == "updatePersistEffectList"]
+        self.assertEqual([39, 42], [w["effect"]["effectId"] for w in writes])
+        self.assertNotIn("remote_saved_playlist", entry.options)
+        self.assertEqual([], self.light.hass.data["yeelight_cube"]["remote_playlists"])
 
     def test_buttons_as_remote_makes_the_playlist_black_and_puts_it_back(self):
         entry, sent = self.remote_lamp([(39, 39), (42, 42)])

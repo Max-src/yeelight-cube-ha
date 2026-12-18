@@ -345,6 +345,9 @@ class FakeCube:
     def close(self):
         pass
 
+    def reopen(self):
+        pass
+
     def force_tcp(self, seconds):
         self.transport = "tcp"
 
@@ -496,6 +499,7 @@ def light_state(**attrs):
     class LightState(types.SimpleNamespace, state.LightStateMixin, actions.ActionsMixin):
         is_on = property(lambda self: self._is_on)
         brightness = property(lambda self: self._brightness)
+        text_colors = property(lambda self: self._text_colors)
         # As the light reads them (light.py, light_mount_profile): a Cube
         # Lite's geometry, the clock not turned (set on the instance to change).
         device_profile = property(

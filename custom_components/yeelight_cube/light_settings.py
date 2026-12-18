@@ -244,17 +244,22 @@ class SettingsMixin:
         """Set the Cube Lite's power recovery behavior."""
         if option not in POWER_ON_STATES:
             raise ValueError(f"Unsupported power-on state: {option}")
-        self._lamp_client.close_fast_socket()
-        try:
-            result = await self._lamp_client.send_command_with_recovery(
-                "set_ps", ["cfg_init_power", POWER_ON_STATES[option]]
-            )
-            if result is None:
-                raise CubeConnectionError(
-                    "Power-on behavior command was skipped during connection cooldown"
+
+        async def _send() -> None:
+            # Under the lamp's lock: never alongside a frame or a scroll step.
+            self._lamp_client.close_fast_socket()
+            try:
+                result = await self._lamp_client.send_command_with_recovery(
+                    "set_ps", ["cfg_init_power", POWER_ON_STATES[option]]
                 )
-        finally:
-            self._lamp_client.close_command_socket()
+                if result is None:
+                    raise CubeConnectionError(
+                        "Power-on behavior command was skipped during connection cooldown"
+                    )
+            finally:
+                self._lamp_client.close_command_socket()
+
+        await self._execute_or_fail(_send, "set_power_on_state")
         self._power_on_state = option
         if self.hass is not None:
             self.async_write_ha_state()

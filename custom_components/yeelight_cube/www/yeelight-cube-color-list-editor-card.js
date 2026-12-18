@@ -19,7 +19,7 @@ import {
   NOTICE,
 } from "./card-shell.js";
 import { previewOnly } from "./offline-preview-state.js";
-import { defineOnce, registerCustomCard } from "./card-registration.js";
+import { cardDocumentation, defineOnce, registerCustomCard } from "./card-registration.js";
 import { ColorListLayoutsMixin } from "./color-list-layouts.js";
 import { normalizeCardOptions } from "./card-config.js";
 import { notifyUnreported } from "./notify-utils.js";
@@ -603,7 +603,8 @@ defineOnce("yeelight-cube-color-list-editor-card", YeelightCubeColorListEditorCa
 
 registerCustomCard({
   type: "yeelight-cube-color-list-editor-card",
-  name: "Yeelight Colors Card",
+  name: "Yeelight Cube Colors",
   description: "Edit the list of text colors for the Yeelight Cube.",
   preview: true,
+  documentationURL: cardDocumentation("colors-card"),
 });

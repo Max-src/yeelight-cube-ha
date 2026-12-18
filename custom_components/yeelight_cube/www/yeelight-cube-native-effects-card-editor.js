@@ -44,11 +44,12 @@ import {
 } from "./mode-controls-settings.js";
 import { defineOnce } from "./card-registration.js";
 import { NATIVE_COLOR_MODES } from "./clock-preview-utils.js";
+import { clockPresetLibrary } from "./clock-preset-utils.js";
+import { lampInputs } from "./card-base.js";
 
 class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement) {
   static properties = {
     _config: { state: true },
-    hass: { attribute: false },
     _open: { state: true },
   };
   // The first section, Global Settings, opens with the editor.
@@ -61,6 +62,22 @@ class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement
   }
   _change(key, value) {
     this._setOption(key, value);
+  }
+
+  // What the editor shows from hass (editor_ui_utils set hass): the lamp
+  // picker, its first lamp (the effect catalogue and the effect the color
+  // previews draw; not its matrix_colors, lampInputs), the shared color
+  // presets (and the services saving them) and the lamp's shared rotation
+  // interval. The preset manager gets the new hass when one of them changes.
+  _hassInputs(hass) {
+    const config = this._config || {};
+    return [
+      ...super._hassInputs(hass),
+      ...lampInputs(hass.states[getTargetEntities(config)[0]]),
+      clockPresetLibrary(hass),
+      hass.services,
+      sharedRotationInterval(hass, config, "native"),
+    ];
   }
   _toggle(label, key, fallback = true) {
     return createToggleRow(label, key, this._config[key] ?? fallback, (event) =>
@@ -93,8 +110,8 @@ class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement
     // again when it arrives).
     const attrs =
       withNativeEffectCatalog(
-        this.hass?.states[targets[0]]?.attributes,
-        nativeEffectCatalog(this.hass, targets[0], this),
+        this._hass?.states[targets[0]]?.attributes,
+        nativeEffectCatalog(this._hass, targets[0], this),
       ) || {};
     const effects = nativeEffectItems(attrs, {
       ...config,
@@ -196,7 +213,7 @@ class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement
         "presets",
         "Custom Colors",
         html`<yeelight-clock-preset-manager
-          .hass=${this.hass}
+          .hass=${this._hass}
           .showLibrary=${true}
           .libraryKinds=${["color_mode"]}
           .libraryKind=${"color_mode"}
@@ -333,9 +350,9 @@ class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement
           "effect",
           null,
           {
-            interval: sharedRotationInterval(this.hass, config, "native"),
+            interval: sharedRotationInterval(this._hass, config, "native"),
             onIntervalChange: (seconds) =>
-              saveEditorRotationInterval(this.hass, config, "native", seconds),
+              saveEditorRotationInterval(this._hass, config, "native", seconds),
           },
         ),
       )}

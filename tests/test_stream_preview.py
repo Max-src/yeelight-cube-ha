@@ -213,7 +213,7 @@ class TextPreviewStepTests(unittest.TestCase):
             light._text_previews_at = 0
             light._send_text_previews()
             self.assertEqual(2, len(sent))
-            light.end_text_preview_listeners()
+            light.on_remove[0]()  # the light removed: the card is told
             self.assertEqual((7, {"ended": True}), sent[-1])
             connection.subscriptions.pop(7)()
 
@@ -221,6 +221,11 @@ class TextPreviewStepTests(unittest.TestCase):
         ws = module("stream_preview_ws")
         payload = {"previews": {"Solid Color": FRAME}, "font_previews": {}}
         self.assertIs(ws.encode_text_previews(payload), ws.encode_text_previews(payload))
+        # A streamed frame too: once for every card, again for a new frame.
+        frame, copy = list(FRAME), list(FRAME)
+        self.assertIs(ws.encode_stream_frame(frame), ws.encode_stream_frame(frame))
+        self.assertEqual(ws.encode_stream_frame(frame), ws.encode_stream_frame(copy))
+        self.assertEqual(ws.encode_preview_frame(FRAME), ws.encode_stream_frame(copy))
 
     def test_a_removed_light_ends_them(self):
         light = self.scrolling_text()

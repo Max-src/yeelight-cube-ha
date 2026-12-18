@@ -81,14 +81,19 @@ NATIVE_HELPERS = _load_standalone_functions(
         "DEFAULT_NATIVE_EFFECT", "NATIVE_CLOCK_STYLES",
     )},
 )
+COLOR_UTILS = runpy.run_path(str(ROOT / "color_utils.py"))
 SELECT = _load_platform("select", SELECT_SOURCE, {
     "SelectEntity": _Base,
+    "rgb_list": COLOR_UTILS["rgb_list"],
     "FONT_MAPS": LAYOUT["FONT_MAPS"],
     "get_builtin_pixel_art_map": lambda: {},
 })
 LAMP_POWER = runpy.run_path(str(ROOT / "lamp_power.py"))
+COLOR_ADJUSTMENTS = runpy.run_path(str(ROOT / "color_adjustments.py"))
 NUMBER = _load_platform("number", (ROOT / "number.py").read_text(encoding="utf-8"), {
     "NumberEntity": _Base,
+    "ADJUSTMENT_DEFAULTS": COLOR_ADJUSTMENTS["ADJUSTMENT_DEFAULTS"],
+    "ADJUSTMENT_RANGES": COLOR_ADJUSTMENTS["ADJUSTMENT_RANGES"],
     "NumberMode": types.SimpleNamespace(SLIDER="slider"),
     "BASE_W": LAMP_POWER["BASE_W"],
     "NO_LIMIT_W": LAMP_POWER["NO_LIMIT_W"],

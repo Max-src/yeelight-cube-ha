@@ -34,6 +34,21 @@ ADJUSTMENT_DEFAULTS = {
     "invert": 0,          # 0-100: blend with the inverted color
 }
 
+# Each adjustment's range: the one place the action, its number entity, the
+# light and a restored state read it.
+ADJUSTMENT_RANGES = {
+    "hue_shift": (-180, 180),
+    "temperature": (-100, 100),
+    "saturation": (0, 200),
+    "vibrance": (0, 200),
+    "contrast": (0, 200),
+    "glow": (0, 100),
+    "grayscale": (0, 100),
+    "tint_hue": (0, 360),
+    "tint_strength": (0, 100),
+    "invert": (0, 100),
+}
+
 
 def active_adjustments(values: dict) -> dict:
     """The adjustments of ``values`` that change a color: the others left out

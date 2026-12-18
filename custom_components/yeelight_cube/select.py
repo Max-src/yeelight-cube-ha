@@ -11,8 +11,9 @@ from homeassistant.core import HomeAssistant, callback # type: ignore
 from homeassistant.helpers.entity import EntityCategory  # type: ignore
 from homeassistant.helpers.entity_platform import AddEntitiesCallback # type: ignore
 
-from .errors import invalid
+from .errors import command_errors, invalid
 from .pixel_art_storage import pixel_art_width
+from .color_utils import rgb_list
 from .light_matrix import MatrixSettingUnavailable
 from .const import (
     CONF_IP,
@@ -166,10 +167,11 @@ class CubeSettingSelect(CubeSelect):
         value = self._values.get(option)
         if value is None:
             raise invalid("unknown_option", option=option)
-        if self._spec.setter:
-            await getattr(self._light_entity, self._spec.setter)(value)
-        else:
-            self._light_entity.set_setting(self._spec.attr, value)
+        with command_errors():
+            if self._spec.setter:
+                await getattr(self._light_entity, self._spec.setter)(value)
+            else:
+                self._light_entity.set_setting(self._spec.attr, value)
         self._write_states()
 
 
@@ -297,8 +299,12 @@ class _CollectionSelect(CubeSelect):
 
 
 class YeelightCubePaletteSelect(_CollectionSelect):
-    """Select entity for choosing a palette to apply to the Yeelight Cube Lite."""
+    """Select entity for choosing a palette to apply to the Yeelight Cube.
+    It shows the saved palette the lamp's text colours match, whoever set
+    them (a card, set_text_colors, load_palette, restore), and none when
+    they match no saved palette."""
 
+    _topic = "text_colors"
     _collection_key = "palettes_v2"
     _default_name = "Palette"
 
@@ -307,6 +313,26 @@ class YeelightCubePaletteSelect(_CollectionSelect):
 
     def _update_options(self):
         self._attr_options = self._names() or [NO_PALETTES]
+        self._attr_current_option = self._matching_palette()
+
+    def _matching_palette(self) -> str | None:
+        """The name of the saved palette with the lamp's text colours: the
+        one shown already when several have them, else the first."""
+        colors = rgb_list(self._light_entity.text_colors)
+        if not colors:
+            return None
+        names = [
+            name for name, item in zip(self._names(), self._items())
+            if rgb_list(item.get("colors")) == colors
+        ]
+        current = getattr(self, "_attr_current_option", None)
+        return current if current in names else next(iter(names), None)
+
+    @callback
+    def async_update_from_light(self) -> None:
+        """The lamp's text colours changed: show the palette they match."""
+        self._attr_current_option = self._matching_palette()
+        super().async_update_from_light()
 
     async def async_select_option(self, option: str) -> None:
         """Handle palette selection."""
@@ -324,11 +350,14 @@ class YeelightCubePaletteSelect(_CollectionSelect):
             raise invalid("palette_no_colors", name=option)
 
         # The palette's colors for the text modes (the drawing is left).
-        await self._light_entity.async_apply_palette_colors(palette["colors"])
-        _LOGGER.debug("[PALETTE SELECT] Applied %s colors to light entity", len(palette['colors']))
-
-        # Update the current selection
+        # Shown as chosen first, so that among palettes with the same colours
+        # the light's publish (text_colors) keeps this one.
         self._attr_current_option = option
+        try:
+            await self._light_entity.async_apply_palette_colors(palette["colors"])
+        finally:
+            self._attr_current_option = self._matching_palette()
+        _LOGGER.debug("[PALETTE SELECT] Applied %s colors to light entity", len(palette['colors']))
         self._write_states()
 
 

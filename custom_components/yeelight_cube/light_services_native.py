@@ -37,9 +37,9 @@ from .light_rotation import (
     FAVOURITE_KINDS,
     MAX_ROTATION_INTERVAL,
     MIN_ROTATION_INTERVAL,
+    rotation_check,
 )
-from .errors import failed, invalid, invalid_input
-from .input_error import InputError
+from .errors import command_errors, failed, invalid
 from .light_services_common import (
     LAMP_TARGET_FIELDS,
     FAVOURITE_LIST_SCHEMA,
@@ -75,6 +75,15 @@ def async_register_native_services(hass: HomeAssistant) -> None:
         interval = service_call.data.get("interval", 60)
         kind = service_call.data.get("kind", "native")
         if not isinstance(items, (list, tuple)) or len(items) < 2:
+            raise invalid("rotation_too_few")
+        # Told to the caller before anything starts (the rotation itself runs
+        # in the background): a name no step can show, or fewer than two.
+        unknown, playable = rotation_check(
+            kind, items, hass.data.get(DOMAIN, {}).get("clock_presets", [])
+        )
+        if unknown:
+            raise invalid("rotation_unknown_items", names=", ".join(unknown))
+        if playable < 2:
             raise invalid("rotation_too_few")
 
         # Lamps started by one call share a schedule; the group is saved so a
@@ -188,10 +197,8 @@ def async_register_native_services(hass: HomeAssistant) -> None:
         on each lamp in turn: its errors reach the caller."""
         modules = list(service_call.data["modules"])
         for lamp in _resolve_entities(service_call, "SET_MATRIX_MODULES"):
-            try:
+            with command_errors():
                 await lamp.async_set_matrix_modules(modules)
-            except InputError as err:
-                raise invalid_input(err) from err
 
     hass.services.async_register(
         DOMAIN, "set_matrix_modules", handle_set_matrix_modules,

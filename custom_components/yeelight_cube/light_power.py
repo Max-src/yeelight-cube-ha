@@ -9,6 +9,8 @@ simulated preview frame sampled every LAMP_POWER_INTERVAL and averaged
 Used only as a mixin of :class:`YeelightCubeLight` (light.py).
 """
 from collections import deque
+import time
+
 from homeassistant.core import callback # type: ignore
 from .lamp_power import BASE_W, estimated_power
 from .light_color import hardware_brightness_for
@@ -20,6 +22,14 @@ from .light_color import hardware_brightness_for
 LAMP_POWER_INTERVAL = 5
 LAMP_POWER_SAMPLES = 6
 
+# The Estimated power sensor is written at once for a change of
+# POWER_PUBLISH_STEP W or more, a new source or an unknown value; a smaller
+# change at most every POWER_PUBLISH_INTERVAL seconds (the last one always):
+# a streamed or scrolling picture changes the estimate with every frame.
+# The energy total still counts every change.
+POWER_PUBLISH_STEP = 0.5
+POWER_PUBLISH_INTERVAL = 10.0
+
 
 class PowerEstimateMixin:
     """The light's estimated power (light_power.py)."""
@@ -28,6 +38,12 @@ class PowerEstimateMixin:
         """The power estimate's state. Called by YeelightCubeLight.__init__."""
         # Estimated energy (kWh): told every power change (_publish_power).
         self._published_power = None
+        # The power and source the Estimated power sensor was told last,
+        # when, and the timer telling a smaller change later (_publish_power).
+        self._shown_power = None
+        self._shown_power_source = None
+        self._power_shown_at = 0.0
+        self._power_publish_timer = None
         # The lamp's own modes (clock, native effect, Music Flow): estimates of the
         # simulated preview frame, sampled every LAMP_POWER_INTERVAL and
         # averaged; cleared when what the lamp draws changes.
@@ -82,7 +98,12 @@ class PowerEstimateMixin:
         simulated frame behind its camera preview (lamp_power.py), averaged
         over the last samples. Runs every LAMP_POWER_INTERVAL, and at
         once when what the lamp draws changes."""
-        if not (self.available and self._is_on and self.lamp_draws_matrix):
+        if not (
+            self.available and self._is_on and self.lamp_draws_matrix
+            and self._listened("power", "energy")
+        ):
+            # Nothing to estimate, or no sensor to show it (both disabled):
+            # no frame simulated every few seconds.
             self._lamp_power_samples.clear()
             self._lamp_power_key = None
             return
@@ -128,10 +149,39 @@ class PowerEstimateMixin:
 
     @callback
     def _publish_power(self) -> None:
-        """Write the Estimated power sensor when its value changed, and
-        let the Estimated energy sensor count the energy until then."""
+        """Let the Estimated energy sensor count the energy at the last
+        power until now when it changed, and write the Estimated power
+        sensor (at most every POWER_PUBLISH_INTERVAL for a small change)."""
         power = self.estimated_power
         if power != self._published_power:
             self._published_power = power
-            self._notify("power")
             self._notify("energy", args=(power,))
+        source = self.power_estimate_source
+        shown = self._shown_power
+        if (power, source) == (shown, self._shown_power_source):
+            self._cancel_power_publish()
+            return
+        wait = self._power_shown_at + POWER_PUBLISH_INTERVAL - time.monotonic()
+        if (
+            wait > 0 and source == self._shown_power_source
+            and None not in (power, shown) and abs(power - shown) < POWER_PUBLISH_STEP
+        ):
+            if self._power_publish_timer is None and self.hass is not None:
+                self._power_publish_timer = self.hass.loop.call_later(wait, self._power_publish_due)
+            return
+        self._cancel_power_publish()
+        self._shown_power, self._shown_power_source = power, source
+        self._power_shown_at = time.monotonic()
+        self._notify("power")
+
+    @callback
+    def _power_publish_due(self) -> None:
+        """A smaller change waited its interval (_publish_power)."""
+        self._power_publish_timer = None
+        self._publish_power()
+
+    def _cancel_power_publish(self) -> None:
+        """No smaller change left to tell (or the light is removed)."""
+        if self._power_publish_timer is not None:
+            self._power_publish_timer.cancel()
+            self._power_publish_timer = None

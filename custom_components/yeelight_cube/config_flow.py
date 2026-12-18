@@ -8,7 +8,10 @@ from homeassistant.helpers.selector import ( # type: ignore
     SelectSelectorConfig,
     SelectSelectorMode,
 )
-from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo # type: ignore
+try:
+    from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo # type: ignore
+except ImportError:  # pragma: no cover -- Home Assistant before 2025.2 (hacs.json allows 2024.12)
+    from homeassistant.components.zeroconf import ZeroconfServiceInfo # type: ignore
 from .const import (
     DOMAIN,
     CONF_IP,
@@ -83,7 +86,7 @@ async def _cube_matrix_layout(ip_address: str) -> dict | None:
 
 
 class YeelightCubeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for Yeelight Cube Lite."""
+    """Handle a config flow for Yeelight Cube Lite and Cube Matrix lamps."""
 
     VERSION = 1
 
@@ -142,7 +145,7 @@ class YeelightCubeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ip = discovery_data.get("ip", "")
         model = discovery_data.get("model", "")
         device_id = normalize_device_id(discovery_data.get("device_id", ""))
-        device_name = discovery_data.get("name", model or "Yeelight Cube Lite")
+        device_name = discovery_data.get("name", model or "Yeelight Cube")
 
         _LOGGER.debug(
             "[DISCOVERY] CubeLite discovered via SSDP: ip=%s model=%s id=%s",
@@ -222,7 +225,7 @@ class YeelightCubeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return await self.async_step_discovery({
             "ip": discovery_info.host,
             "model": model,
-            "name": device_name or model or "Yeelight Cube Lite",
+            "name": device_name or model or "Yeelight Cube",
             "device_id": device_id,
         })
 
@@ -296,10 +299,32 @@ class YeelightCubeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }
         )
 
+    def _lamp_entry(self, data: dict):
+        """The entry that already drives this lamp: the same IP address,
+        hardware id or Matter MAC (a lamp added by hand has its IP as
+        unique_id, a discovered one its hardware id, so the unique_id check
+        alone lets the same lamp be added twice)."""
+        device_id = normalize_device_id(data.get(CONF_DEVICE_ID))
+        mac = data.get(CONF_MATTER_MAC)
+        for entry in self._async_current_entries(include_ignore=False):
+            stored = normalize_device_id(entry.data.get(CONF_DEVICE_ID) or entry.unique_id)
+            if (
+                entry.data.get(CONF_IP) == data.get(CONF_IP)
+                or (device_id and stored == device_id)
+                or (mac and entry.data.get(CONF_MATTER_MAC) == mac)
+            ):
+                return entry
+        return None
+
     async def _async_add_lamp(self, title: str, data: dict):
         """The lamp answers: a Cube Matrix (its model, or its answer to
         get_prop) is added at once, mounted as it reports (rotation_angle);
-        a Cube Lite is first asked how it is mounted (its saved orientation)."""
+        a Cube Lite is first asked how it is mounted (its saved orientation).
+        Every way of adding a lamp ends here: a lamp an entry already drives
+        (a discovery card left over after adding it by hand) is not added
+        again."""
+        if self._lamp_entry(data) is not None:
+            return self.async_abort(reason="already_configured")
         layout = None
         if model_key(data.get(CONF_MODEL)) in (None, CUBEMATRIX):
             layout = await _cube_matrix_layout(data[CONF_IP])

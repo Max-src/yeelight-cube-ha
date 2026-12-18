@@ -15,7 +15,7 @@ import {
   PREVIEW_SELECTOR_STYLES,
 } from "./selector-shared-styles.js";
 
-import { defineOnce, registerCustomCard } from "./card-registration.js";
+import { cardDocumentation, defineOnce, registerCustomCard } from "./card-registration.js";
 import { createSliderDraft } from "./slider-control-utils.js";
 import { createPendingValue } from "./pending-value.js";
 import { choiceGroupOptions } from "./action-button-utils.js";
@@ -813,9 +813,10 @@ defineOnce("yeelight-cube-gradient-card", class extends YeelightCubeGradientCard
 if (typeof window !== "undefined") {
   registerCustomCard({
       type: "yeelight-cube-text-card",
-      name: "Yeelight Text Card",
+      name: "Yeelight Cube Text",
       description:
         "Type the lamp's text and pick its font, color mode and gradient angle, with live previews",
       preview: true,
+      documentationURL: cardDocumentation("text-card"),
     });
 }

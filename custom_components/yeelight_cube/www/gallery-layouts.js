@@ -72,6 +72,17 @@ export function itemPreviewTemplate(item, options = {}) {
   >${unsafeHTML(item.previewHtml)}</div>`;
 }
 
+/** An item's preview in the Wheel or the Album, or (`full` false: away from
+ * the centred item, preview-window.js) an empty placeholder: no cells, and
+ * no .gallery-matrix-preview for the cards' painters to find. Neither layout
+ * sizes an item by its preview there (a wheel item's height is its own, an
+ * album card that far is hidden and placed on its own), so nothing moves. */
+function windowedPreviewTemplate(item, options, full) {
+  return full === false
+    ? html`<div class="gallery-preview-placeholder" aria-hidden="true"></div>`
+    : itemPreviewTemplate(item, options);
+}
+
 // An item's icons (item-badges.js: what it is, its family) in a row at the
 // bottom of a preview tile, on the right.
 function iconFooter(g, item) {
@@ -423,6 +434,13 @@ function wheelGeometry(config, items = []) {
     tops.push(i === 0 ? 0 : tops[i - 1] + heights[i - 1] - overlaps[i]),
   );
   const paddingTop = 2 * Math.round(itemHeight * 0.65);
+  // The items that can be on screen draw their preview (preview-window.js):
+  // those whose edge can reach the wheel's half height from the centre, at
+  // the shortest step between two items, plus two for a turn in progress.
+  const steps = heights.slice(1).map((h, i) => heights[i] - overlaps[i + 1]);
+  const step = Math.max(1, Math.min(itemHeight - Math.round(itemHeight * 0.35), ...steps));
+  const previewRadius =
+    Math.ceil((height + Math.max(itemHeight, ...heights)) / 2 / step) + 2;
   const black = look.bgColor === "#000000";
   const transparent = look.bgColor === "transparent";
   return {
@@ -433,6 +451,7 @@ function wheelGeometry(config, items = []) {
     // The preview size (matrixPreviewLayout previewSize) of an item.
     previewSizeOf: (item) => (item?.vertical ? verticalPreview : previewSize),
     paddingTop,
+    previewRadius,
     // The column's offset that centres item `center`.
     offsetFor: (center) =>
       paddingTop + (tops[center] ?? 0) + (heights[center] ?? itemHeight) / 2 - height / 2,
@@ -461,7 +480,7 @@ export function wheelLayout(g) {
       .active=${g.active}
       .geometry=${geometry}
       .onMove=${g.navigateSelects ? (key) => g.select(key) : null}
-      .renderItem=${(item, index, place, centred) => {
+      .renderItem=${(item, index, place, centred, full) => {
         const state = itemState(g, item);
         return html`<div
           class="wheel-item${state.pending}"
@@ -488,10 +507,11 @@ export function wheelLayout(g) {
                 >${item.title}</div>`
             : nothing}
           <div class="wheel-item-body">
-            ${itemPreviewTemplate(item, {
-              ...look.matrix,
-              previewSize: geometry.previewSizeOf(item),
-            })}
+            ${windowedPreviewTemplate(
+              item,
+              { ...look.matrix, previewSize: geometry.previewSizeOf(item) },
+              full,
+            )}
           </div>${iconFooter(g, item)}
         </div>`;
       }}
@@ -527,7 +547,7 @@ export function albumLayout(g, prefix, { width, radius, buttonShape }) {
       .wrap=${config.gallery_wrap_navigation === true}
       .navShape=${buttonShape}
       .onPick=${(item) => g.select(item.dataMode)}
-      .renderItem=${(item) => {
+      .renderItem=${(item, index, full) => {
         const state = itemState(g, item);
         const controls = g.itemControls(item);
         return html`<div
@@ -541,7 +561,7 @@ export function albumLayout(g, prefix, { width, radius, buttonShape }) {
           title=${g.actionLabel ? state.label : nothing}
         >
           ${look.showTitles ? html`<div class="gallery-item-title">${item.title}</div>` : nothing}
-          ${itemPreviewTemplate(item, matrixOf(item))}
+          ${windowedPreviewTemplate(item, matrixOf(item), full)}
           ${item.meta ? html`<div class="gallery-item-metadata">${item.meta}</div>` : nothing}${iconFooter(g, item)}${controls}
         </div>`;
       }}

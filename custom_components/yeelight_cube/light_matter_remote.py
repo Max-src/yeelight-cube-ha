@@ -8,7 +8,9 @@ import asyncio
 import logging
 import time
 
+from . import remote_playlist_backup
 from .const import (
+    DOMAIN,
     CONF_BUTTONS_AS_REMOTE,
     CONF_BUTTONS_WAKE_LAMP,
     CONF_REMOTE_SAVED_PLAYLIST,
@@ -117,6 +119,33 @@ class RemoteButtonsMixin:
 
         self._create_tracked_task(retry(), name=f"yeelight_cube_remote_retry_{self._ip}")
 
+    def _adopt_kept_playlist(self, entry) -> None:
+        """The lamp's own playlist, kept when an earlier entry of this lamp
+        was deleted with Right as Remote on (remote_playlist_backup): this
+        entry takes it as its saved playlist, so it is written back (Right
+        as Remote off) or kept as the backup (on)."""
+        if self.hass is None or entry.options.get(CONF_REMOTE_SAVED_PLAYLIST):
+            return
+        data = self.hass.data.get(DOMAIN)
+        if not isinstance(data, dict):
+            return
+        saved = remote_playlist_backup.take(data, entry)
+        if saved is None:
+            return
+        _LOGGER.info("[MATTER] [%s] The lamp's button playlist kept from its deleted entry is back", self._ip)
+        self.hass.config_entries.async_update_entry(
+            entry, options={
+                **entry.options,
+                CONF_REMOTE_SAVED_PLAYLIST: saved,
+                CONF_REMOTE_PLAYLIST_INSTALLED: False,
+            },
+        )
+        # Written at once: taken from the storage, it must not be taken again
+        # after a restart (the entry writes it back, then forgets it).
+        from .storage import async_schedule_save  # Home Assistant's Store
+
+        async_schedule_save(self.hass)
+
     def sync_remote_playlist(self) -> None:
         """Right as Remote on: save the lamp's playlist and make every slot
         black (needs Matter settings; until then ordinary changes are
@@ -125,6 +154,7 @@ class RemoteButtonsMixin:
         channel, entry = self._matter_commands, self._config_entry
         if channel is None or entry is None or self._remote_playlist_busy:
             return
+        self._adopt_kept_playlist(entry)
         installed = entry.options.get(CONF_REMOTE_PLAYLIST_INSTALLED, False)
         if self.buttons_as_remote and self.remote_playlist_active and installed:
             return

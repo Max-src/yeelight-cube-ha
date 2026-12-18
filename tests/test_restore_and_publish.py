@@ -78,6 +78,19 @@ class MalformedSavedStateTests(unittest.TestCase):
         self.assertEqual((9, 8, 7), lamp._background_color)
 
 
+    def test_restored_values_stay_in_the_ranges_their_controls_allow(self):
+        # A state saved by an older version, or edited: a scroll interval of 0
+        # would step as fast as Home Assistant can.
+        lamp = make_light()
+        lamp._restore_state(state("on", {
+            "scroll_speed": 0, "angle": 720, "preview_saturation": 500, "preview_hue_shift": -999,
+        }))
+        self.assertEqual(0.05, lamp._scroll_interval)
+        self.assertEqual(360, lamp._angle)
+        self.assertEqual(200, lamp._preview_saturation)
+        self.assertEqual(-180, lamp._preview_hue_shift)
+
+
 class OnOffRestoreTests(unittest.TestCase):
     def test_on_or_off_as_it_was(self):
         for power, expected in (("off", False), ("on", True)):
@@ -114,6 +127,80 @@ class OnOffRestoreTests(unittest.TestCase):
         lamp._restore_state(restored)
         self.assertEqual(40, lamp._brightness)
         self.assertFalse(lamp._is_on)
+
+
+class SaveRestoreStateTests(unittest.TestCase):
+    """save_state / restore_state (an automation shows a message over what
+    the lamp shows, then puts it back)."""
+
+    def light(self, **state):
+        light = make_light(
+            async_write_ha_state=Mock(), async_schedule_update_ha_state=Mock(),
+            async_apply_display_mode=AsyncMock(), _async_resume_display_rotation=AsyncMock(),
+            async_set_music_flow=AsyncMock(), **state,
+        )
+        return light
+
+    def test_music_flow_runs_again_after_a_message(self):
+        light = self.light(_music_flow_enabled=True, _music_flow_effect="Ripple")
+        light._save_display_state()
+        light._music_flow_enabled = False  # the message ended it
+        light._music_flow_effect = "Other"
+        self.assertTrue(run(light.async_restore_saved_state()))
+        light.async_set_music_flow.assert_awaited_once_with(True)
+        self.assertEqual("Ripple", light._music_flow_effect)
+        light.async_apply_display_mode.assert_not_awaited()
+
+    def test_music_flow_started_since_stops_for_the_saved_content(self):
+        light = self.light(_music_flow_enabled=False)
+        light._save_display_state()
+        light._music_flow_enabled = True
+        self.assertTrue(run(light.async_restore_saved_state()))
+        light.async_set_music_flow.assert_awaited_once_with(False, restore_display=False)
+        light.async_apply_display_mode.assert_awaited_once()
+
+    def test_a_palette_clock_comes_back_in_its_palette(self):
+        light = self.light(_native_clock_color_mode="palette", _native_clock_color=None)
+        light._save_display_state()
+        light._native_clock_color_mode = "normal"  # set_clock_style with a colour
+        light._native_clock_color = 0xFFFF0000
+        run(light.async_restore_saved_state())
+        self.assertEqual(("palette", None), (light._native_clock_color_mode, light._native_clock_color))
+
+    def test_nothing_saved_is_told(self):
+        light = self.light()
+        light._saved_display_state = None
+        self.assertFalse(light.has_saved_state)
+        self.assertFalse(run(light.async_restore_saved_state()))
+        light._save_display_state()
+        self.assertTrue(light.has_saved_state)
+
+    def test_restore_state_is_refused_only_when_no_lamp_has_anything_saved(self):
+        # One lamp of a group never saved: the others are still restored.
+        from tests.fakes import functions
+        from tests.test_native_features import CONSTANTS
+
+        class Refused(Exception):
+            pass
+
+        saved = types.SimpleNamespace(has_saved_state=True, name="A", entity_id="light.a",
+                                      async_restore_saved_state=AsyncMock(return_value=True))
+        empty = types.SimpleNamespace(has_saved_state=False, name="B", entity_id="light.b",
+                                      async_restore_saved_state=AsyncMock(return_value=False))
+        targets, applied = [], []
+        handler = functions(
+            (ROOT / "light_services_display.py").read_text(encoding="utf-8"), {"handle_restore_state"},
+            {**CONSTANTS, "_LOGGER": Mock(), "_resolve_entities": lambda call, name: list(targets),
+             "invalid": lambda key, **values: Refused(key, values),
+             "run_on_lamps": lambda label, lamps, apply: applied.extend(lamps)},
+        )["handle_restore_state"]
+        targets[:] = [saved, empty]
+        run(handler(types.SimpleNamespace(data={})))
+        self.assertEqual([saved, empty], applied)
+        targets[:] = [empty]
+        with self.assertRaises(Refused) as refused:
+            run(handler(types.SimpleNamespace(data={})))
+        self.assertEqual(("no_saved_state", {"name": "B"}), refused.exception.args)
 
 
 class TextLengthTests(unittest.TestCase):

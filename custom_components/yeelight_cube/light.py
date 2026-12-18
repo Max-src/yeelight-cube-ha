@@ -20,6 +20,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback # type: ig
 from homeassistant.config_entries import ConfigEntry # type: ignore
 from homeassistant.helpers import config_validation as cv # type: ignore
 from .device_profile import CUBE_LITE_PROFILE, model_key
+from .color_utils import rgb_list
 from .const import (
     CONF_MODEL,
     CONF_MODEL_PROBE_MISSES,
@@ -294,6 +295,8 @@ class YeelightCubeLight(
         self._published_available = None
         # The connection in the published state (its "connection" attribute).
         self._published_transport = None
+        # The text colours last published: a change tells "text_colors".
+        self._published_text_colors = None
         # When Home Assistant added the light (async_added_to_hass), and the
         # Repairs issues it reported last (_async_check_problems).
         self._added_at = None
@@ -315,6 +318,13 @@ class YeelightCubeLight(
         ):
             self._sample_lamp_power()  # what the lamp draws changed
         self._publish_power()
+        # Every path that changes the text colours (set_text_colors, a
+        # palette, turn_on rgb_color, restore) publishes the light: told here
+        # once instead of at each of them.
+        text_colors = rgb_list(self._text_colors)
+        if text_colors != self._published_text_colors:
+            self._published_text_colors = text_colors
+            self._notify("text_colors")
 
     def _notify_camera_preview(self) -> None:
         """Tell every camera entity the lamp shows a new frame: it drops its

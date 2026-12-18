@@ -833,14 +833,6 @@ class StudioStreamMixin:
         subscriber can subscribe again (preview_listeners)."""
         return light_preview_listeners(self, "stream").add(listener, on_end)
 
-    def end_stream_preview_listeners(self) -> None:
-        """The light is removed: every stream preview listener is dropped,
-        and told (its ``on_end``)."""
-        self.__dict__["_stream_preview_ends_on_remove"] = False
-        listeners = existing_preview_listeners(self, "stream")
-        if listeners is not None:
-            listeners.end()
-
     def _standby_payload(self) -> str:
         """A black frame, as update_leds takes it (the standby stream)."""
         return encode_rgb_frame(self._lamp_frame([(0, 0, 0)] * self.device_profile.pixels))

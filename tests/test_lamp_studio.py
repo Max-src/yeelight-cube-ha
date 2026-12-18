@@ -1390,11 +1390,34 @@ class StudioFreezeTests(unittest.TestCase):
     def test_freeze_pauses_the_stream_without_a_lamp_command(self):
         # freeze_display (light_actions_display.async_freeze_display) while streaming:
         # the stream pauses on the frame the lamp holds, nothing is sent.
-        light = make_light(studio_streaming=lambda: True, async_write_ha_state=Mock())
+        light = make_light(studio_streaming=lambda: True, async_write_ha_state=Mock(),
+                           _mode=CONSTANTS["MODE_NATIVE_EFFECT"], _is_on=True)
         run(light.async_freeze_display())
         self.assertTrue(light._display_frozen)
         self.assertIsNotNone(light._display_frozen_at)
         self.assertEqual([], light._lamp_client.methods())
+
+    def test_freeze_is_refused_without_an_effect_or_clock_shown(self):
+        # Text, a drawing, Music Flow or a lamp that is off: nothing to hold,
+        # and the freeze command would light a lamp that is off.
+        for state in (
+            {"_mode": "Solid Color", "_is_on": True},
+            {"_mode": CONSTANTS["MODE_NATIVE_EFFECT"], "_is_on": False},
+            {"_mode": CONSTANTS["MODE_CLOCK"], "_is_on": True, "_music_flow_enabled": True},
+        ):
+            light = make_light(async_write_ha_state=Mock(), **state)
+            self.assertFalse(light.can_freeze_display(), state)
+            with self.assertRaises(Exception) as refused:
+                run(light.async_freeze_display())
+            self.assertEqual("freeze_needs_effect", refused.exception.translation_key)
+            self.assertFalse(light._display_frozen)
+            self.assertEqual([], light._lamp_client.methods())
+
+    def test_a_freeze_the_lamp_did_not_take_is_not_published(self):
+        light = make_light(async_write_ha_state=Mock(), _mode=CONSTANTS["MODE_NATIVE_EFFECT"], _is_on=True)
+        light._execute_hardware_op = AsyncMock(return_value=False)
+        run(light.async_freeze_display())
+        self.assertFalse(light._display_frozen)
 
 
 class MatrixSegmentTests(unittest.TestCase):

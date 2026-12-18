@@ -216,6 +216,12 @@ class MusicChannel:
             raise UdpUnavailable("the music connection was closed while opening")
         self.connect_back_failed = False
         self._writer = writer
+        # Connected: the port is not held for the whole session (a second
+        # lamp opening its own then gets MUSIC_PORT, the port the music
+        # Repair asks to open); the connection itself stays open.
+        server, self._server = self._server, None
+        if server is not None:
+            server.close()
         self.sessions_opened += 1
         _LOGGER.debug("[MUSIC] [%s] Music connection open (%s:%s)", self._ip, host, port)
         self._direct_at = None

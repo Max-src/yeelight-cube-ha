@@ -7,7 +7,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-from tests.fakes import light_state, make_light as real_light
+from tests.fakes import light_state, make_light as real_light, module
 from tests.test_native_features import (
     ROOT, CONSTANTS, LIGHT_SOURCE, NATIVE_ACTIVATION, NATIVE_ACTIVATION_METHODS,
     NATIVE_PREVIEW, _load_standalone_functions, SERVICES_SOURCE,
@@ -46,6 +46,7 @@ def _rotation_helpers():
             "stop_effect_rotation",
             "skip_effect_rotation",
             "_normalize_rotation_items",
+            "normalize_rotation_items",
             "canonical_item_name",
             "_former_names",
             "_rotation_loop",
@@ -1141,7 +1142,7 @@ class EffectRotationEntityTests(unittest.IsolatedAsyncioTestCase):
 
 
 class EffectRotationServiceTests(unittest.IsolatedAsyncioTestCase):
-    def _handlers(self, resolve, fire):
+    def _handlers(self, resolve, fire, check=None):
         source = SERVICES_SOURCE
         return _load_standalone_functions(
             source,
@@ -1154,6 +1155,11 @@ class EffectRotationServiceTests(unittest.IsolatedAsyncioTestCase):
                 "asyncio": asyncio,
                 "HomeAssistantError": ValueError,
                 "_LOGGER": Mock(),
+                "hass": SimpleNamespace(data={}),
+                "DOMAIN": "yeelight_cube",
+                # The names "A", "B" stand for any two shown effects here;
+                # the real check has its own test below.
+                "rotation_check": check or (lambda kind, items, presets: ([], len(set(map(str, items))))),
                 "_resolve_entities": resolve,
                 "run_on_lamps": lambda label, lamps, apply, _schedule=(fire): _schedule(*(apply(lamp) for lamp in lamps)),
             },
@@ -1222,6 +1228,43 @@ class EffectRotationServiceTests(unittest.IsolatedAsyncioTestCase):
             await handlers["handle_start_effect_rotation"](
                 SimpleNamespace(data={"items": ["A"]})
             )
+
+    async def test_a_name_no_step_can_show_is_refused_before_anything_starts(self):
+        check = module("light_rotation").rotation_check
+        target = SimpleNamespace(start_effect_rotation=AsyncMock())
+        queued = []
+        handlers = self._handlers(lambda *args: [target], lambda *c: queued.extend(c), check)
+        with self.assertRaises(ValueError) as refused:
+            await handlers["handle_start_effect_rotation"](
+                SimpleNamespace(data={"items": ["Fire", "Rainbw"], "kind": "native"})
+            )
+        self.assertIn("Rainbw", str(refused.exception))
+        # Two entries, but one an animation (skipped by every step): too few.
+        animation = next(name for name, spec in CONSTANTS["ALL_NATIVE_EFFECTS"].items()
+                         if spec.get("animation"))
+        with self.assertRaisesRegex(ValueError, "at least two"):
+            await handlers["handle_start_effect_rotation"](
+                SimpleNamespace(data={"items": ["Fire", animation], "kind": "native"})
+            )
+        self.assertEqual([], queued)
+        # An animation beside two effects is kept (a favourites list may
+        # hold one): the rotation starts.
+        await handlers["handle_start_effect_rotation"](
+            SimpleNamespace(data={"items": ["Fire", animation, {"name": "Rainbow"}], "kind": "native"})
+        )
+        self.assertEqual(1, len(queued))
+        # Clock styles and saved presets; a preset deleted since is no error.
+        self.assertEqual(([], 2), check("clock", ["White", "custom:a", "custom:gone"],
+                                        [{"id": "a", "kind": "style"}]))
+        self.assertEqual((["Nope"], 1), check("clock", ["White", "Nope"], []))
+        # Counted as the rotation plays them: one effect in two colours is
+        # two steps (favourites), the same entry twice is one.
+        self.assertEqual(([], 2), check("native", [
+            {"name": "Rainbow"}, {"name": "Rainbow", "color_mode": "custom", "color": [255, 80, 20]},
+        ], []))
+        self.assertEqual(([], 1), check("native", ["Rainbow", {"name": "Rainbow"}], []))
+        for coro in queued:
+            coro.close()
 
     async def test_start_is_fire_and_forget(self):
         target = SimpleNamespace(start_effect_rotation=AsyncMock())

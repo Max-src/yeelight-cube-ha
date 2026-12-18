@@ -3,6 +3,53 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **Adding a lamp twice** (by hand, then from a discovery card, or by its other address) is refused as already
+  configured, and the discovery card of a lamp added by hand goes away.
+- **The Palette dropdown shows the palette really on the lamp:** the saved palette the text colors match, however
+  they were set (a card, an action, a restore), and none when they match no saved palette.
+- **`restore_state` with nothing saved** (no `save_state` yet, or Home Assistant restarted since) now fails with a
+  clear error instead of silently doing nothing. With several lamps, one without a saved state is skipped and the
+  others are restored.
+- **`restore_state` brings Music Flow back** when it was on at `save_state`, and leaves it when it was off; a palette
+  clock comes back in its palette.
+- **`freeze_display` is refused** when the lamp shows no native effect or clock (or is off, or in Music Flow) instead of
+  marking it frozen; a freeze the lamp did not take is no longer shown as frozen.
+- **`start_effect_rotation` refuses a misspelled effect or clock style at once**, before anything starts. An animation
+  or a deleted clock preset in a favourites list is still skipped as before; one effect in two colors counts twice.
+- **Errors from the Power-on behavior and the Cube Matrix settings** reach the caller as a clear message instead of
+  a generic failure or nothing at all.
+- **Values restored after a restart** (color adjustments, gradient angle, scroll speed) stay in the ranges their
+  controls allow; `set_angle` takes 0-360.
+- **Turning on the Text scroll switch no longer lights a lamp that is off.**
+- **The lamp's connection is fully closed when its entry is reloaded or removed**, and Music Flow's connection no
+  longer keeps a listening port open after the lamp connected.
+- **A lamp's saved remote playlist survives deleting and adding the lamp again.**
+- **A lamp that stays away is looked for less and less often** (1, 2, 5 then every 10 minutes), quietly after the first
+  search, instead of every minute with a log line each time.
+- **An error in a Matter report no longer reaches the Matter client.**
+- **The Native Effects card editor no longer redraws itself whenever any entity in Home Assistant changes.**
+- **Scrolling the page over a card no longer waits for the card.** Sliders, the gradient angle and the gallery wheel
+  still hold the page while you drag them.
+- **A collection sensor that can't be found is no longer searched for on every state update.**
+
+### Changed
+- **Cube Lite and Cube Matrix are recognized by one shared rule** everywhere (setup, discovery, the device), and the
+  setup texts say "Yeelight Cube".
+- **Fewer database writes:** the Estimated power sensor updates at once for a change of 0.5 W or more and at most
+  every 10 seconds for smaller ones; the Estimated energy sensor counts every change and writes its total once a
+  minute. With both sensors disabled, nothing is computed for them.
+- **The preview cameras read the lamp's state once per frame**, and a streamed frame is encoded once for every card
+  watching it.
+- The Wheel and Album galleries draw full previews only near the centred item, so large collections (hundreds of pixel
+  arts) stay smooth.
+- Cards showing the same palettes or pixel arts now share one download of the list instead of one each.
+- Frontend diagnostics save at most once a second, always when the page is hidden or closed, and count a repeating
+  error instead of filling the log with it.
+- The card picker names every card "Yeelight Cube …" and links each one to its section of the README.
+
 ## [2.3.0] - 2026-12-12
 
 ### Added

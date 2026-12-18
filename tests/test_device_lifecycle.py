@@ -1,3 +1,4 @@
+import logging
 import ipaddress
 import unittest
 from types import SimpleNamespace
@@ -290,6 +291,8 @@ class DeviceLifecycleTests(unittest.IsolatedAsyncioTestCase):
             (ROOT / "discovery.py").read_text(encoding="utf-8"), {"normalize_device_id"})
         return _load_standalone_functions(source, names, {
             **CONSTANTS, **normalize, "_LOGGER": Mock(),
+            "is_cube_model": import_pure_module("device_profile").is_cube_model,
+            "HomeAssistantError": Exception,
             "ha_callback": lambda method: method, **namespace,
         })
 
@@ -312,15 +315,17 @@ class DeviceLifecycleTests(unittest.IsolatedAsyncioTestCase):
     async def test_reconnect_does_not_guess_and_preserves_two_lamp_identity(self):
         bulbs = [{"ip": ip, "capabilities": {"model": "cubelite", "id": identity}}
                  for ip, identity in (("new-top", "0xc34c87917e78"), ("new-bottom", "0x4217ae4bfc02"))]
-        hass = SimpleNamespace(async_add_executor_job=AsyncMock(return_value=bulbs),
+        hass = SimpleNamespace(async_add_executor_job=AsyncMock(return_value=bulbs), data={},
             config_entries=SimpleNamespace(async_update_entry=Mock()))
         dismiss = Mock()
         helpers = self.init_helpers({"_async_try_rediscover", "_is_cubelite_model"},
-                                    discover_bulbs=Mock(), _async_dismiss_own_discovery_flows=dismiss)
+                                    discover_bulbs=Mock(), _async_dismiss_own_discovery_flows=dismiss,
+                                    rediscovery=import_pure_module("rediscovery"))
         rediscover = helpers["_async_try_rediscover"]
-        for identity, expected in ((None, None), ("0x00004217AE4BFC02", "new-bottom"),
-                                   ("c34c87917e78", "new-top"), ("missing", None)):
-            entry = SimpleNamespace(entry_id="stable", data={CONSTANTS["CONF_DEVICE_ID"]: identity},
+        for number, (identity, expected) in enumerate(((None, None), ("0x00004217AE4BFC02", "new-bottom"),
+                                   ("c34c87917e78", "new-top"), ("missing", None))):
+            # Each its own lamp (one scan schedule per lamp).
+            entry = SimpleNamespace(entry_id=f"lamp{number}", data={CONSTANTS["CONF_DEVICE_ID"]: identity},
                                     options={"extended_effects_enabled": True})
             result = await rediscover(hass, entry, "old-ip")
             self.assertEqual(result, expected)
@@ -330,6 +335,35 @@ class DeviceLifecycleTests(unittest.IsolatedAsyncioTestCase):
             else:
                 hass.config_entries.async_update_entry.assert_not_called()
             hass.config_entries.async_update_entry.reset_mock()
+
+    async def test_a_lamp_that_stays_away_is_scanned_for_less_and_less_often(self):
+        hass = SimpleNamespace(async_add_executor_job=AsyncMock(return_value=[]), data={},
+            config_entries=SimpleNamespace(async_update_entry=Mock()))
+        backoff = import_pure_module("rediscovery")
+        helpers = self.init_helpers({"_async_try_rediscover", "_is_cubelite_model"},
+                                    discover_bulbs=Mock(), _async_dismiss_own_discovery_flows=Mock(),
+                                    rediscovery=backoff)
+        entry = SimpleNamespace(entry_id="off-at-night", data={CONSTANTS["CONF_DEVICE_ID"]: "0x1"})
+        # The first scan of an outage at once; asked again a moment later
+        # (setup retry, health check): not scanned again.
+        await helpers["_async_try_rediscover"](hass, entry, "old-ip")
+        await helpers["_async_try_rediscover"](hass, entry, "old-ip")
+        self.assertEqual(1, hass.async_add_executor_job.await_count)
+        # The schedule: 1, 2, 5, then every 10 minutes; logged once.
+        data, now = {}, 1000.0
+        self.assertEqual(logging.INFO, backoff.scan_due(data, "lamp", now))
+        waits = []
+        for _ in range(5):
+            later = now + 1
+            while backoff.scan_due(data, "lamp", later) is None:
+                later += 1
+            waits.append(later - now)
+            now = later
+        self.assertEqual([60, 120, 300, 600, 600], waits)
+        self.assertEqual(logging.DEBUG, backoff.scan_due(data, "lamp", now + 600))
+        # Back: its next outage starts with a scan at once, logged again.
+        backoff.lamp_answers(data, "lamp")
+        self.assertEqual(logging.INFO, backoff.scan_due(data, "lamp", now + 601))
 
     async def test_setting_updates_do_not_reload_but_ip_updates_do(self):
         entry = SimpleNamespace(entry_id="stable", title="Bottom", data={CONSTANTS["CONF_IP"]: "old-ip"},

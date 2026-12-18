@@ -14,7 +14,8 @@ from homeassistant.helpers.event import async_call_later # type: ignore
 from homeassistant.helpers import entity_registry as er # type: ignore
 from .const import DOMAIN, CONF_IP, CONF_DEVICE_ID, CONF_MATTER_MAC, LAN_PORT, PROBE_TIMEOUT
 from .lamp_protocol import check_tcp
-from .device_profile import CUBEMATRIX, model_key
+from .device_profile import is_cube_model
+from . import rediscovery, remote_playlist_backup
 from .discovery_services import async_setup_services
 from .issues import clear_problems
 from .runtime_data import CubeConfigEntry, CubeRuntimeData
@@ -181,12 +182,9 @@ async def _async_register_lovelace_resources(
 
 def _is_cubelite_model(model: str) -> bool:
     """Whether an SSDP model string is a lamp this integration drives: a
-    Cube Lite, or a Cube Matrix (the original Yeelight Cube; device_profile)."""
-    m = model.lower()
-    return (
-        "cubelite" in m or "cube_lite" in m or "cube-lite" in m or "clt" in m
-        or model_key(model) == CUBEMATRIX
-    )
+    Cube Lite or a Cube Matrix (device_profile.is_cube_model, the check every
+    discovery path shares)."""
+    return is_cube_model(model)
 
 
 async def _async_serve_card_files(hass: HomeAssistant) -> None:
@@ -306,7 +304,7 @@ async def _async_serve_card_files(hass: HomeAssistant) -> None:
             )
             registered = True
             _LOGGER.debug(
-                "Yeelight Cube Lite: Serving frontend assets at %s with "
+                "Yeelight Cube: Serving frontend assets at %s with "
                 "Cache-Control '%s'",
                 FRONTEND_URL_BASE,
                 _CACHE_CONTROL,
@@ -315,7 +313,7 @@ async def _async_serve_card_files(hass: HomeAssistant) -> None:
             # Fall back to plain static serving if the custom route can't be
             # registered (e.g. unexpected aiohttp/HA internals change).
             _LOGGER.debug(
-                "Yeelight Cube Lite: custom no-cache route unavailable, "
+                "Yeelight Cube: custom no-cache route unavailable, "
                 "falling back to static path serving",
                 exc_info=True,
             )
@@ -328,10 +326,10 @@ async def _async_serve_card_files(hass: HomeAssistant) -> None:
                 )
             except (ImportError, AttributeError):
                 hass.http.register_static_path(FRONTEND_URL_BASE, www_path, False)
-            _LOGGER.debug("Yeelight Cube Lite: Registered frontend static path at %s -> %s", FRONTEND_URL_BASE, www_path)
+            _LOGGER.debug("Yeelight Cube: Registered frontend static path at %s -> %s", FRONTEND_URL_BASE, www_path)
     else:
         _LOGGER.warning(
-            "Yeelight Cube Lite: www directory not found at %s — "
+            "Yeelight Cube: www directory not found at %s — "
             "Lovelace cards will return 404. "
             "Ensure the www folder was copied to the component directory.",
             www_path,
@@ -386,7 +384,7 @@ def _schedule_device_discovery(hass: HomeAssistant) -> None:
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Yeelight Cube integration."""
-    _LOGGER.debug("Yeelight Cube Lite async_setup() called")
+    _LOGGER.debug("Yeelight Cube async_setup() called")
 
     hass.data.setdefault(DOMAIN, {})
     _schedule_dismiss_yeelight_discoveries(hass)
@@ -547,6 +545,7 @@ async def _async_require_reachable(
         _LOGGER.debug("[SETUP] Probing %s:%s (timeout=%ss)", ip_address, port, PROBE_TIMEOUT)
         await check_tcp(ip_address, port, PROBE_TIMEOUT)
         _LOGGER.debug("[SETUP] Probe OK — %s:%s is reachable", ip_address, port)
+        rediscovery.lamp_answers(hass.data.setdefault(DOMAIN, {}), entry.entry_id)
     except OSError as err:
         # Home Assistant logs the ConfigEntryNotReady below itself (once, then
         # quietly at each retry): a lamp switched off at night is not a
@@ -617,6 +616,9 @@ async def _async_store_device_id(
                         entry,
                         data={**entry.data, CONF_DEVICE_ID: new_device_id},
                     )
+                    # A discovery card for this lamp, found before it was
+                    # added by hand, would add it a second time.
+                    _async_dismiss_own_discovery_flows(hass, new_device_id, ip_address)
         except (OSError, BulbException, ValueError) as exc:
             _LOGGER.debug("[SETUP] Could not fetch device_id for %s: %s", ip_address, exc)
 
@@ -669,7 +671,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CubeConfigEntry) -> bool
     # The built-in Yeelight integration's discovery prompts for this lamp are
     # dismissed by the timers async_setup started (_schedule_dismiss_yeelight_discoveries).
 
-    _LOGGER.debug("Set up Yeelight Cube Lite at %s", ip_address)
+    _LOGGER.debug("Set up Yeelight Cube at %s", ip_address)
     return True
 
 
@@ -773,13 +775,18 @@ async def _async_try_rediscover(
     device_id, no automatic reassignment is attempted.
 
     Returns the new IP if a matching device was found and the config
-    entry was updated, otherwise ``None``.
+    entry was updated, otherwise ``None``. Not every time it is asked: one
+    schedule per lamp (rediscovery.scan_due), shared by the setup retries
+    and the light's health check.
     """
+    level = rediscovery.scan_due(hass.data.setdefault(DOMAIN, {}), entry.entry_id)
+    if level is None:
+        return None
     try:
         from yeelight import discover_bulbs  # type: ignore
         from .discovery import normalize_device_id
 
-        _LOGGER.info("[REDISCOVER] Scanning for CubeLite devices via SSDP...")
+        _LOGGER.log(level, "[REDISCOVER] Scanning for Yeelight Cube lamps via SSDP...")
         bulbs = await hass.async_add_executor_job(discover_bulbs, 5)
         _LOGGER.debug("[REDISCOVER] Found %d Yeelight devices on the network", len(bulbs))
 
@@ -820,7 +827,7 @@ async def _async_try_rediscover(
                 _async_dismiss_own_discovery_flows(hass, device_id, bulb_ip)
                 return bulb_ip
 
-        _LOGGER.info("[REDISCOVER] No matching hardware identity found for %s", old_ip)
+        _LOGGER.log(level, "[REDISCOVER] No matching hardware identity found for %s", old_ip)
         return None
 
     except (OSError, HomeAssistantError) as exc:
@@ -919,14 +926,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass.data[DOMAIN].pop("sensors_created", None)
             hass.data[DOMAIN].pop("_sensor_owner_entry", None)
     
-    _LOGGER.debug("Unloaded Yeelight Cube Lite at %s", ip_address)
+    _LOGGER.debug("Unloaded Yeelight Cube at %s", ip_address)
     return unload_ok
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Forget the stored per-lamp data (favourites, rotation, runtime state,
     drawing) of a lamp that was deleted, so it does not linger in the storage
-    file, and its Repairs (issues.py)."""
+    file, and its Repairs (issues.py). Its Right as Remote backup is kept
+    (remote_playlist_backup)."""
     domain_data = hass.data.setdefault(DOMAIN, {})
     changed = False
     if "storage" not in domain_data:
@@ -940,6 +948,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         store = domain_data.get(key)
         if isinstance(store, dict) and store.pop(entry.entry_id, None) is not None:
             changed = True
+    # Deleted with Right as Remote on: the lamp's own playlist (its slots are
+    # black) is kept for its next entry, which writes it back.
+    if remote_playlist_backup.keep(domain_data, entry):
+        _LOGGER.info(
+            "%s deleted with Right as Remote on: its button playlist is kept and "
+            "written back to the lamp when it is added again", entry.title,
+        )
+        changed = True
     if changed:
         await async_save_data(hass)
     clear_problems(hass, entry.entry_id)
@@ -1010,7 +1026,7 @@ async def _async_dismiss_yeelight_discoveries(hass: HomeAssistant) -> None:
             try:
                 hass.config_entries.flow.async_abort(flow["flow_id"])
                 _LOGGER.debug(
-                    "Auto-dismissed built-in Yeelight discovery for %s (managed by Yeelight Cube Lite)",
+                    "Auto-dismissed built-in Yeelight discovery for %s (managed by Yeelight Cube)",
                     flow_host,
                 )
             except HomeAssistantError as exc:  # the flow is gone

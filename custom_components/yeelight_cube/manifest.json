@@ -15,8 +15,12 @@
     "zeroconf"
   ],
   "documentation": "https://github.com/Max-src/yeelight-cube-ha",
+  "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/Max-src/yeelight-cube-ha/issues",
+  "loggers": [
+    "yeelight"
+  ],
   "requirements": [
     "yeelight>=0.7.16,<0.8"
   ],

@@ -152,3 +152,102 @@ test("the store shows an edit at once and rolls back a refused one", async () =>
   assert.deepEqual(store.items(hass, config).map((item) => item.name), ["A", "B"]);
   assert.deepEqual(errors, ["refused"]);
 });
+
+test("the stores showing one collection share one request per content", async () => {
+  const config = { palette_sensor: "sensor.pal" };
+  let requests = 0;
+  let answer = { count: 1, content_hash: "a", palettes_v2: [{ name: "A" }] };
+  let state = { count: 1, content_hash: "a", palettes_v2: [] };
+  const hass = () => ({
+    connection: connection,
+    states: { "sensor.pal": { state: "1", attributes: state } },
+    callApi: async () => {
+      requests += 1;
+      return { attributes: answer };
+    },
+  });
+  const connection = {};
+  // Two cards and an editor on one page: one request, every store shows it.
+  const stores = [1, 2, 3].map(() => new CollectionStore("palettes"));
+  stores.forEach((store) => store.update(hass(), config));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(requests, 1);
+  for (const store of stores) assert.deepEqual(store.items(hass(), config), [{ name: "A" }]);
+  // A card added later takes the answer already there.
+  const later = new CollectionStore("palettes");
+  later.update(hass(), config);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(requests, 1);
+  assert.deepEqual(later.items(hass(), config), [{ name: "A" }]);
+  // New content: one new request for all of them.
+  state = { count: 2, content_hash: "b", palettes_v2: [] };
+  answer = { count: 2, content_hash: "b", palettes_v2: [{ name: "A" }, { name: "B" }] };
+  [...stores, later].forEach((store) => store.update(hass(), config));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(requests, 2);
+  for (const store of [...stores, later]) assert.equal(store.items(hass(), config).length, 2);
+  // Another Home Assistant connection asks for itself.
+  const other = { ...hass(), connection: {} };
+  const elsewhere = new CollectionStore("palettes");
+  elsewhere.update(other, config);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(requests, 3);
+});
+
+test("a shared request that never gets the announced content is asked again later", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const config = { palette_sensor: "sensor.pal" };
+  let requests = 0;
+  // The REST answer lags behind the state: still the old content.
+  const hass = {
+    connection: {},
+    states: { "sensor.pal": { state: "1", attributes: { count: 1, content_hash: "new", palettes_v2: [] } } },
+    callApi: async () => {
+      requests += 1;
+      return { attributes: { count: 1, content_hash: "old", palettes_v2: [{ name: "Old" }] } };
+    },
+  };
+  const store = new CollectionStore("palettes");
+  store.update(hass, config);
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(200);
+  }
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(requests, 6);
+  // Its last answer is shown, but not kept for the next store.
+  assert.deepEqual(store.items(hass, config), [{ name: "Old" }]);
+  const next = new CollectionStore("palettes");
+  next.update(hass, config);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(requests, 7);
+});
+
+test("a collection sensor not found is not looked for on every state push", async (t) => {
+  const { clearSensorLookups } = await import(
+    "../custom_components/yeelight_cube/www/sensor-lookup.js"
+  );
+  clearSensorLookups();
+  let now = 5_000_000;
+  t.mock.method(Date, "now", () => now);
+  const art = { "light.a": {}, "sensor.saved_drawings": { state: "0", attributes: { pixel_arts: [] } } };
+  const store = new CollectionStore("pixel_arts");
+  assert.equal(store.update({ states: { "light.a": {} } }, {}), false);
+  // Within the retry delay a miss is not scanned for again (every entity,
+  // on every push): the sensor added meanwhile is not seen yet.
+  now += 5_000;
+  assert.equal(store.update({ states: art }, {}), false);
+  assert.equal(store.lastHash, undefined);
+  // Another store is not throttled by this one's miss; once found, it is
+  // the sensor of every store.
+  assert.equal(new CollectionStore("pixel_arts").update({ states: art }, {}), true);
+  assert.equal(store.update({ states: art }, {}), true);
+  assert.equal(store.lastHash, "count:0");
+  // Without the other store, after the delay.
+  clearSensorLookups();
+  const alone = new CollectionStore("pixel_arts");
+  alone.update({ states: { "light.a": {} } }, {});
+  assert.equal(alone.update({ states: art }, {}), false);
+  now += 31_000;
+  assert.equal(alone.update({ states: art }, {}), true);
+});

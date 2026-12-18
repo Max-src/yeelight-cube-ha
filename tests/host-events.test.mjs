@@ -4,18 +4,50 @@ import test from "node:test";
 // Minimal DOM stand-ins: the dispatcher only needs Element, attributes,
 // getRootNode() and event.composedPath().
 class FakeElement {
-  constructor(attrs = {}, root = null) {
+  constructor(attrs = {}, root = null, children = []) {
     this.attrs = attrs;
     this.root = root;
+    this.children = children;
+    this.listeners = [];
   }
   getAttribute(name) {
     return this.attrs[name] ?? null;
   }
+  hasAttribute(name) {
+    return name in this.attrs;
+  }
   getRootNode() {
     return this.root;
   }
+  // Only the selectors bindHostEvents asks: [name],[name].
+  matches(selector) {
+    return selector
+      .split(",")
+      .some((part) => this.hasAttribute(part.slice(1, -1)));
+  }
+  querySelectorAll(selector) {
+    return this.children.flatMap((child) => [
+      ...(child.matches(selector) ? [child] : []),
+      ...child.querySelectorAll(selector),
+    ]);
+  }
+  addEventListener(type, fn, options) {
+    this.listeners.push([type, options]);
+  }
 }
 globalThis.Element = FakeElement;
+// The card's renders, as bindHostEvents's MutationObserver sees them.
+const observers = [];
+globalThis.MutationObserver = class {
+  constructor(callback) {
+    this.callback = callback;
+    observers.push(this);
+  }
+  observe(root, options) {
+    this.root = root;
+    this.options = options;
+  }
+};
 const { bindHostEvents, hostEventAttrs } = await import(
   "../custom_components/yeelight_cube/www/host-events.js"
 );
@@ -24,6 +56,7 @@ function setup(allowed = () => true) {
   const listeners = {};
   const hostListeners = [];
   const root = {
+    children: [],
     addEventListener(type, fn, options) {
       assert.equal(options.capture, true, type);
       listeners[type] = fn;
@@ -126,14 +159,33 @@ test("foreign and unlisted methods never run", () => {
   assert.equal(calls.length, 0);
 });
 
-test("real wheel and touch input is routed to the card", () => {
-  // Chromium needs element listeners to deliver wheel/touch input at all.
-  const { hostListeners } = setup();
-  for (const type of ["wheel", "touchstart", "touchmove"])
-    assert.ok(
-      hostListeners.some(([t, o]) => t === type && o.passive === false),
-      type,
-    );
+test("real wheel and touch input is routed to the card, only where it is handled", () => {
+  // Chromium needs element listeners to deliver wheel/touch input at all;
+  // on the whole card they would make every scroll over it wait.
+  const { root, hostListeners } = setup();
+  assert.deepEqual(hostListeners, []);
+  const observer = observers.at(-1);
+  assert.equal(observer.root, root);
+  assert.equal(observer.options.subtree, true);
+  const kinds = (element) =>
+    element.listeners.map(([type, options]) => `${type}:${options.passive}`).sort();
+  // A render adds a slider: its wheel area and its drag handle.
+  const handle = new FakeElement({ "data-on-touchstart": "_slStartDrag" }, root);
+  const plain = new FakeElement({ "data-on-click": "_slChange" }, root);
+  const slider = new FakeElement({ "data-on-wheel": "_slWheel" }, root, [handle, plain]);
+  observer.callback([{ type: "childList", addedNodes: [slider] }]);
+  assert.deepEqual(kinds(slider), ["wheel:false"]);
+  assert.deepEqual(kinds(handle), ["touchmove:false", "touchstart:false"]);
+  assert.deepEqual(kinds(plain), []);
+  // Seen again (re-added, or an attribute set): never listened to twice;
+  // a handler named later gets its listener.
+  handle.attrs["data-on-wheel"] = "_slWheel";
+  observer.callback([
+    { type: "childList", addedNodes: [slider] },
+    { type: "attributes", target: handle },
+  ]);
+  assert.deepEqual(kinds(slider), ["wheel:false"]);
+  assert.deepEqual(kinds(handle), ["touchmove:false", "touchstart:false", "wheel:false"]);
 });
 
 test("a root is bound once, however often the card reconnects", () => {

@@ -116,6 +116,19 @@ async def test_a_discovered_lamp_is_added_once_confirmed(hass):
     assert result["result"].unique_id == "1234ab"
 
 
+async def test_a_discovery_card_left_after_adding_the_lamp_by_hand(hass):
+    # Discovered (its unique id: its hardware id), then added by hand by its
+    # address (its unique id: the address): the card left over does not add
+    # the same lamp a second time.
+    result = await start(hass, DISCOVERY, {"ip": "192.168.1.150", "model": "CubeLite",
+                                           "device_id": "0x00000000001234ab"})
+    assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "discovery_confirm")
+    entry(hass, unique_id="192.168.1.150", data={CONF_IP: "192.168.1.150"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "already_configured")
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+
+
 async def test_a_discovered_lamp_without_an_id(hass):
     result = await start(hass, DISCOVERY, {"ip": "192.168.1.151"})
     flow = hass.config_entries.flow.async_get(result["flow_id"])

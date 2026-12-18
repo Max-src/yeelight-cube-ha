@@ -12,7 +12,9 @@ from homeassistant.core import HomeAssistant, callback  # type: ignore
 from homeassistant.helpers.entity import EntityCategory  # type: ignore
 from homeassistant.helpers.entity_platform import AddEntitiesCallback  # type: ignore
 
+from .color_adjustments import ADJUSTMENT_DEFAULTS, ADJUSTMENT_RANGES
 from .const import (
+    GRADIENT_ANGLE_RANGE,
     LITE_STREAM_FPS_DEFAULT,
     MODE_NATIVE_EFFECT,
     SCROLL_INTERVAL_DEFAULT,
@@ -121,9 +123,12 @@ SETTING_NUMBERS = (
 )
 
 
-def _preview_adjustment(key, low, high, default, unit):
-    """One of the lamp's color adjustments (light._preview_<key>); ``key`` is
-    also its translation key."""
+def _preview_adjustment(key, unit):
+    """One of the lamp's color adjustments (light._preview_<key>), in its
+    range (color_adjustments.ADJUSTMENT_RANGES); ``key`` is also its
+    translation key."""
+    low, high = ADJUSTMENT_RANGES[key]
+    default = ADJUSTMENT_DEFAULTS[key]
     return SettingNumber(
         key, f"_preview_{key}", low, high, 1, default, unit=unit, translation_key=key,
         category=EntityCategory.CONFIG, after=_redraw_in_background,
@@ -132,16 +137,16 @@ def _preview_adjustment(key, low, high, default, unit):
 
 # The lamp's color adjustments (their keys are also the unique id suffixes).
 PREVIEW_ADJUSTMENTS = (
-    _preview_adjustment("hue_shift", -180, 180, 0, "°"),
-    _preview_adjustment("temperature", -100, 100, 0, None),
-    _preview_adjustment("saturation", 0, 200, 100, "%"),
-    _preview_adjustment("vibrance", 0, 200, 100, "%"),
-    _preview_adjustment("contrast", 0, 200, 100, "%"),
-    _preview_adjustment("glow", 0, 100, 0, "%"),
-    _preview_adjustment("grayscale", 0, 100, 0, "%"),
-    _preview_adjustment("invert", 0, 100, 0, "%"),
-    _preview_adjustment("tint_hue", 0, 360, 0, "°"),
-    _preview_adjustment("tint_strength", 0, 100, 0, "%"),
+    _preview_adjustment("hue_shift", "°"),
+    _preview_adjustment("temperature", None),
+    _preview_adjustment("saturation", "%"),
+    _preview_adjustment("vibrance", "%"),
+    _preview_adjustment("contrast", "%"),
+    _preview_adjustment("glow", "%"),
+    _preview_adjustment("grayscale", "%"),
+    _preview_adjustment("invert", "%"),
+    _preview_adjustment("tint_hue", "°"),
+    _preview_adjustment("tint_strength", "%"),
 )
 
 
@@ -232,7 +237,7 @@ class YeelightCubeGradientAngleNumber(CubeNumber):
         """Initialize the gradient angle number entity."""
         super().__init__(
             light_entity, config_entry, "gradient_angle",
-            0, 360, 1, "°", "gradient_angle",
+            *GRADIENT_ANGLE_RANGE, 1, "°", "gradient_angle",
         )
 
     @property

@@ -14,6 +14,9 @@ from homeassistant.helpers.restore_state import ExtraStoredData  # type: ignore
 
 from .const import (
     DEVICE_ORIENTATIONS,
+    GRADIENT_ANGLE_RANGE,
+    SCROLL_INTERVAL_MAX,
+    SCROLL_INTERVAL_MIN,
     DEVICE_ORIENTATION_TO_FLIP,
     LAMP_MODES,
     MATRIX_DISPLAY_MODES,
@@ -43,7 +46,7 @@ from .effect_catalog import (
     INTENSITY_RANGE,
     SPEED_RANGE,
 )
-from .color_adjustments import active_adjustments
+from .color_adjustments import ADJUSTMENT_RANGES, active_adjustments
 from .layout import FONT_MAPS
 from .light_display import MAX_TEXT_LENGTH
 from .pixel_art_storage import expand_pixels, group_pixels, pixels_at_width
@@ -181,16 +184,16 @@ class Setting(NamedTuple):
 # each other (RESTORED_APART) are restored in _restore_state.
 SETTINGS = (
     # Preview adjustments
-    Setting("preview_hue_shift", "_preview_hue_shift", int),
-    Setting("preview_temperature", "_preview_temperature", int),
-    Setting("preview_saturation", "_preview_saturation", int),
-    Setting("preview_vibrance", "_preview_vibrance", int),
-    Setting("preview_contrast", "_preview_contrast", int),
-    Setting("preview_glow", "_preview_glow", int),
-    Setting("preview_grayscale", "_preview_grayscale", int),
-    Setting("preview_invert", "_preview_invert", int),
-    Setting("preview_tint_hue", "_preview_tint_hue", int),
-    Setting("preview_tint_strength", "_preview_tint_strength", int),
+    Setting("preview_hue_shift", "_preview_hue_shift", _clamped(int, *ADJUSTMENT_RANGES["hue_shift"])),
+    Setting("preview_temperature", "_preview_temperature", _clamped(int, *ADJUSTMENT_RANGES["temperature"])),
+    Setting("preview_saturation", "_preview_saturation", _clamped(int, *ADJUSTMENT_RANGES["saturation"])),
+    Setting("preview_vibrance", "_preview_vibrance", _clamped(int, *ADJUSTMENT_RANGES["vibrance"])),
+    Setting("preview_contrast", "_preview_contrast", _clamped(int, *ADJUSTMENT_RANGES["contrast"])),
+    Setting("preview_glow", "_preview_glow", _clamped(int, *ADJUSTMENT_RANGES["glow"])),
+    Setting("preview_grayscale", "_preview_grayscale", _clamped(int, *ADJUSTMENT_RANGES["grayscale"])),
+    Setting("preview_invert", "_preview_invert", _clamped(int, *ADJUSTMENT_RANGES["invert"])),
+    Setting("preview_tint_hue", "_preview_tint_hue", _clamped(int, *ADJUSTMENT_RANGES["tint_hue"])),
+    Setting("preview_tint_strength", "_preview_tint_strength", _clamped(int, *ADJUSTMENT_RANGES["tint_strength"])),
     # Native clock
     Setting("clock_style_id", "_native_clock_style", lambda v: int(v) if int(v) in NATIVE_CLOCK_STYLES else _INVALID),
     Setting("clock_show_date", "_native_clock_show_date", bool),
@@ -217,10 +220,10 @@ SETTINGS = (
     Setting("background_color", "_background_color", _rgb_tuple),
     Setting("alignment", "_alignment", _member_of(("left", "center", "right"))),
     Setting("font", "_font", _member_of(FONT_MAPS)),
-    Setting("angle", "_angle", float),
+    Setting("angle", "_angle", _clamped(float, *GRADIENT_ANGLE_RANGE)),
     Setting("full_panel", "_full_panel", _bool_only),
     # Scrolling
-    Setting("scroll_speed", "_scroll_interval", float),
+    Setting("scroll_speed", "_scroll_interval", _clamped(float, SCROLL_INTERVAL_MIN, SCROLL_INTERVAL_MAX)),
     Setting("scroll_enabled", "_scroll_enabled", bool),
     # A state saved with an earlier name of the style reads as its name now.
     Setting("scroll_style", "_scroll_style", lambda value: _member_of(SCROLL_STYLES)(scroll_style_name(value))),
@@ -287,6 +290,9 @@ class StateRestoreMixin:
         self._saved_display_state = None
         # The rotation running when it was saved (restarted by restore_state).
         self._saved_display_rotation = None
+        # Whether Music Flow ran when it was saved (started again by
+        # restore_state: what is shown in between ends it).
+        self._saved_display_music_flow = False
         # Between save_state and restore_state: what an automation shows is
         # deliberate (a text is shown even over the lamp's clock).
         self._display_overlay = False
@@ -475,7 +481,7 @@ class StateRestoreMixin:
     _DISPLAY_STATE_ATTRS = (
         "_custom_text", "_text_colors", "_mode", "_matrix_mode", "_native_clock_style",
         "_native_clock_show_date", "_native_clock_content", "_native_clock_12_hour",
-        "_native_clock_colon_blink", "_native_clock_color", "_full_panel",
+        "_native_clock_colon_blink", "_native_clock_color", "_native_clock_color_mode", "_full_panel",
         "_native_effect", "_native_effect_speed", "_native_effect_intensity", "_native_effect_direction", "_native_effect_color_mode", "_native_effect_color",
         "_music_flow_effect",
         "_angle",
@@ -509,6 +515,12 @@ class StateRestoreMixin:
             "interval": self._rotation_interval,
         }
 
+    @property
+    def has_saved_state(self) -> bool:
+        """Whether save_state captured a state restore_state can bring back
+        (kept in memory: none after a restart)."""
+        return getattr(self, "_saved_display_state", None) is not None
+
     def _save_display_state(self):
         """Snapshot the current display state into self._saved_display_state.
 
@@ -521,6 +533,7 @@ class StateRestoreMixin:
         # The rotation running now: what is shown in between (a text, a
         # pixel art...) stops it, so restore_state starts it again.
         self._saved_display_rotation = self._running_rotation()
+        self._saved_display_music_flow = bool(self._music_flow_enabled)
 
     def _restore_display_state(self):
         """Restore attributes from the saved snapshot and refresh linked

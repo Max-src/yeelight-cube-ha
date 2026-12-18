@@ -155,9 +155,6 @@
             "camera_follows_orientation": {
                 "default": "mdi:phone-rotate-portrait"
             },
-            "extended_effects": {
-                "default": "mdi:flask-outline"
-            },
             "clock_show_date": {
                 "default": "mdi:calendar-clock"
             },

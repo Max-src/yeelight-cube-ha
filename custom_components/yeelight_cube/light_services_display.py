@@ -14,6 +14,7 @@ from homeassistant.helpers import config_validation as cv  # type: ignore
 
 from .color_utils import hex_to_rgb
 from .const import (
+    GRADIENT_ANGLE_RANGE,
     DEVICE_ORIENTATIONS,
     LEGACY_SCROLL_STYLES,
     SCROLL_STYLES,
@@ -27,6 +28,7 @@ from .const import (
     RENAMED_DISPLAY_MODES,
     display_mode_name,
 )
+from .color_adjustments import ADJUSTMENT_RANGES
 from .errors import failed, invalid, invalid_input
 from .image_utils import MAX_IMAGE_B64_LENGTH, image_pixels, image_to_matrix
 from .input_error import InputError
@@ -277,7 +279,9 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         "set_angle",
         handle_set_angle,
         schema=vol.Schema({
-            vol.Required("angle", description="Gradient angle in degrees (0-360). Used for angle-based gradient modes."): vol.Coerce(float),
+            vol.Required("angle", description="Gradient angle in degrees (0-360). Used for angle-based gradient modes."): vol.All(
+                vol.Coerce(float), vol.Range(min=GRADIENT_ANGLE_RANGE[0], max=GRADIENT_ANGLE_RANGE[1])
+            ),
             **LAMP_TARGET_FIELDS,
         })
     )
@@ -494,16 +498,10 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         "set_preview_adjustments",
         handle_set_preview_adjustments,
         schema=vol.Schema({
-            vol.Optional("saturation"): vol.All(vol.Coerce(int), vol.Range(min=0, max=200)),
-            vol.Optional("hue_shift"): vol.All(vol.Coerce(int), vol.Range(min=-180, max=180)),
-            vol.Optional("contrast"): vol.All(vol.Coerce(int), vol.Range(min=0, max=200)),
-            vol.Optional("temperature"): vol.All(vol.Coerce(int), vol.Range(min=-100, max=100)),
-            vol.Optional("vibrance"): vol.All(vol.Coerce(int), vol.Range(min=0, max=200)),
-            vol.Optional("grayscale"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
-            vol.Optional("invert"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
-            vol.Optional("glow"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
-            vol.Optional("tint_hue"): vol.All(vol.Coerce(int), vol.Range(min=0, max=360)),
-            vol.Optional("tint_strength"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+            **{
+                vol.Optional(key): vol.All(vol.Coerce(int), vol.Range(min=low, max=high))
+                for key, (low, high) in ADJUSTMENT_RANGES.items()
+            },
             **LAMP_TARGET_FIELDS,
         })
     )
@@ -537,6 +535,10 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         resend the last command). Supports multi-entity parallel dispatch.
         """
         targets = _resolve_entities(service_call, "FREEZE_DISPLAY")
+        # Refused before anything is sent: told to the caller, not only logged.
+        for target in targets:
+            if not target.can_freeze_display():
+                raise invalid("freeze_needs_effect", name=target.name or target.entity_id)
 
         run_on_lamps("FREEZE_DISPLAY", targets, lambda target: target.async_freeze_display())
 
@@ -573,9 +575,16 @@ def async_register_display_services(hass: HomeAssistant) -> None:
 
     async def handle_restore_state(service_call):
         """Restore the display state previously captured by save_state and
-        re-render it on the lamp.  Does nothing (logs a warning) if no state
-        was saved.  Supports multi-entity parallel dispatch."""
+        re-render it on the lamp. Refused (no_saved_state) when no lamp
+        targeted has anything saved; a lamp without is skipped (logged).
+        Supports multi-entity parallel dispatch."""
         targets = _resolve_entities(service_call, "RESTORE_STATE")
+        # Nothing saved (save_state was not called, or Home Assistant
+        # restarted since: snapshots are kept in memory): told to the
+        # caller instead of an action that "worked" and changed nothing.
+        if targets and not any(target.has_saved_state for target in targets):
+            target = targets[0]
+            raise invalid("no_saved_state", name=target.name or target.entity_id)
 
         async def _apply_one(target_entity):
             if not await target_entity.async_restore_saved_state():

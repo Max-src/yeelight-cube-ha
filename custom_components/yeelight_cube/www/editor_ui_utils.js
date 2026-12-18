@@ -249,6 +249,19 @@ export const EditorSectionsMixin = (Base) =>
     }
   };
 
+// The lamp picker's lamps as one value (cubeLampEntities), worked out once
+// per states object (and entity registry): every editor on the page reads
+// the same one on a state push, and a push carrying the same states (a theme
+// change...) is not scanned again.
+const LAMP_KEYS = new WeakMap();
+function cubeLampKey(hass) {
+  const memo = LAMP_KEYS.get(hass.states);
+  if (memo && memo.entities === hass.entities) return memo.key;
+  const key = cubeLampEntities(hass).join(",");
+  LAMP_KEYS.set(hass.states, { entities: hass.entities, key });
+  return key;
+}
+
 /**
  * The shared base of the card editors: collapsible sections
  * (EditorSectionsMixin), the edited config in `this._config`, and the Home
@@ -286,9 +299,9 @@ export const YeelightEditorMixin = (Base) =>
      * sensors of the collections it arranges (_arrangeSettings). */
     _hassInputs(hass) {
       return [
-        cubeLampEntities(hass).join(","),
+        cubeLampKey(hass),
         ...[...(this.__arranged || [])].map(
-          (kind) => hass.states[collectionSensor(hass, this._config, kind)],
+          (kind) => hass.states[collectionSensor(hass, this._config, kind, this)],
         ),
       ];
     }

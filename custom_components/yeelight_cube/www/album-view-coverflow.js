@@ -24,6 +24,7 @@ import { LitElement, html } from "./lib/lit-all.js";
 import { claimHorizontalSwipe, normalizeButtonShape } from "./carousel-utils.js";
 import { roundedCardsRadius } from "./card-config.js";
 import { defineOnce } from "./card-registration.js";
+import { ALBUM_PREVIEW_RADIUS, inPreviewWindow } from "./preview-window.js";
 
 /**
  * The album's configurable values as CSS variables (inline style of the
@@ -183,8 +184,11 @@ function albumItemPlace(offset, enable3D) {
  *     prefix="collection" .items=${items} .target=${index}
  *     .config=${{ card_size, album_3d_effect, rounded_cards }}
  *     .wrap=${false} .navShape=${"round"}
- *     .renderItem=${(item, index) => …} .onPick=${(item) => …}
+ *     .renderItem=${(item, index, full) => …} .onPick=${(item) => …}
  *   ></yc-album>`
+ *
+ * `full`: whether the card draws its preview (only the cards near the
+ * centre do, preview-window.js).
  *
  * It renders in the host's light DOM (albumStyles) without a box of its own.
  */
@@ -300,7 +304,11 @@ class YcAlbum extends LitElement {
             style=${albumItemPlace(index - this.current, enable3D)}
             @click=${() => this._click(index)}
           >
-            <div class="album-card">${this.renderItem(item, index)}</div>
+            <div class="album-card">${this.renderItem(
+              item,
+              index,
+              inPreviewWindow(index, this.current, ALBUM_PREVIEW_RADIUS),
+            )}</div>
           </div>`,
         )}
       </div>

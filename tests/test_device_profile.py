@@ -35,6 +35,15 @@ class ModelTests(unittest.TestCase):
         self.assertIsNone(key("color"))
         self.assertIsNone(key(None))
 
+    def test_one_check_tells_a_cube_from_other_yeelight_devices(self):
+        is_cube = PROFILE["is_cube_model"]
+        for model in ("CubeLite", "cubelite", "Cube Lite", "cube-lite", "CubeMatrix",
+                      "yeelink.light.clt6pro", "yeelink-light-clt6pro-0x1234"):
+            self.assertTrue(is_cube(model), model)
+        # Other Yeelight devices, even with "panel" or "matrix" in their name.
+        for model in ("color4", "ceiling20", "lightstrip8", "Smart Panel", "LED matrix 8x8", "", None):
+            self.assertFalse(is_cube(model), model)
+
     def test_an_unknown_model_is_a_cube_lite(self):
         # Entries made before models were told apart are Cube Lites.
         self.assertIs(PROFILE["profile_for"](None), PROFILE["CUBE_LITE_PROFILE"])
@@ -235,7 +244,10 @@ class WiringTests(unittest.TestCase):
         self.assertIn("matter = light_entity.device_profile.matter", self.source("switch.py"))
 
     def test_discovery_and_setup_know_the_cube_matrix(self):
-        self.assertIn("model_key(model) == CUBEMATRIX", self.source("__init__.py"))
+        # Every discovery path asks the one shared check.
+        self.assertIn("return is_cube_model(model)", self.source("__init__.py"))
+        self.assertIn("is_cube_model(device_model) or is_cube_model(device_name)",
+                      self.source("discovery.py"))
         self.assertIn("_cube_matrix_layout", self.source("config_flow.py"))
         self.assertIn("stored_model = entry.data.get(CONF_MODEL)", self.source("light.py"))
 

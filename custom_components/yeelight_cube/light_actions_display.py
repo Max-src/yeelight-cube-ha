@@ -29,6 +29,7 @@ from .const import (
     display_mode_name,
 )
 from .effect_catalog import NATIVE_CLOCK_APPLY, NATIVE_CLOCK_EFFECT_ID
+from .color_adjustments import ADJUSTMENT_RANGES
 from .errors import invalid
 from .layout import FONT_MAPS, TOTAL_ROWS
 
@@ -148,10 +149,11 @@ class DisplayActionsMixin:
 
     def set_scroll_enabled(self, enabled: bool) -> None:
         """The scroll switch: a text wider than the matrix scrolls (now, when
-        it is)."""
+        it is and the lamp is on: a lamp that is off is not lit by its first
+        step; turning it on draws the text, which starts the scroll)."""
         self._scroll_enabled = enabled
         if enabled:
-            if self._max_scroll_offset > 0:
+            if self._max_scroll_offset > 0 and self._is_on:
                 self._set_scrolling(True)
                 self.start_scroll_timer()
         else:
@@ -297,14 +299,6 @@ class DisplayActionsMixin:
         listener is dropped and ``on_end()`` called (preview_listeners)."""
         return light_preview_listeners(self, "text").add(listener, on_end, modes=modes, fonts=fonts)
 
-    def end_text_preview_listeners(self) -> None:
-        """The light is removed: every text preview listener is dropped, and
-        told (its ``on_end``)."""
-        self.__dict__["_text_preview_ends_on_remove"] = False
-        listeners = existing_preview_listeners(self, "text")
-        if listeners is not None:
-            listeners.end()
-
     def refresh_text_previews(self) -> None:
         """The Text card's tiles now, to the cards listening (a card asks
         after a change: yeelight_cube/text_previews/refresh)."""
@@ -449,15 +443,9 @@ class DisplayActionsMixin:
     def set_preview_adjustments(self, data) -> None:
         """set_preview_adjustments: the given color adjustments (the others
         as they are), within their ranges; redrawn in the background."""
-        limits = {
-            "hue_shift": (-180, 180), "temperature": (-100, 100),
-            "saturation": (0, 200), "vibrance": (0, 200), "contrast": (0, 200),
-            "glow": (0, 100), "grayscale": (0, 100), "invert": (0, 100),
-            "tint_hue": (0, 360), "tint_strength": (0, 100),
-        }
         values = {
             key: max(low, min(high, int(data.get(key, getattr(self, f"_preview_{key}")))))
-            for key, (low, high) in limits.items()
+            for key, (low, high) in ADJUSTMENT_RANGES.items()
         }
         for key, value in values.items():
             setattr(self, f"_preview_{key}", value)
@@ -478,6 +466,13 @@ class DisplayActionsMixin:
             ]
         return [64, 0, 4, {"mode": 64}]
 
+    def can_freeze_display(self) -> bool:
+        """Whether freeze_display applies: the lamp is on and shows a native
+        effect or the clock (its own, streamed, or a Cube Matrix's over
+        Matter). Text, a drawing or Music Flow have no frame to hold, and a
+        lamp that is off would be lit by the freeze command."""
+        return bool(self._is_on) and self._mode in LAMP_MODES and not self._music_flow_enabled
+
     async def async_freeze_display(self) -> None:
         """freeze_display: the panel holds its current frame.
 
@@ -490,6 +485,8 @@ class DisplayActionsMixin:
         and a streamed effect stops being sent. Resume is client-driven: the
         cards re-apply the current effect / clock mode (i.e. resend the last
         command)."""
+        if not self.can_freeze_display():
+            raise invalid("freeze_needs_effect", name=self._lamp_name)
         params = self._freeze_params()
         is_clock = self._mode == MODE_CLOCK
         # Capture the background phase at freeze time so the preview holds
@@ -521,7 +518,9 @@ class DisplayActionsMixin:
                 await asyncio.sleep(0.1)
             await self._lamp_client.send_raw_command("set_fx_effect", params)
 
-        await self._execute_hardware_op(_do_send, "freeze_display")
+        if await self._execute_hardware_op(_do_send, "freeze_display") is False:
+            # Not reached or refused (named on the cards): nothing is held.
+            return
         # Track the freeze so the fake camera holds the background frame
         # (clock digits keep rendering live). Cleared by the next re-apply.
         self._set_display_frozen(True)
@@ -539,6 +538,15 @@ class DisplayActionsMixin:
             return False
         if self.hass is not None:
             self.async_schedule_update_ha_state()
+        music_flow = getattr(self, "_saved_display_music_flow", False)
+        if music_flow and not self._music_flow_enabled:
+            # Music Flow ran when it was saved (what was shown since ended
+            # it): it runs again, with its restored effect; it draws itself.
+            await self.async_set_music_flow(True)
+            return True
+        if self._music_flow_enabled and not music_flow:
+            # Started since: it stops, and the saved content is drawn.
+            await self.async_set_music_flow(False, restore_display=False)
         await self.async_apply_display_mode(update_type="color_change")
         # The rotation that ran when the state was saved runs again.
         await self._async_resume_display_rotation()

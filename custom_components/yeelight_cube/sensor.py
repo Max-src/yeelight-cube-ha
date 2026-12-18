@@ -332,15 +332,18 @@ class YeelightCubeEnergySensor(CubeDeviceEntity, RestoreSensor):
 
     @callback
     def power_changed(self, power) -> None:
-        """The estimated power changed: count the energy at the old one."""
+        """The estimated power changed: count the energy at the old one.
+        Written on the next tick (a streamed picture changes the power
+        with every frame)."""
         self._meter.update(time.monotonic(), power)
-        if self.hass is not None:
-            self.async_write_ha_state()
 
     # Without @callback, HA runs a plain timer function in a worker thread.
     @callback
     def _tick(self, _now=None) -> None:
+        """Every UPDATE_INTERVAL: count up to now and write the total."""
         self.power_changed(self._light_entity.estimated_power)
+        if self.hass is not None:
+            self.async_write_ha_state()
 
 
 def _create_and_register_sensors(hass, async_add_entities, owner_entry_id):

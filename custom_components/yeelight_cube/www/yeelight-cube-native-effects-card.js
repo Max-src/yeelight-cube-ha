@@ -80,7 +80,7 @@ import {
 import { FamilyFilter, GallerySort, familyBadge } from "./effect-families.js";
 import { ITEM_BADGES } from "./item-badges.js";
 import { previewContext } from "./preview-context.js";
-import { defineOnce, registerCustomCard } from "./card-registration.js";
+import { cardDocumentation, defineOnce, registerCustomCard } from "./card-registration.js";
 import { itemLabel, normalizeCardOptions } from "./card-config.js";
 import { NativeEffectColorsMixin } from "./native-effects-card-colors.js";
 
@@ -1026,4 +1026,5 @@ registerCustomCard({
   name: "Yeelight Cube Native Effects",
   description: "Browse, preview and apply native effects.",
   preview: true,
+  documentationURL: cardDocumentation("native-effects-card"),
 });

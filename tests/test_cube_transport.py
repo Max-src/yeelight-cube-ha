@@ -102,6 +102,25 @@ class CubeTransportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("udp", self.cube.transport)
         self.assertEqual(3, self.cube._total_commands_sent)
 
+    async def test_a_closed_client_opens_no_new_connection(self):
+        # An action still running across a reload: refused as not reached,
+        # no new session or socket (nobody would close it again).
+        self.cube.close()
+        received = len(self.lamp.received)
+        for send in (
+            lambda: self.cube.send_command_with_recovery("set_bright", [50]),
+            lambda: self.cube.send_raw_command("set_bright", [50]),
+            lambda: self.cube.send_command_fast("update_leds", ["AAAA"]),
+        ):
+            with self.assertRaises(protocol.CubeConnectionError):
+                await send()
+        self.assertEqual(received, len(self.lamp.received))
+        self.assertEqual([], _Bulb.sent)
+        # The same light added again (an entity id renamed before HA 2026.11).
+        self.cube.reopen()
+        answer = await self.cube.send_command_with_recovery("set_bright", [50])
+        self.assertEqual(["ok"], answer["result"])
+
     async def test_a_refusal_is_the_libraries_exception(self):
         with self.assertRaises(_BulbException):
             await self.cube.send_command_with_recovery("bad_method", [])

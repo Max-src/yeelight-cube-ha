@@ -389,7 +389,7 @@ def _spot_colour(frame, column: int, width: int = COLS) -> tuple:
 
 def model_key(model: str | None) -> str | None:
     """The profile key of an SSDP / get_capabilities model string."""
-    text = (model or "").strip().lower().replace("_", "").replace("-", "")
+    text = _model_text(model)
     if "cubematrix" in text:
         return CUBEMATRIX
     if "cubelite" in text or text == "clt" or text.startswith("clt"):
@@ -397,10 +397,25 @@ def model_key(model: str | None) -> str | None:
     return None
 
 
+def _model_text(model: str | None) -> str:
+    """A model string compared without case, spaces, dashes or underscores
+    ("Cube Lite", "cube-lite" and "CubeLite" are one model)."""
+    return "".join(
+        char for char in str(model or "").lower() if char not in " _-"
+    )
+
+
+def is_cube_model(model: str | None) -> bool:
+    """Whether a model string (SSDP, mDNS, get_capabilities) is a lamp this
+    integration drives: a Cube Lite or a Cube Matrix. The one check every
+    discovery path uses; "clt" anywhere is the Cube Lite's mDNS model
+    (yeelink.light.clt6pro)."""
+    return model_key(model) is not None or "clt" in _model_text(model)
+
+
 def parse_topology(value) -> list[int]:
-    """cube_topology as module types: the leading non-zero entries (as
-    Yeelight Station reads it: YeeDaemonConnectLib, the list stops at the
-    first 0)."""
+    """cube_topology as module types: the leading non-zero entries (the
+    list stops at the first 0)."""
     modules = []
     for part in str(value or "").split(","):
         part = part.strip()

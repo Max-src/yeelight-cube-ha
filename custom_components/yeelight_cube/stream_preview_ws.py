@@ -41,24 +41,35 @@ def encode_preview_frame(frame) -> str:
     ).decode("ascii")
 
 
-# The last payload encoded and its encoding: the cards listening to one
-# light get the same payload, encoded once.
-_last_encoded: list = [None, None]
+# The last value of each kind encoded, and its encoding: the cards listening
+# to one light get the same frame or payload, encoded once for all of them.
+_last_encoded: dict = {}
+
+
+def _encoded_once(kind: str, value, encode):
+    """``encode(value)``, or what it gave for this very ``value`` last time."""
+    last = _last_encoded.get(kind)
+    if last is not None and last[0] is value:
+        return last[1]
+    encoded = encode(value)
+    _last_encoded[kind] = (value, encoded)
+    return encoded
+
+
+def encode_stream_frame(frame) -> str:
+    """A streamed frame as the event carries it (once for every card)."""
+    return _encoded_once("stream_frame", frame, encode_preview_frame)
 
 
 def encode_text_previews(payload: dict) -> dict:
     """text_previews_payload as the event carries it: its frames in base64."""
-    if _last_encoded[0] is payload:
-        return _last_encoded[1]
-    encoded = {
-        **payload,
-        "previews": {mode: encode_preview_frame(frame) for mode, frame in payload["previews"].items()},
+    return _encoded_once("text_previews", payload, lambda value: {
+        **value,
+        "previews": {mode: encode_preview_frame(frame) for mode, frame in value["previews"].items()},
         "font_previews": {
-            font: encode_preview_frame(frame) for font, frame in payload["font_previews"].items()
+            font: encode_preview_frame(frame) for font, frame in value["font_previews"].items()
         },
-    }
-    _last_encoded[0], _last_encoded[1] = payload, encoded
-    return encoded
+    })
 
 
 def _light_for(hass: HomeAssistant, entity_id: str):
@@ -107,7 +118,7 @@ def ws_stream_frames(hass: HomeAssistant, connection, msg) -> None:
     _subscribe(
         hass, connection, msg,
         lambda light, send, ended: light.add_stream_preview_listener(send, on_end=ended),
-        lambda frame: {"frame": encode_preview_frame(frame)},
+        lambda frame: {"frame": encode_stream_frame(frame)},
     )
 
 

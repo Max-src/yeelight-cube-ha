@@ -35,7 +35,7 @@ import {
 import { previewOnly } from "./offline-preview-state.js";
 import { normalizeCardOptions } from "./card-config.js";
 import { LampSliders } from "./lamp-sliders.js";
-import { defineOnce, registerCustomCard } from "./card-registration.js";
+import { cardDocumentation, defineOnce, registerCustomCard } from "./card-registration.js";
 import {
   LitElement,
   html,
@@ -747,7 +747,8 @@ defineOnce("yeelight-cube-lamp-preview-card", YeelightCubeLampPreviewCard);
 // Register for Lovelace "Add Card" UI
 registerCustomCard({
     type: "yeelight-cube-lamp-preview-card",
-    name: "Yeelight Preview Card",
+    name: "Yeelight Cube Preview",
     description: "Preview the Yeelight Cube lamp matrix and settings.",
     preview: true,
+    documentationURL: cardDocumentation("preview-card"),
   });

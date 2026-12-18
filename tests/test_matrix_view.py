@@ -117,8 +117,8 @@ class CameraOrientationTests(unittest.TestCase):
             for options, vertical in (({}, False), ({follows: False}, False),
                                       ({follows: True}, VIEW.is_vertical_mount(orientation))):
                 camera = camera_of(light_state(_device_orientation=orientation), options)
-                camera._get_matrix_colors = lambda: lamp_order
-                camera._shows_lamp_renderer = lambda: False
+                camera._get_matrix_colors = lambda state=None: lamp_order
+                camera._shows_lamp_renderer = lambda state=None: False
                 # The lamp's frame as the viewer sees it (the rule of every
                 # card preview); vertical only with the option on (off by default).
                 self.assertEqual(
@@ -444,9 +444,9 @@ class CameraRenderOnDemandTests(unittest.TestCase):
         camera._TRANSLATION_KEY = "matrix_preview_round"
         camera._light_entity = light_state(_mode="matrix", _device_orientation="right")
         camera._config_entry = types.SimpleNamespace(options={})
-        camera._get_matrix_colors = lambda: [(255, 255, 255)] * 100
+        camera._get_matrix_colors = lambda state=None: [(255, 255, 255)] * 100
         camera._is_native_preview_mode = lambda: False
-        camera._shows_lamp_renderer = lambda: False
+        camera._shows_lamp_renderer = lambda state=None: False
         camera.async_update_token = lambda: None
         camera.async_write_ha_state = lambda: None
         self.camera = camera
@@ -534,7 +534,7 @@ class CameraRenderOnDemandTests(unittest.TestCase):
     def test_only_a_live_stream_of_a_lamp_renderer_is_small(self):
         camera = self.camera
         camera._is_native_preview_mode = lambda: True
-        camera._shows_lamp_renderer = lambda: True
+        camera._shows_lamp_renderer = lambda state=None: True
         size = lambda data: Image.open(io.BytesIO(data)).size
         self.assertEqual((1227, 372), size(self.run(camera.async_camera_image())))
         seen = []
@@ -552,7 +552,7 @@ class CameraRenderOnDemandTests(unittest.TestCase):
         self.assertEqual((1227, 372), size(self.run(camera.async_camera_image())))
         # A stream of anything else stays full size, and a stream that fails
         # is no longer counted.
-        camera._shows_lamp_renderer = lambda: False
+        camera._shows_lamp_renderer = lambda state=None: False
 
         async def broken(_camera, request):
             camera._next_frame_at = 0.0
@@ -583,7 +583,7 @@ class CameraRenderOnDemandTests(unittest.TestCase):
     def test_a_lamp_rendered_effect_encodes_only_what_changed(self):
         camera = self.camera
         camera._is_native_preview_mode = lambda: True
-        camera._shows_lamp_renderer = lambda: True
+        camera._shows_lamp_renderer = lambda state=None: True
         encoded = []
         render = camera._render_matrix
         camera._render_matrix = lambda *args: (encoded.append(args), render(*args))[1]
@@ -591,7 +591,7 @@ class CameraRenderOnDemandTests(unittest.TestCase):
         camera._next_frame_at = 0.0
         self.assertIs(self.run(camera.async_camera_image()), first)
         self.assertEqual(1, len(encoded))  # the same pixels: the stream skips it
-        camera._get_matrix_colors = lambda: [(255, 0, 0)] * 100
+        camera._get_matrix_colors = lambda state=None: [(255, 0, 0)] * 100
         camera._next_frame_at = 0.0
         self.assertNotEqual(self.run(camera.async_camera_image()), first)
         self.assertEqual(2, len(encoded))  # the next render, at once
@@ -601,19 +601,19 @@ class CameraRenderOnDemandTests(unittest.TestCase):
         camera._is_native_preview_mode = lambda: True
         computed = []
         colors = camera._get_matrix_colors
-        camera._get_matrix_colors = lambda: (computed.append(self.in_executor[0]), colors())[1]
+        camera._get_matrix_colors = lambda state=None: (computed.append(self.in_executor[0]), colors(state))[1]
         self.run(camera.async_camera_image())
         self.assertEqual([True], computed)
 
     def test_a_slow_host_gets_fewer_frames_not_a_busy_core(self):
         camera = self.camera
         camera._is_native_preview_mode = lambda: True
-        camera._shows_lamp_renderer = lambda: True
+        camera._shows_lamp_renderer = lambda state=None: True
         now = [100.0]
         frame = [0]
         render = camera._render_matrix
 
-        def colors():
+        def colors(state=None):
             frame[0] += 1
             return [(frame[0], 0, 0)] * 100
 
@@ -637,7 +637,7 @@ class CameraRenderOnDemandTests(unittest.TestCase):
         # are encoded, within the same share of a core.
         camera = self.camera
         camera._is_native_preview_mode = lambda: True
-        camera._shows_lamp_renderer = lambda: False
+        camera._shows_lamp_renderer = lambda state=None: False
         now = [100.0]
         render = camera._render_matrix
 
@@ -681,7 +681,7 @@ class CameraRenderOnDemandTests(unittest.TestCase):
 
         def refreshed_meanwhile():
             result = job()
-            camera._get_matrix_colors = lambda: [(9, 9, 9)] * 100
+            camera._get_matrix_colors = lambda state=None: [(9, 9, 9)] * 100
             camera._render_job = job
             camera.async_refresh_preview()
             return result

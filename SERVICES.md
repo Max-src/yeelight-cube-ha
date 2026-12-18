@@ -846,7 +846,7 @@ Set the gradient angle (for Angle Gradient mode).
 
 | Field | Required | Description |
 | :-- | :-- | :-- |
-| `angle` | Yes | Angle in degrees (0-360 in the UI; not range-checked) |
+| `angle` | Yes | Angle in degrees, 0-360 |
 | `entity_id` | Yes | Target lamp entity |
 
 ```yaml
@@ -1280,7 +1280,9 @@ data:
 
 Freeze the animated effect on its current frame. On a native effect the whole
 panel holds; on the clock the background holds while the digits keep updating.
-Re-applying the current effect/clock mode resumes it.
+Re-applying the current effect/clock mode resumes it. Refused with an error
+unless every lamp targeted is on and shows a native effect or its clock (not
+during Music Flow).
 
 | Field | Required | Description |
 | :-- | :-- | :-- |
@@ -1439,10 +1441,12 @@ To preserve a favourite's color, use an object item such as
 
 Start is **fire-and-forget**: every lamp's loop is scheduled concurrently and
 the service returns immediately, so several lamps advance in parallel rather
-than one waiting for the next. The call fails at once only when `items` has
-fewer than two entries. A list with fewer than two distinct entries once
-normalised (for example the same name twice) is refused by each lamp in the
-background: the call succeeds, nothing starts, and a warning is logged.
+than one waiting for the next. The call fails at once, before anything
+starts, when an item is no native effect or clock style (a typo), or when
+fewer than two different entries can be shown: the same name twice counts once,
+one effect in two colours twice. An animation, or a clock preset deleted
+since, is no error (a favourites list may hold one): every step skips it, and
+it is not counted.
 
 Each lamp's entity loop still waits for its own first display operation before
 marking itself active. For a known, enabled item, that step awaits the display
@@ -1669,7 +1673,7 @@ data:
 
 ### `restore_state`
 
-Restore the display state previously captured with [`save_state`](#save_state) and re-render it on the lamp. Does nothing (logs a warning) if no state was saved.
+Restore the display state previously captured with [`save_state`](#save_state) and re-render it on the lamp. The snapshot is kept in memory: after a Home Assistant restart there is none until `save_state` runs again. The call fails with an error when no lamp targeted has a saved state; with several lamps, one without is skipped (a warning is logged) and the others are restored.
 
 A rotation that was running when the state was saved starts again (what is shown in between, such as a text, stops it), in step with the lamps still running it. Restoring never turns the lamp on or off: a lamp turned off in the meantime stays off (and its rotation stopped).
 

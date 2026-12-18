@@ -10,6 +10,15 @@ def hex_to_rgb(hex_color: str) -> Tuple[int, int, int]:
     hex_digits = match.group(1)
     return tuple(int(hex_digits[i:i+2], 16) for i in (0, 2, 4))
 
+def rgb_list(colors) -> list:
+    """``colors`` (lists or tuples of 3 channels, as stored or as sent) as a
+    list of ``(r, g, b)`` int tuples, to compare two colour lists; an entry
+    that is no colour, or a missing list, gives ``[]``."""
+    try:
+        return [tuple(int(channel) for channel in color[:3]) for color in colors or ()]
+    except (TypeError, ValueError):
+        return []
+
 def rgb_to_hex(rgb: Tuple[int, int, int]) -> str:
     return '#{:02X}{:02X}{:02X}'.format(*rgb)
 

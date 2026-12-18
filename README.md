@@ -1030,7 +1030,7 @@ Each lamp creates its own set of per-device entities, plus the integration creat
 | **Matrix: Font** | Select | Basic, Fat, Comic (casual and rounded), Clear (a little wider, very easy to read), Bold (bold with small letters), Compact, Tiny, Thumb, Micro, Wide (wide capitals), Soft, or Native (Basic with the built-in clock's digit shapes) |
 | **Matrix: Text Alignment** | Select | Text alignment: left, center, right |
 | **Matrix: Gradient Angle** | Number | Angle for angle-based gradient modes (0°–360°) |
-| **Matrix: Palette** | Select | Apply one of the saved color palettes |
+| **Matrix: Palette** | Select | Apply one of the saved color palettes; shows the saved palette the text colors match, however they were set (empty when none does) |
 | **Matrix: Pixel Art** | Select | Personal drawings followed by the 68 locally bundled, read-only official presets |
 | **Clock: Style** | Select | One of the 73 native clock styles: the lamp's 10 and the experimental ones |
 | **Native effect** | Select | One of the 71 animations, experimental ones included (plus four uploaded animations, with a Matter server that sends Yeelight commands) |
@@ -1430,8 +1430,11 @@ Brightness and the number of lit pixels matter most, the color little.
 
 **Estimated power.** Each lamp's **Estimated power** sensor estimates what it
 draws now, from a model measured on real lamps, whatever it shows (0.4 W off,
-0 W out of reach). **Estimated energy** adds it up in kWh for the **Energy
-dashboard** (*Individual devices*).
+0 W out of reach). It updates at once for a change of 0.5 W or more, and at
+most every 10 seconds for smaller ones (a scrolling or streamed picture would
+otherwise write it every frame). **Estimated energy** adds up every change in
+kWh for the **Energy dashboard** (*Individual devices*) and shows the total
+once a minute.
 
 **Weak or shared power supplies.** If the supply can't keep up, the lamp
 freezes on a bright picture or drops off the network until it is unplugged.

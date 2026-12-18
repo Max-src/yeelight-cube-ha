@@ -225,8 +225,7 @@ def lamp_intensity(mode: int, intensity: int) -> int:
 # official Yeelight app. Reached by sending effect_id 3 with the mode, e.g.
 # [3, 0, 4, {"mode": 58, "onoff": 1, "rate": 50, "direction": 2}] (the
 # full-panel form of the clock gradient mixer 58). We expose every slot that
-# isn't a dead end, already an official effect, or the clock renderer. Hidden
-# behind the "Experimental Features" switch.
+# isn't a dead end, already an official effect, or the clock renderer.
 _OFFICIAL_EFFECT_MODES = {spec["mode"] for spec in NATIVE_EFFECTS.values()} | {
     NATIVE_CLOCK_EFFECT_ID
 }
@@ -403,7 +402,7 @@ ALL_NATIVE_EFFECTS = {**NATIVE_EFFECTS, **EXTENDED_NATIVE_EFFECTS}
 
 # Extended clock styles: expose every native-effect mode that isn't already a
 # clock mixer as a selectable clock background, so any built-in animation can
-# back the clock when Experimental Features is on. Named like the effect.
+# back the clock. Named like the effect.
 # style_id continues the built-in sequence; the lamp drives the background
 # from the ``mixer`` field.
 _MODE_TO_EFFECT_NAME = {

@@ -89,6 +89,20 @@ class ScrollTeardownTests(unittest.TestCase):
         light.set_scroll_enabled(True)
         no_scroll_left(self, light)
 
+    def test_the_scroll_switch_does_not_light_a_lamp_that_is_off(self):
+        # Turned off with a long text, the switch turned off then on: no
+        # scroll step (each would light the lamp); turning the lamp on draws
+        # the text, which starts it.
+        light = scrolling_light()
+        light.set_scroll_enabled(False)
+        light._is_on = False
+        light.set_scroll_enabled(True)
+        self.assertIsNone(light._scroll_timer)
+        self.assertFalse(light._is_scrolling)
+        light._is_on = True
+        light.set_scroll_enabled(True)
+        self.assertIsNotNone(light._scroll_timer)
+
     def test_a_preview_keeps_the_scroll_position(self):
         light = scrolling_light(_scroll_offset=3)
         before = (light._scroll_offset, light._max_scroll_offset)
