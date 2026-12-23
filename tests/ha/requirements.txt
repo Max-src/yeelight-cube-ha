@@ -8,4 +8,8 @@
 # yeelight: the range of manifest.json's requirements.
 pytest-homeassistant-custom-component==0.13.375; python_version >= "3.14"
 pytest-homeassistant-custom-component==0.13.316; python_version < "3.14"
+# The Bluetooth library Home Assistant 2026.10 pins for itself (its
+# package_constraints.txt), which pip does not apply: a newer one (10.0) lacks
+# what the test plugin patches, and every test failed to start.
+habluetooth==7.1.2; python_version >= "3.14"
 yeelight>=0.7.16,<0.8
