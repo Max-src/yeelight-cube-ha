@@ -501,7 +501,9 @@ export function createSliderHandlers({
       {},
     ),
 
-    // Called from disconnectedCallback to clean up any in-flight drag listeners.
+    // Called from disconnectedCallback to clean up any in-flight drag
+    // listeners, and end the slider's hold of the render gate (a card left in
+    // the middle of a drag showed its old value when shown again).
     Destroy() {
       // A change still waiting out its debounce is sent now: the card going
       // away (a dashboard edit, another view) does not lose it.
@@ -518,6 +520,9 @@ export function createSliderHandlers({
           document.removeEventListener(type, releasePointer, true);
       }
       dragCleanup?.();
+      host._gate?.release("slider");
+      host[typingProp] = false;
+      host[rotaryProp] = false;
     },
   };
 

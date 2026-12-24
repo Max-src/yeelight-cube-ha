@@ -28,7 +28,7 @@ _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 0
 
 class YeelightCubeBaseSensor(SensorEntity):
-    """Base class for Yeelight Cube Lite sensors (of the integration, not of a
+    """Base class for Yeelight Cube sensors (of the integration, not of a
     lamp: no device; named by their translation key alone). Their value is
     text or a count, without a unit or device class: shown as it is."""
 
@@ -141,7 +141,7 @@ class PaletteSensor(_CollectionSensor):
         self._attr_translation_key = "palettes"
 
 class LetterMapSensor(YeelightCubeBaseSensor):
-    """Sensor exposing the static letter map for the Yeelight Cube Lite."""
+    """Sensor exposing the static letter map for the Yeelight Cube."""
     
     # Static font data is large and never changes — keep it out of the recorder.
     _unrecorded_attributes = frozenset({"font_maps", "font_metrics"})
@@ -365,14 +365,14 @@ def _create_and_register_sensors(hass, async_add_entities, owner_entry_id):
     hass.data[DOMAIN]["_sensor_owner_entry"] = owner_entry_id
 
     _LOGGER.debug(
-        "Created Yeelight Cube Lite sensors (owner entry: %s): %s",
+        "Created Yeelight Cube sensors (owner entry: %s): %s",
         owner_entry_id,
         [s.name for s in sensors],
     )
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    """Set up sensors for Yeelight Cube Lite."""
+    """Set up sensors for Yeelight Cube."""
     # Initialize domain data if needed
     if DOMAIN not in hass.data:
         hass.data[DOMAIN] = {}

@@ -735,8 +735,7 @@ class YeelightCubeLampPreviewCard extends MatrixPreviewMixin(
     // Detach a slider drag still in progress (and its timers).
     this._lampSliders.destroy();
 
-    // Reset drag/interaction state
-    this._gate.clear();
+    // Reset drag/interaction state (card-base.js ended every hold).
     this._sliderTyping = false;
     this._slBrightnessTyping = false;
   }

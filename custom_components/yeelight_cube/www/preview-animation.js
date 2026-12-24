@@ -140,15 +140,15 @@ export class AnimatedPreview {
 
   /** The frame the lamp `entityId`'s stream sent last while it streams (and
    * the card is on screen, its tab shown), else null: the preview draws the
-   * effect itself. */
-  streamed(connection, entityId) {
+   * effect itself. `freshMs`: how old it may be (stream-frames.js). */
+  streamed(connection, entityId, freshMs) {
     if (!connection || !entityId || !this.onScreen || globalThis.document?.hidden) return null;
     const current = this._stream;
     if (!current || current.entityId !== entityId || current.connection !== connection) {
       current?.release();
       this._stream = { entityId, connection, ...acquireStreamFrames(connection, entityId) };
     }
-    return this._stream.latest();
+    return this._stream.latest(freshMs);
   }
 
   /** The streamed frames are no longer shown. */

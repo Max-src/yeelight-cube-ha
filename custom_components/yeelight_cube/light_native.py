@@ -1,4 +1,4 @@
-"""Built-in mode activation for the Yeelight Cube Lite light entity.
+"""Built-in mode activation for the Yeelight Cube light entity.
 
 Extracted from light.py as a mixin.  Covers the two built-in modes the
 plugin cannot draw pixel-by-pixel: the built-in Clock and the built-in native

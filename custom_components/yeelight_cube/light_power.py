@@ -148,6 +148,15 @@ class PowerEstimateMixin:
         self._publish_power()
 
     @callback
+    def _update_power(self) -> None:
+        """The power sensors' estimate of what the lamp shows now: sampled
+        again when that changed, then published (_publish_power). With each
+        write of the light's state, and each scroll step published without
+        one (light_display._publish_frame_now)."""
+        if self.lamp_draws_matrix and self._lamp_power_state() != self._lamp_power_key:
+            self._sample_lamp_power()  # what the lamp draws changed
+        self._publish_power()
+
     def _publish_power(self) -> None:
         """Let the Estimated energy sensor count the energy at the last
         power until now when it changed, and write the Estimated power

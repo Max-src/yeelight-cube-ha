@@ -31,10 +31,15 @@
  *   longer exists (renamed), with the one found (sensor-lookup.js).
  * - connectedCallback(): binds delegated data-on-* handlers when the card
  *   declares `static hostEvents` (host-events.js).
+ * - disconnectedCallback(): ends every hold of the card's render gate (a
+ *   slider or a drag the card left in the middle of): a card shown again (a
+ *   view switched back) follows the lamp at once. Cards call
+ *   super.disconnectedCallback() first, then end their own drags and timers.
  */
 import { CardCommandController } from "./card-command-controller.js";
 import { getTargetEntities, lampAvailable } from "./service-call-utils.js";
 import { noteThemes } from "./color-utils.js";
+import { noteTimeZone } from "./ha-time.js";
 import { bindHostEvents } from "./host-events.js";
 import { findCollectionSensor } from "./sensor-lookup.js";
 import { RenderGate } from "./render-gate.js";
@@ -42,9 +47,17 @@ import { RenderGate } from "./render-gate.js";
 /** The Yeelight Cube lamps of this Home Assistant, in entity order: lights
  * this integration registered (the entity registry: renamed or unavailable
  * lamps too), carrying its marker attribute, or (older states) with a Cube
- * entity id. The stub config of a new card and the editors' lamp picker. */
+ * entity id. The stub config of a new card and the editors' lamp picker.
+ * Worked out once per states object (and entity registry): Home Assistant
+ * hands out a new one with every change, and the cards and editors on a
+ * page all ask on the same push. Each caller gets its own copy. */
+const LAMP_LISTS = new WeakMap();
 export function cubeLampEntities(hass) {
-  return Object.entries(hass?.states || {})
+  const states = hass?.states;
+  if (!states) return [];
+  const memo = LAMP_LISTS.get(states);
+  if (memo && memo.entities === hass.entities) return [...memo.ids];
+  const ids = Object.entries(states)
     .filter(
       ([id, state]) =>
         id.startsWith("light.") &&
@@ -54,6 +67,8 @@ export function cubeLampEntities(hass) {
           id.startsWith("light.cubelite_")),
     )
     .map(([id]) => id);
+  LAMP_LISTS.set(states, { entities: hass.entities, ids });
+  return [...ids];
 }
 
 const VALUE_KEYS = new WeakMap();
@@ -261,6 +276,7 @@ export const YeelightCardMixin = (Base) =>
      */
     _hassChanged(hass) {
       noteThemes(hass?.themes); // the dark-theme answers follow it
+      noteTimeZone(hass); // the clock previews show Home Assistant's time
       const lamp =
         this.config?.show_lamp_status === true
           ? hass?.states?.[this._primaryEntity(hass)]
@@ -297,5 +313,10 @@ export const YeelightCardMixin = (Base) =>
       super.connectedCallback();
       const handlers = this.constructor.hostEvents;
       if (handlers) bindHostEvents(this, handlers);
+    }
+
+    disconnectedCallback() {
+      super.disconnectedCallback();
+      this.__gate?.clear();
     }
   };

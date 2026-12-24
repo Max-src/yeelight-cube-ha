@@ -372,6 +372,9 @@ data:
   entity_id: light.cubelite_192_168_1_102
 ```
 
+The light's `text_scrolls` attribute is `true` while its text is wider than the lamp (on a Cube Matrix, its Matrix
+modules), so it scrolls when scrolling is on. Its `text_scrolling` attribute is `true` while the text is scrolling.
+
 ---
 
 ### `set_alignment`

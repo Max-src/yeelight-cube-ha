@@ -1,5 +1,5 @@
 // UI rendering helpers for Yeelight Cube Draw Card
-import { html } from "./lib/lit-all.js";
+import { html, nothing } from "./lib/lit-all.js";
 import { isBlackPixel } from "./draw_utils.js";
 
 export function renderMatrixPixel(
@@ -10,6 +10,7 @@ export function renderMatrixPixel(
   handlers,
   ignoreBlackPixels = false,
   absent = false,
+  cursor = false,
 ) {
   // Check if pixel is black and should be ignored
   let displayColor = color || "#000000";
@@ -26,8 +27,8 @@ export function renderMatrixPixel(
 
   return html`
     <div
-      class="pixel ${styleClass} ${color ? "active" : ""} ${absent ? "absent" : ""}"
-      title=${absent ? "Not shown as a pixel: no module here, or a spot (one light for its area)" : ""}
+      class="pixel ${styleClass} ${color ? "active" : ""} ${absent ? "absent" : ""}${cursor ? " kb-cursor" : ""}"
+      title=${absent ? "Not shown as a pixel: no module here, or a spot (one light for its area)" : nothing}
       style="background:${displayColor};${previewStyle}"
       @mousedown=${handlers.onMouseDown}
       @contextmenu=${handlers.onContextMenu}

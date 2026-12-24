@@ -59,8 +59,11 @@ class LightStateMixin:
         self._matrix_mode = DEFAULT_MATRIX_DISPLAY_MODE
         # Whether the drawing (_custom_pixels) is the content shown.
         self._custom_draw_active = False
-        # Whether a text is scrolling (scroll_text's timer runs).
+        # Whether a text is scrolling (scroll_text's timer runs), and whether
+        # the light's state shows a frame of this scroll yet (light_display.
+        # _publish_frame: the steps after it are not written).
         self._is_scrolling = False
+        self._scroll_frame_written = False
         # True while the panel is frozen on its current frame (freeze_display).
         # Cleared by the next display re-apply. The camera preview reads this to
         # hold the background animation on the frozen frame.
@@ -109,7 +112,11 @@ class LightStateMixin:
             self._custom_draw_active = bool(custom_draw)
 
     def _set_scrolling(self, scrolling: bool) -> None:
-        """Whether a text scrolls now (scroll_text's timer)."""
+        """Whether a text scrolls now (scroll_text's timer). A scroll that
+        starts or stops is written to the light's state with its next frame
+        (light_display._publish_frame)."""
+        if scrolling != self._is_scrolling:
+            self._scroll_frame_written = False
         self._is_scrolling = scrolling
 
     def _reset_scroll(self) -> None:

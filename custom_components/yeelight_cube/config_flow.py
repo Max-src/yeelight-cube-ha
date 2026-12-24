@@ -140,7 +140,7 @@ class YeelightCubeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         This is triggered when ``__init__.py`` calls
         ``hass.config_entries.flow.async_init(DOMAIN, context={"source": "discovery"}, data=...)``
-        for CubeLite devices found via the yeelight library's SSDP scan.
+        for Yeelight Cube lamps found via the yeelight library's SSDP scan.
         """
         ip = discovery_data.get("ip", "")
         model = discovery_data.get("model", "")
@@ -148,7 +148,7 @@ class YeelightCubeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         device_name = discovery_data.get("name", model or "Yeelight Cube")
 
         _LOGGER.debug(
-            "[DISCOVERY] CubeLite discovered via SSDP: ip=%s model=%s id=%s",
+            "[DISCOVERY] Yeelight Cube discovered via SSDP: ip=%s model=%s id=%s",
             ip, model, device_id,
         )
 

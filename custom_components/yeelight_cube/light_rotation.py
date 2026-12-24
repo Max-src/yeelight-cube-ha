@@ -1,4 +1,4 @@
-"""Effect / clock rotation and favourites for the Yeelight Cube Lite light entity.
+"""Effect / clock rotation and favourites for the Yeelight Cube light entity.
 
 A server-side loop advances the lamp through a list of native effects or clock
 styles on a time grid shared by every lamp started together, independently of

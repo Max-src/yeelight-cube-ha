@@ -16,12 +16,18 @@ import {
   startDraw,
   endDraw,
   drawMove,
-  onMatrixClick,
   erasePixel,
-  onMatrixMouseOver,
-  onMatrixMouseLeave,
+  matrixCursor,
+  matrixCursorLabel,
+  onMatrixKeyDown,
+  onMatrixFocus,
+  onMatrixBlur,
 } from "./draw_card_events.js";
-import { normalizeHex, extractDiversePaletteWithWeights } from "./draw_utils.js";
+import {
+  createEmptyMatrix,
+  normalizeHex,
+  extractDiversePaletteWithWeights,
+} from "./draw_utils.js";
 import { isDarkTheme, rgbToHex } from "./color-utils.js";
 import { sectionLayoutFromConfig } from "./section-layouts.js";
 import { PIXEL_ART_GROUP_DEFAULTS, PIXEL_ART_GROUP_KEYS } from "./draw_card_const.js";
@@ -41,7 +47,7 @@ import {
 import { fitFrame, shownColumns, shownMask } from "./matrix-modules.js";
 import { StorageUtils } from "./draw_card_storage.js";
 
-import { notifyUnreported } from "./notify-utils.js";
+import { notify, notifyUnreported } from "./notify-utils.js";
 import { YeelightCardMixin, cubeLampEntities } from "./card-base.js";
 import { cardShell, lampUnavailableLine } from "./card-shell.js";
 import { previewOnly } from "./offline-preview-state.js";
@@ -66,6 +72,9 @@ import { CollectionStore } from "./user-collections.js";
 import "./collection-gallery.js";
 
 const MAX_IMAGE_PALETTE_COLORS = 15;
+// How long a card whose width differs waits before taking the drawing all
+// cards shared before: a card of that width on the page takes it first.
+const SHARED_DRAWING_WAIT_MS = 1500;
 
 // A pixel art's gallery key: its index in the stored list. Commands also
 // send the name seen at that index (expected_name), so the backend refuses
@@ -144,10 +153,6 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     };
   }
 
-  static getStorageUtils() {
-    return StorageUtils;
-  }
-
   static properties = {
     matrix: { type: Array },
     selectedColor: { type: String },
@@ -158,7 +163,8 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
 
   constructor() {
     super();
-    this.matrix = StorageUtils.loadMatrix();
+    // The lamp's own drawing, read once the config names it (_loadDrawing).
+    this.matrix = createEmptyMatrix();
     // The drawing area's view, chosen with Rotate or by loading a pixel art
     // (null: follows the lamp's orientation, _drawingVertical).
     this._drawVertical = StorageUtils.loadDrawingView();
@@ -194,7 +200,6 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     this.areaFillMode = false;
     this.fillAllMode = false;
     this.previewFillArea = new Set();
-    this.lastHoveredIdx = null;
     this.colorPickerMode = false;
     this.pixelArtVersion = 0;
     // The pixel arts: read and edited through the shared collection store
@@ -228,6 +233,8 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
 
   connectedCallback() {
     super.connectedCallback();
+    // Still to look for the drawing all cards shared before (willUpdate).
+    if (this._sharedDrawing) this.requestUpdate();
     // No window "config-changed" listener: HA delivers editor changes through
     // setConfig() on the edited card only; a window bus leaked one card's
     // config (entity, sensors, tools) into every draw card on the dashboard.
@@ -314,7 +321,60 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
 
   willUpdate(changed) {
     super.willUpdate?.(changed);
+    this._claimSharedDrawing();
     this._fitDrawing();
+  }
+
+  /** The lamp whose drawing this card keeps in the browser: its first. */
+  _drawingEntity() {
+    return this._targets[0] || "";
+  }
+
+  /** Read the lamp's drawing (a new card, or another lamp picked in the
+   * editor). Undo steps belong to the drawing they were made on. */
+  _loadDrawing() {
+    const entity = this._drawingEntity();
+    if (this._drawingFor === entity) return;
+    this._drawingFor = entity;
+    clearTimeout(this._sharedDrawingTimer);
+    this._sharedDrawingTimer = null;
+    const stored = StorageUtils.loadMatrix(entity);
+    this.matrix = stored || createEmptyMatrix(this._drawWidth());
+    this._matrixHistory = [];
+    // None yet: maybe the one all cards shared before (_claimSharedDrawing).
+    this._sharedDrawing = !stored && !!StorageUtils.sharedMatrix();
+  }
+
+  /** Keep the drawing in the browser, as this lamp's. */
+  _storeDrawing() {
+    this.matrixOperations.saveMatrix();
+  }
+
+  /** Take the drawing all cards shared before, once the lamp's width is
+   * known: at once when it is that wide, else after a while if no card of
+   * that width took it (and nothing was drawn here meanwhile). */
+  _claimSharedDrawing() {
+    if (!this._sharedDrawing || !this._hass || this._sharedDrawingTimer) return;
+    const entity = this._drawingFor;
+    const take = (options) => {
+      // Another card of this lamp may have taken it already.
+      const drawing =
+        StorageUtils.loadMatrix(entity) ||
+        StorageUtils.claimSharedMatrix(entity, this._drawWidth(), options);
+      if (drawing) {
+        this._sharedDrawing = false;
+        this.matrix = drawing;
+      }
+      return drawing;
+    };
+    // The width is the lamp's once Home Assistant has the lamp.
+    if (this._hass.states?.[this._primaryEntity()] && take()) return;
+    this._sharedDrawingTimer = setTimeout(() => {
+      this._sharedDrawingTimer = null;
+      this._sharedDrawing = false;
+      if (!this.isConnected || this._drawingFor !== entity) return;
+      if (take({ anyWidth: true })) this.requestUpdate();
+    }, SHARED_DRAWING_WAIT_MS);
   }
 
   /** The orientation the pixel-art gallery shows: the one picked in its
@@ -389,6 +449,9 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     }
     endDraw(this);
     StorageUtils.flushMatrix();
+    // Looked for again when the card is back (connectedCallback).
+    clearTimeout(this._sharedDrawingTimer);
+    this._sharedDrawingTimer = null;
   }
 
   // The official pixel arts, once (pixel-art-utils loadBuiltinPixelArts):
@@ -433,10 +496,10 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
 
     const parsed = parseConfig(this.config);
     this.paletteSensor = parsed.paletteSensor;
+    // The drawing is kept while the lamp stays the same.
+    this._loadDrawing();
     // A new config renders now (config is not a reactive property).
     this.requestUpdate();
-
-    // Do NOT reset this.matrix here!
   }
 
   // Service calls go through the card's command queue (card-command-controller):
@@ -630,6 +693,11 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     });
     const length = frame.length;
     const absent = this._absentPixels();
+    // The keyboard's cursor (draw_card_events.js): shown and read out while
+    // the grid has the keyboard focus.
+    const keyboard = !!this._keyboardCursor;
+    const cursor = matrixCursor(this, view);
+    const cursorIdx = keyboard ? view.source[cursor.y * view.cols + cursor.x] : null;
 
     return html`
       <div style="${frame.wrapperStyle}margin:0 auto;">
@@ -637,9 +705,15 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
           class="matrix"
           data-vertical=${view.vertical ? "true" : "false"}
           style="${frame.gridStyle}margin:0 auto;"
+          tabindex="0"
+          role="application"
+          aria-label=${`Drawing grid, ${view.cols} columns by ${view.rows} rows. Arrow keys move, Enter or Space uses the tool.`}
+          @keydown=${(e) => onMatrixKeyDown(this, e)}
+          @focus=${(e) => onMatrixFocus(this, e)}
+          @blur=${() => onMatrixBlur(this)}
           @mousedown=${(e) => startDraw(this, e)}
           @mouseup=${(e) => endDraw(this, e)}
-          @mouseleave=${() => onMatrixMouseLeave(this)}
+          @mouseleave=${() => this._onMatrixMouseLeave()}
           @mousemove=${(e) => drawMove(this, e)}
           @touchstart=${(e) => startDraw(this, e)}
           @touchend=${(e) => endDraw(this, e)}
@@ -673,15 +747,19 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
               {
                 onMouseDown: (e) => drawPixel(this, e, idx),
                 onContextMenu: (e) => erasePixel(this, e, idx),
-                onClick: () => onMatrixClick(this, idx),
-                onMouseOver: () => onMatrixMouseOver(this, idx),
-                onMouseLeave: () => onMatrixMouseLeave(this),
+                onClick: () => this._onMatrixClick(idx),
+                onMouseOver: () => this._onMatrixMouseOver(idx),
+                onMouseLeave: () => this._onMatrixMouseLeave(),
               },
               cfg.matrix_ignore_black_pixels,
               absent?.[idx] === true,
+              idx === cursorIdx,
             );
           })}
         </div>
+        <div class="yc-sr-only" aria-live="polite">${keyboard
+          ? matrixCursorLabel(this, view, absent)
+          : ""}</div>
       </div>
     `;
   }
@@ -912,17 +990,25 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
   }
 
   async _savePixelArt() {
-    if (!this.hass) return;
-    // Saved with the area's view: a vertical drawing is shown standing up;
-    // and its width when it is not 20 (a Cube Matrix of 5 modules or more).
-    this._fitDrawing();
-    await this.callGlobalService("save_pixel_art", {
-      pixels: drawingPixels(this.matrix),
-      orientation: artOrientation(this._drawingVertical()),
-      ...drawingWidth(this.matrix),
-    });
-    // Update pixel art sensor entity
-    await this._refreshEntity(this.config?.pixelart_sensor);
+    // One save at a time: Save shows it is busy until this one is done.
+    if (!this.hass || this._savingPixelArt) return;
+    this._savingPixelArt = true;
+    this.requestUpdate();
+    try {
+      // Saved with the area's view: a vertical drawing is shown standing up;
+      // and its width when it is not 20 (a Cube Matrix of 5 modules or more).
+      this._fitDrawing();
+      await this.callGlobalService("save_pixel_art", {
+        pixels: drawingPixels(this.matrix),
+        orientation: artOrientation(this._drawingVertical()),
+        ...drawingWidth(this.matrix),
+      });
+      // Update pixel art sensor entity
+      await this._refreshEntity(this.config?.pixelart_sensor);
+    } finally {
+      this._savingPixelArt = false;
+      this.requestUpdate();
+    }
   }
 
   /**
@@ -953,9 +1039,13 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     // Emptied, so picking the same file again is a change (and uploads it).
     e.target.value = "";
     if (!file) return;
+    const unreadable = () =>
+      notify(this, `The image "${file.name}" could not be read.`);
     const reader = new FileReader();
+    reader.onerror = unreadable;
     reader.onload = (event) => {
       const img = new window.Image();
+      img.onerror = unreadable;
       img.onload = () => {
         // The image scaled to the drawing area as it is shown (landscape or
         // vertical), then read back into the drawing's order.
@@ -971,7 +1061,7 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
         );
         this._pushMatrixHistory();
         this.matrix = fromDisplayOrder(cells, vertical);
-        StorageUtils.saveMatrix(this.matrix);
+        this._storeDrawing();
         this.requestUpdate();
       };
       img.src = event.target.result;

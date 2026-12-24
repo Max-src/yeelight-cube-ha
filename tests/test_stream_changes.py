@@ -4,7 +4,8 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from tests.test_stream_hold import streaming_light, frames, stop, STUDIO
-from fakes import run, module
+from fakes import module
+from virtual_clock import run_on_virtual_clock
 
 
 # These tests check the stream's mechanics frame by frame: a Cube Lite's
@@ -64,7 +65,7 @@ class ChangedFrameTests(unittest.TestCase):
                 finally:
                     await stop(light)
                 self.assertFalse(light._lamp_client.stream_changes_only)
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
     def test_matter_sends_every_frame_unchanged_ones_too(self):
         # The lamp fades its drawing in again at each new data: skipped
@@ -85,7 +86,7 @@ class ChangedFrameTests(unittest.TestCase):
                 self.assertEqual([], frames(light))
             finally:
                 await stop(light)
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
 
 class ChangedFramesOffTests(unittest.TestCase):
@@ -107,4 +108,4 @@ class ChangedFramesOffTests(unittest.TestCase):
             finally:
                 await stop(light)
 
-        run(scenario())
+        run_on_virtual_clock(scenario())

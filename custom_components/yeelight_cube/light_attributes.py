@@ -205,6 +205,10 @@ class AttributesMixin:
             "text_colors": self._text_colors,
             # Whether the text is wider than the lamp (light_actions_display).
             "text_scrolls": self.text_scrolls(),
+            # Whether it scrolls now: the light's state keeps the scroll's
+            # first frame in matrix_colors (light_display._publish_frame_now),
+            # the cards show the steps from their live previews.
+            "text_scrolling": self._is_scrolling,
             "clock_style": NATIVE_CLOCK_STYLES.get(
                 self._native_clock_style,
                 NATIVE_CLOCK_STYLES[DEFAULT_NATIVE_CLOCK_STYLE],

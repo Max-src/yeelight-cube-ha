@@ -8,7 +8,6 @@ import { createEmptyMatrix } from "./draw_utils.js";
 import { pixelArtCells } from "./pixel-art-utils.js";
 import { rgbToHex } from "./color-utils.js";
 import { isVerticalArt } from "./matrix-view.js";
-import { StorageUtils } from "./draw_card_storage.js";
 import {
   ImportStatus,
   JsonFileTooLargeError,
@@ -173,7 +172,7 @@ export const PixelArtActionsMixin = (Base) => class extends Base {
         );
       }
 
-      StorageUtils.saveMatrix(this.matrix);
+      this._storeDrawing();
       // Shown as it is drawn: standing up for a vertical pixel art.
       this._setDrawingVertical(isVerticalArt(pixelArt));
       return true;

@@ -1,4 +1,4 @@
-"""The lamp's saved mount profile for the Yeelight Cube Lite light entity.
+"""The lamp's saved mount profile for the Yeelight Cube light entity.
 
 Extracted from light.py as a mixin. The profile (mount_profile.py) turns every
 native effect the lamp draws; it is resolved here from what the entry keeps

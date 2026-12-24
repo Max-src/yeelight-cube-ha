@@ -339,16 +339,18 @@ class RepeatingColorsTests(unittest.TestCase):
 
 
 class ColorsFollowTheLettersTests(unittest.TestCase):
-    """A scrolling text's colors move with its letters in Random Colors and
-    Repeating Colors: one scroll step later each pixel has the color it had,
-    one column to the left (Random Colors drew again at each step, and the
-    letters of Repeating Colors moved over a fixed pattern). Random Colors
-    draws again for another text only."""
+    """A scrolling text's colors move with its letters in Random Colors,
+    Repeating Colors, Column Gradient and Letter Angle Gradient: one scroll
+    step later each pixel has the color it had, one column to the left
+    (Random Colors drew again at each step, the letters of Repeating Colors
+    moved over a fixed pattern, Column Gradient counted from the panel's
+    edge, and a Letter Angle letter half past an edge took its colors from
+    the next row). Random Colors draws again for another text only."""
 
     COLORS = [(255, 0, 0), (0, 0, 255), (0, 255, 0), (250, 220, 10)]
 
     def test_each_pixel_keeps_its_color_one_step_later(self):
-        for mode in ("Random Colors", "Repeating Colors"):
+        for mode in ("Random Colors", "Repeating Colors", "Column Gradient", "Letter Angle Gradient"):
             for step in (3, 8):
                 state = {"_mode": mode, "_custom_text": "HELLO WORLD", "_text_colors": self.COLORS}
                 before = lamp_frame(**state, _scroll_offset=step)
@@ -360,6 +362,23 @@ class ColorsFollowTheLettersTests(unittest.TestCase):
                 with self.subTest(mode=mode, step=step):
                     self.assertTrue(all(moved))
                     self.assertGreater(len(set(after)), 2)
+
+    def test_column_gradient_spans_the_text_wherever_it_is_aligned(self):
+        # Centred or right-aligned, the text shows the same colors as on the
+        # left, moved: the whole gradient, not mostly its last color.
+        colors = [(255, 0, 0), (0, 0, 255)]
+        left = lamp_frame(_mode="Column Gradient", _custom_text="HI", _alignment="left", _text_colors=colors)
+        lit = [col for col in range(20) if left[col] != "#000000" or left[40 + col] != "#000000"]
+        for alignment in ("center", "right"):
+            frame = lamp_frame(_mode="Column Gradient", _custom_text="HI", _alignment=alignment, _text_colors=colors)
+            shift = next(col for col in range(20) if any(frame[row * 20 + col] != "#000000" for row in range(5)))
+            with self.subTest(alignment=alignment):
+                self.assertGreater(shift, 0)
+                for row in range(5):
+                    for col in range(lit[0], lit[-1] + 1):
+                        self.assertEqual(frame[row * 20 + col + shift], left[row * 20 + col])
+        self.assertEqual(left[0], "#FF0000")
+        self.assertIn("#0000FF", left)
 
     def test_random_colors_stay_for_the_text_and_change_for_another(self):
         state = {"_mode": "Random Colors", "_text_colors": self.COLORS, "_alignment": "left"}

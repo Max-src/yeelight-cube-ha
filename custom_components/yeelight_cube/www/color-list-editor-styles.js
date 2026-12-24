@@ -4,6 +4,7 @@ import { cardLayoutStyles } from "./card-layout-utils.js";
 import { exportImportButtonStyles } from "./action-button-utils.js";
 import { compactLayoutStyles } from "./compact-layout-utils.js";
 import { deleteButtonStyles } from "./delete-button-styles.js";
+import { focusRing } from "./keyboard-access.js";
 
 // Card stylesheet (static; adopted once per shadow root by LitElement).
 export const COLOR_LIST_EDITOR_STYLES = css`
@@ -918,4 +919,17 @@ export const COLOR_LIST_EDITOR_STYLES = css`
 
         /* Shared Delete Button Styles */
         ${unsafeCSS(deleteButtonStyles)}
-  `;
+        /* The last color's Remove (disabled: a lamp keeps one color). */
+        .delete-btn-cross:disabled {
+          opacity: 0.35;
+          filter: grayscale(1);
+          cursor: not-allowed;
+          transform: none !important;
+        }
+        /* The colors' keyboard controls (data-color-key, keyboard-access.js):
+           an outline from the keyboard only; inside a card's face, drawn in. */
+        ${unsafeCSS(focusRing("#color-list [data-color-key]", 2))}
+        #color-list .card-color-bar[data-color-key]:focus-visible {
+          outline-offset: -3px;
+        }
+`;

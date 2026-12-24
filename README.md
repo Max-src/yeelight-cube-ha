@@ -640,6 +640,7 @@ Edit the colors the lamp's text uses: add, delete, drag to reorder, shuffle, or 
 | **Shared look** | **Size** and **Item Radius**, as in the other cards' galleries |
 | **Color edit** | Color picker or hex input |
 | **Actions** | Add, shuffle, and save as reusable palette |
+| **Keyboard** | Tab to a color, arrow keys to the next one, Enter or Space opens the picker, Alt + arrow moves the color |
 
 <details>
 <summary>View editor sections</summary>
@@ -811,6 +812,7 @@ The pixel art editor: draw, save to your gallery, and send to one or more lamps 
 | **Pixel art gallery** | Your pixel arts as previews (grid, list, carousel…) or buttons, with optional search; a click loads one (and sends it with *Apply to lamp automatically*). Rename, delete and reorder them |
 | **Official pixel arts** | The 68 official drawings beside yours, in groups (as tabs or another layout); choose which ones show, and filter flat / standing |
 | **Import/Export** | Import and export collections as JSON |
+| **Keyboard** | Tab to the drawing, arrow keys move the cursor cell, Enter or Space uses the current tool; in the Wheel and Album galleries, arrow keys turn them and Enter loads |
 
 <details>
 <summary>View editor sections</summary>
@@ -1222,18 +1224,20 @@ How to call them from automations, scripts and Node-RED:
 ```yaml
 automation:
   alias: "Doorbell: flash text on lamp"
-  trigger:
-    - platform: state
+  triggers:
+    - trigger: state
       entity_id: binary_sensor.doorbell
       to: "on"
-  action:
+  actions:
     - action: yeelight_cube.set_custom_text
-      data:
+      target:
         entity_id: light.yeelight_cube_192_168_1_139
+      data:
         text: "DOOR"
     - action: yeelight_cube.set_mode
-      data:
+      target:
         entity_id: light.yeelight_cube_192_168_1_139
+      data:
         mode: "Random Colors"
 ```
 
@@ -1373,8 +1377,8 @@ lamp's previous power state. Its modes, previews and an automation example:
 
 ## How the State Updates
 
-- **Home Assistant shows what it last sent:** the Cube Lite can't be asked
-  for its state. A change shows at once in Home Assistant and goes to the lamp
+- **Home Assistant shows what it last sent:** over the LAN, a lamp can't
+  be asked for its state. A change shows at once in Home Assistant and goes to the lamp
   right after.
 - **Changes made in the Yeelight app or with the buttons:** without Matter,
   Home Assistant doesn't see them; its next change (or **Force Refresh**)

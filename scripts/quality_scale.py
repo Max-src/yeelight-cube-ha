@@ -56,8 +56,20 @@ RULES = {
     "platinum": ["async-dependency", "inject-websession", "strict-typing"],
 }
 ALL_RULES = [rule for tier in TIERS for rule in RULES[tier]]
-# The entity platforms (the files Home Assistant loads per platform).
-PLATFORMS = ("light", "switch", "text", "select", "sensor", "number", "button", "camera")
+
+
+def _platforms(root: pathlib.Path) -> tuple[str, ...]:
+    """The entity platforms (the files Home Assistant loads per platform):
+    the integration's own list, PLATFORMS in __init__.py, so a new platform
+    is checked too."""
+    module = ast.parse((root / "__init__.py").read_text(encoding="utf-8"))
+    for node in module.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "PLATFORMS" for t in node.targets):
+            return tuple(ast.literal_eval(node.value))
+    raise ValueError("no PLATFORMS in __init__.py")
+
+
+PLATFORMS = _platforms(INTEGRATION)
 DISCOVERY_MANIFEST_KEYS = ("bluetooth", "dhcp", "homekit", "mqtt", "ssdp", "usb", "zeroconf")
 DISCOVERY_STEPS = {
     "async_step_bluetooth", "async_step_discovery", "async_step_dhcp",
@@ -65,6 +77,8 @@ DISCOVERY_STEPS = {
     "async_step_usb", "async_step_zeroconf",
 }
 SETUP_EXCEPTIONS = {"ConfigEntryNotReady", "ConfigEntryAuthFailed", "ConfigEntryError"}
+# Home Assistant's errors, whose message can be translated (translation_key).
+TRANSLATABLE_ERRORS = ("HomeAssistantError", "ServiceValidationError", *sorted(SETUP_EXCEPTIONS))
 
 
 def load_rules(path: pathlib.Path) -> dict[str, tuple[str, str]]:
@@ -225,10 +239,10 @@ def check_has_entity_name(root):
     problems = [
         f"{module}.py: {name} has no _attr_has_entity_name"
         for name, (bases, _sets, module) in classes.items()
-        if module in PLATFORMS and bases and is_entity(name)
+        if module in _platforms(root) and bases and is_entity(name)
         and not inherits(name, lambda _name, sets_name: sets_name)
     ]
-    for platform in PLATFORMS:
+    for platform in _platforms(root):
         module = _module(root, platform)
         for node in ast.walk(module) if module is not None else ():
             if (
@@ -244,7 +258,7 @@ def check_entity_event_setup(root):
     """An entity listens to its light through _listen_to_light (entity.py),
     which stops it when it is removed: never by assigning itself to it."""
     problems = []
-    for platform in PLATFORMS:
+    for platform in _platforms(root):
         source = (root / f"{platform}.py").read_text(encoding="utf-8")
         for match in re.finditer(
             r"self\._light_entity\.\w+ = self$|setattr\(self\._light_entity, [^,]+, self\)", source, re.M
@@ -263,7 +277,7 @@ def check_entity_translations(root):
     keys = re.compile(
         r'(?:translation_key\s*=\s*|_TRANSLATION_KEY\s*=\s*|option_key\s*=\s*|_preview_adjustment\()"(\w+)"'
     )
-    for platform in PLATFORMS:
+    for platform in _platforms(root):
         source = (root / f"{platform}.py").read_text(encoding="utf-8")
         for key in keys.findall(source):
             if key not in strings.get(platform, {}):
@@ -277,7 +291,7 @@ def check_integration_owner(root):
 
 def check_parallel_updates(root):
     problems = []
-    for platform in PLATFORMS:
+    for platform in _platforms(root):
         module = _module(root, platform)
         if module is None:
             continue
@@ -307,7 +321,7 @@ def check_icon_translations(root):
         for platform, keys in names.items() for key in keys
         if "default" not in icons.get(platform, {}).get(key, {})
     ]
-    for platform in PLATFORMS:
+    for platform in _platforms(root):
         if "_attr_icon" in (root / f"{platform}.py").read_text(encoding="utf-8"):
             problems.append(f"{platform}.py sets an icon in the code (icons.json)")
     # The actions too (the action picker).
@@ -343,15 +357,17 @@ def check_repair_issues(root):
 def check_exception_translations(root):
     """Errors are raised through errors.py (invalid / failed, with a message
     in strings.json), never as plain HomeAssistantError or
-    ServiceValidationError texts; every key used has its message."""
+    ServiceValidationError texts; the setup's errors (ConfigEntryNotReady...)
+    name their message too; every key used has its message."""
     messages = json.loads((root / "strings.json").read_text(encoding="utf-8")).get("exceptions", {})
     problems = []
     used = re.compile(r'\b(?:invalid|failed|InputError)\(\s*"(\w+)"')
+    untranslated = re.compile(rf"raise (?:{'|'.join(TRANSLATABLE_ERRORS)})\((?!\s*translation_domain)")
     for path in sorted(root.glob("*.py")):
         if path.name == "errors.py":
             continue
         source = path.read_text(encoding="utf-8")
-        for match in re.finditer(r"raise (?:HomeAssistantError|ServiceValidationError)\(", source):
+        for match in untranslated.finditer(source):
             line = source.count("\n", 0, match.start()) + 1
             problems.append(f"{path.name}: an untranslated error (line {line})")
         for key in used.findall(source):

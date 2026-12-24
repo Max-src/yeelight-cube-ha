@@ -1,4 +1,4 @@
-"""A lamp's optional Matter link: the same Cube Lite, commissioned in Home
+"""A lamp's optional Matter link: the same lamp, commissioned in Home
 Assistant's own Matter integration, read through its connection.
 
 LAN stays the lamp's control path. When the lamp is also a Matter node, the
@@ -14,7 +14,7 @@ reports (MATRIX_REPORTED): it has no buttons or microphone to report, and the
 effect it actually runs is its FC03 attribute (RUNNING_EFFECT; FC05's only
 echoes the last request).
 
-A node is the lamp's when it is a Yeelight Cube Lite whose Wi-Fi interface
+A node is the lamp's when it is a Yeelight Cube of its model whose Wi-Fi interface
 has the lamp's IP address, or the MAC address remembered from an earlier
 link (the IP may change), and that its server reaches now: a node left
 behind when the lamp was factory reset (which erases its Matter pairing)

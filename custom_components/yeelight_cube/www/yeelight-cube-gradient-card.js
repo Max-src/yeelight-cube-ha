@@ -261,9 +261,8 @@ class YeelightCubeGradientCard extends TextColorsMixin(TextSettingsMixin(TextInp
       this._previewRetryTimer = null;
     }
     // Detach any document-level rotary drag listeners left from an
-    // in-progress drag, and end every hold.
+    // in-progress drag (card-base.js ended every hold).
     this._removeRotaryDocListeners();
-    this._gate.clear();
   }
 
   setConfig(config) {

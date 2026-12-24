@@ -1,6 +1,10 @@
 # Update PRs for the pinned versions, weekly: the workflows' actions (pinned
-# to a commit) and the Python test and lint packages (tests/requirements.txt,
-# tests/ha/requirements.txt).
+# to a commit), the Python test and lint packages (tests/requirements.txt,
+# tests/ha/requirements.txt) and the Node packages (package.json: the docs,
+# lint and browser-test tools, and Lit, bundled into
+# custom_components/yeelight_cube/www/lib/lit-all.js). A Lit update also
+# needs `npm run build:lit` and the rebuilt bundle committed: CI's "Lit
+# bundle is up to date" step fails until then.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -11,5 +15,9 @@ updates:
     directories:
       - /tests
       - /tests/ha
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /
     schedule:
       interval: weekly

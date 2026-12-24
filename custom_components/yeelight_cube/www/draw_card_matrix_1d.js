@@ -13,6 +13,11 @@ export class MatrixOperations1D {
     this.card = card;
   }
 
+  /** Keep the drawing in the browser, as the card's lamp's (_loadDrawing). */
+  saveMatrix() {
+    StorageUtils.saveMatrix(this.card.matrix, this.card._drawingFor);
+  }
+
   // Push matrix state to history for undo functionality
   pushMatrixHistory() {
     if (!this.card.matrix) return;
@@ -38,7 +43,7 @@ export class MatrixOperations1D {
     const previousMatrix = this.card._matrixHistory.pop();
     if (previousMatrix) {
       this.card.matrix = previousMatrix;
-      StorageUtils.saveMatrix(this.card.matrix);
+      this.saveMatrix();
       this.card.requestUpdate();
     }
   }
@@ -55,7 +60,7 @@ export class MatrixOperations1D {
       ...this.card.matrix.slice(idx + 1),
     ];
 
-    StorageUtils.saveMatrix(this.card.matrix);
+    this.saveMatrix();
 
     // Update recent colors
     this.updateRecentColors();
@@ -89,7 +94,7 @@ export class MatrixOperations1D {
       ...this.card.matrix.slice(idx + 1),
     ];
 
-    StorageUtils.saveMatrix(this.card.matrix);
+    this.saveMatrix();
 
     // Batch updates during drawing to improve performance
     if (this.card._drawingActive) {
@@ -110,9 +115,33 @@ export class MatrixOperations1D {
     this.pushMatrixHistory();
     this.card.matrix = _createEmptyMatrix(frameWidth(this.card.matrix));
 
-    StorageUtils.saveMatrix(this.card.matrix);
+    this.saveMatrix();
 
     this.card.requestUpdate();
+  }
+
+  /** The cells Area Fill paints from `idx`: the ones of its color joined to
+   * it (up, down, left, right). */
+  fillArea(idx) {
+    const matrix = this.card.matrix;
+    const visited = new Set();
+    if (!matrix || idx < 0 || idx >= matrix.length) return visited;
+    const target = matrix[idx];
+    const cols = frameWidth(matrix),
+      rows = 5;
+    const stack = [idx];
+    while (stack.length) {
+      const i = stack.pop();
+      if (visited.has(i) || matrix[i] !== target) continue;
+      visited.add(i);
+      const x = i % cols,
+        y = Math.floor(i / cols);
+      if (x > 0) stack.push(i - 1);
+      if (x < cols - 1) stack.push(i + 1);
+      if (y > 0) stack.push(i - cols);
+      if (y < rows - 1) stack.push(i + cols);
+    }
+    return visited;
   }
 
   // Handle matrix mouse over for area fill and fill all previews
@@ -121,33 +150,12 @@ export class MatrixOperations1D {
       this.card.previewFillArea = new Set(
         Array.from({ length: this.card.matrix.length }, (_, i) => i),
       );
-      this.card.lastHoveredIdx = idx;
       this.card.requestUpdate();
     } else if (this.card.areaFillMode) {
-      this.card.lastHoveredIdx = idx;
-      const normTarget = this.card.matrix[idx];
-      const cols = frameWidth(this.card.matrix),
-        rows = 5;
-      const stack = [idx];
-      const visited = new Set();
-
-      while (stack.length) {
-        const i = stack.pop();
-        if (visited.has(i) || this.card.matrix[i] !== normTarget) continue;
-        visited.add(i);
-        const x = i % cols,
-          y = Math.floor(i / cols);
-        if (x > 0) stack.push(i - 1);
-        if (x < cols - 1) stack.push(i + 1);
-        if (y > 0) stack.push(i - cols);
-        if (y < rows - 1) stack.push(i + cols);
-      }
-
-      this.card.previewFillArea = visited;
+      this.card.previewFillArea = this.fillArea(idx);
       this.card.requestUpdate();
     } else {
       this.card.previewFillArea = new Set();
-      this.card.lastHoveredIdx = null;
       this.card.requestUpdate();
     }
   }
@@ -155,7 +163,6 @@ export class MatrixOperations1D {
   // Handle matrix mouse leave
   onMatrixMouseLeave() {
     this.card.previewFillArea = new Set();
-    this.card.lastHoveredIdx = null;
     this.card.requestUpdate();
   }
 
@@ -174,21 +181,23 @@ export class MatrixOperations1D {
       this.card.matrix = Array(this.card.matrix.length).fill(
         normalizeHex(this.card.selectedColor),
       );
-      StorageUtils.saveMatrix(this.card.matrix);
+      this.saveMatrix();
       this.card.previewFillArea = new Set();
       this.card.requestUpdate();
       return;
     }
 
     if (this.card.areaFillMode) {
-      if (this.card.previewFillArea && this.card.previewFillArea.size > 0) {
+      // From the cell pressed, not the last one hovered: a tap has no hover.
+      const area = this.fillArea(idx);
+      if (area.size > 0) {
         this.pushMatrixHistory();
         const newMatrix = this.card.matrix.slice();
-        this.card.previewFillArea.forEach((i) => {
+        area.forEach((i) => {
           newMatrix[i] = normalizeHex(this.card.selectedColor);
         });
         this.card.matrix = newMatrix;
-        StorageUtils.saveMatrix(this.card.matrix);
+        this.saveMatrix();
         this.card.previewFillArea = new Set();
         this.card.requestUpdate();
       }

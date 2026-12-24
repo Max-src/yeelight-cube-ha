@@ -1,4 +1,4 @@
-"""Camera platform for Yeelight Cube Lite - live matrix preview on HA device page.
+"""Camera platform for Yeelight Cube - live matrix preview on HA device page.
 
 Two camera entities per lamp:
   • **Square** — fast rendering with rectangles, ideal for dashboards.
@@ -433,7 +433,7 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
         self._image_generation = 0
         # What the cached image shows (_view_frame), and when an animation's
         # next image may be drawn.
-        self._cached_frame: tuple[list[tuple], bool, bool] | None = None
+        self._cached_frame: tuple[list[tuple], bool, bool, tuple] | None = None
         self._next_frame_at = 0.0
         # The render under way (_async_render) and the frame count it began
         # at: viewers asking meanwhile, before a new frame, await it instead
@@ -469,12 +469,17 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
 
     # ── New frame (called by the light entity) ─────────────────────────
     @callback
-    def async_refresh_preview(self) -> None:
-        """The lamp shows something new: drop the image and give the frontend
-        a new address (entity_picture), so a viewer fetches it. Rendered on
-        demand only (async_camera_image): nobody watching costs nothing, and
-        a fetch always draws the lamp's latest frame."""
+    def async_refresh_preview(self, *, write_state: bool = True) -> None:
+        """The lamp shows something new: drop the image and, ``write_state``,
+        give the frontend a new address (entity_picture), so a viewer fetches
+        it. Without (a scroll step, light_display._publish_frame_now): no
+        state written, a live view and the frontend's own refresh of the
+        picture show it. Rendered on demand only (async_camera_image): nobody
+        watching costs nothing, and a fetch always draws the lamp's latest
+        frame."""
         self._cached_image = None
+        if not write_state:
+            return
         self._image_generation += 1
         self.async_write_ha_state()
 
@@ -551,20 +556,22 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
         )
         return image
 
-    def _view_frame(self) -> tuple[list[tuple], bool, bool]:
+    def _view_frame(self) -> tuple[list[tuple], bool, bool, tuple]:
         """What the image shows: the lamp's frame as the viewer sees it
         (matrix_view.viewer_frame, the rule of every card preview), whether
         it is drawn vertical (the lamp stands on one end and the "Camera
-        follows orientation" option is on), and whether it is drawn small for
-        a live stream of an effect the lamp renders itself (_LIVE_VIEWS)."""
+        follows orientation" option is on), whether it is drawn small for
+        a live stream of an effect the lamp renders itself (_LIVE_VIEWS), and
+        its spots and panels (_face_view_columns)."""
         state = self._state()  # once: one frame never mixes two states
         orientation = state.orientation
         vertical = is_vertical_mount(orientation) and bool(
             self._config_entry.options.get(CONF_CAMERA_FOLLOWS_ORIENTATION, False)
         )
         live = self._live_streams > 0 and self._shows_lamp_renderer(state)
-        colors = self._get_matrix_colors(state)
-        return viewer_frame(colors, orientation), vertical, live
+        frame = viewer_frame(self._get_matrix_colors(state), orientation)
+        faces = tuple(self._face_view_columns(frame_width(len(frame)), state))
+        return frame, vertical, live, faces
 
     def _state(self, state=None):
         """The light's state a frame is drawn from (light_actions.
@@ -972,14 +979,14 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
         }
         return fixed.get(style_id, (255, 238, 0))
 
-    def _face_view_columns(self, width: int) -> list[tuple[str, int]]:
+    def _face_view_columns(self, width: int, state=None) -> list[tuple[str, int]]:
         """Each spot's and panel's type and first column in the viewer's
         frame (_view_frame: turned a half turn for an upside-down mount),
         those within the frame."""
         faces = self._face_columns()
         if not faces:
             return []
-        upside_down = is_upside_down_mount(self._state().orientation)
+        upside_down = is_upside_down_mount(self._state(state).orientation)
         starts = [
             (kind, width - MODULE_SIZE - column if upside_down else column) for kind, column in faces
         ]
@@ -994,21 +1001,24 @@ class _YeelightCubeMatrixCameraBase(CubeDeviceEntity, Camera):
         raise NotImplementedError
 
     def _render_matrix(
-        self, colors: list[tuple], vertical: bool = False, live: bool = False
+        self, colors: list[tuple], vertical: bool = False, live: bool = False,
+        faces: tuple | None = None,
     ) -> bytes:
         """Render a top-first frame (_view_frame) landscape or vertical,
         full size or small for a live stream, and return lossless PNG bytes
         (RGBA: transparent around the frame). As wide as the frame (20
         columns, or a longer Cube Matrix's); each spot and panel one face
         over its 5 x 5 area (_draw_spot in its colour, device_profile.
-        _spot_colour; _draw_panel), as the cards draw them."""
+        _spot_colour; _draw_panel), as the cards draw them. faces: the
+        frame's (_view_frame); None reads them now."""
         width = frame_width(len(colors))
         base, rects = _views_for(bool(vertical), width, live)
         img = base.copy()
         draw = ImageDraw.Draw(img)
 
         face_cells: set[int] = set()
-        faces = self._face_view_columns(width)
+        if faces is None:
+            faces = self._face_view_columns(width)
         pixels = [
             tuple(int(channel) for channel in pixel[:3])
             if isinstance(pixel, (tuple, list)) and len(pixel) >= 3 else (0, 0, 0)

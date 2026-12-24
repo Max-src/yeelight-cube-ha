@@ -2,7 +2,9 @@
  * <yc-wheel>: the shared gallery's Wheel layout, an iOS-style 3D picker.
  * Its centred item and every item's 3D place are its own state, rendered by
  * Lit: the arrows, the mouse wheel and a vertical drag move it one item at a
- * time; it re-centres on the active item only when that changes (a pick, a
+ * time, and so do the Up / Down keys on the focused item (Home / End: the
+ * first and last; keyboard-access.js), the focus following the centred item;
+ * it re-centres on the active item only when that changes (a pick, a
  * rotation step), so browsing is never reset by unrelated updates.
  *
  *   html`<yc-wheel
@@ -10,7 +12,9 @@
  *     .active=${key}                  // the active item (centred when it changes)
  *     .geometry=${geometry}           // wheelGeometry() of gallery-layouts.js
  *     .renderItem=${(item, index, style, centred, full) => …}
- *                                     // full: draw its preview (preview-window.js)
+ *                                     // full: draw its preview (preview-window.js);
+ *                                     // one root element per item, the
+ *                                     // centred one the Tab stop
  *     .onMove=${(key) => …}           // the centred item after a move, or null
  *   ></yc-wheel>`
  *
@@ -21,6 +25,7 @@
 import { LitElement, html, nothing } from "./lib/lit-all.js";
 import { defineOnce } from "./card-registration.js";
 import { inPreviewWindow } from "./preview-window.js";
+import { focusAfterUpdate, handleListKey } from "./keyboard-access.js";
 
 // Pixels of vertical drag that move the wheel one item.
 const DRAG_STEP = 40;
@@ -102,10 +107,31 @@ class YcWheel extends LitElement {
   // picks it unless it only browses. Moves while one is still being applied
   // turn the wheel; the item it stops on is applied once that one is done.
   _move(step) {
-    const center = Math.max(0, Math.min(this.items.length - 1, this.center + step));
+    this._moveTo(this.center + step);
+  }
+
+  _moveTo(index) {
+    const center = Math.max(0, Math.min(this.items.length - 1, index));
     if (center === this.center) return;
     this.center = center;
     this._sendMove();
+  }
+
+  // Up / Down (Home / End) on a focused item turn the wheel, the focus on
+  // the item centred; Enter / Space are the gallery's (a click).
+  _onKeyDown(event) {
+    const column = event.currentTarget;
+    const index = [...column.children].indexOf(event.target);
+    if (index < 0) return;
+    handleListKey(event, {
+      index: this.center,
+      count: this.items.length,
+      orientation: "vertical",
+      move: (next) => {
+        this._moveTo(next);
+        focusAfterUpdate(this, () => column.children[this.center]);
+      },
+    });
   }
 
   _sendMove() {
@@ -194,6 +220,7 @@ class YcWheel extends LitElement {
           }}
           @mouseup=${() => this._endDrag()}
           @mouseleave=${() => this._endDrag()}
+          @keydown=${this._onKeyDown}
         >
           ${this.items.map((item, index) =>
             this.renderItem(

@@ -1,4 +1,4 @@
-"""Number platform for Yeelight Cube Lite - provides numeric slider controls."""
+"""Number platform for Yeelight Cube - provides numeric slider controls."""
 
 from __future__ import annotations
 
@@ -201,7 +201,7 @@ class CubeSettingNumber(CubeNumber):
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> bool:
-    """Set up Yeelight Cube Lite number entities from a config entry."""
+    """Set up Yeelight Cube number entities from a config entry."""
     light_entity = lamp_of(entry)
     if light_entity is None:
         return False
@@ -229,7 +229,7 @@ async def async_setup_entry(
 
 
 class YeelightCubeGradientAngleNumber(CubeNumber):
-    """Number entity for controlling the gradient angle (0-360°) on the Yeelight Cube Lite."""
+    """Number entity for controlling the gradient angle (0-360°) on the Yeelight Cube."""
 
     _topic = "angle"
 

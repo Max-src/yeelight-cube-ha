@@ -337,10 +337,10 @@ async def _async_serve_card_files(hass: HomeAssistant) -> None:
 
 
 def _schedule_device_discovery(hass: HomeAssistant) -> None:
-    """Look for Cube Lite lamps on the network once Home Assistant has
+    """Look for Yeelight Cube lamps on the network once Home Assistant has
     started, then every 10 minutes, until it stops."""
-    # Schedule an SSDP scan for CubeLite devices after HA is fully started.
-    # This creates discovery flows so CubeLite devices show up in the
+    # Schedule an SSDP scan for Yeelight Cube lamps after HA is fully started.
+    # This creates discovery flows so the lamps show up in the
     # "Discovered" section of the Integrations page under our integration.
     # The scan also re-runs every 10 minutes to detect devices that changed
     # IP via DHCP while HA was running.
@@ -624,7 +624,7 @@ async def _async_store_device_id(
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CubeConfigEntry) -> bool:
-    """Set up Yeelight Cube Lite from a config entry."""
+    """Set up a Yeelight Cube from a config entry."""
     _LOGGER.debug("[SETUP-ENTRY] async_setup_entry() called for entry: %s", entry.entry_id)
     
     # Initialize domain data dict immediately (synchronous, no yield point)
@@ -676,7 +676,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CubeConfigEntry) -> bool
 
 
 async def _async_ssdp_discover_cubelite(hass: HomeAssistant) -> None:
-    """Scan the LAN for CubeLite devices and create discovery flows.
+    """Scan the LAN for Yeelight Cube lamps and create discovery flows.
 
     CubeLite devices do NOT advertise via _miio._udp.local. mDNS, so HA's
     built-in zeroconf never triggers our config flow for them.  Instead we
@@ -686,7 +686,7 @@ async def _async_ssdp_discover_cubelite(hass: HomeAssistant) -> None:
     try:
         from yeelight import discover_bulbs  # type: ignore
 
-        _LOGGER.debug("[SSDP-SCAN] Scanning for CubeLite devices...")
+        _LOGGER.debug("[SSDP-SCAN] Scanning for Yeelight Cube lamps...")
         bulbs = await hass.async_add_executor_job(discover_bulbs, 5)
         _LOGGER.debug("[SSDP-SCAN] Found %d Yeelight devices total", len(bulbs))
 
@@ -703,10 +703,10 @@ async def _async_ssdp_discover_cubelite(hass: HomeAssistant) -> None:
             )
 
             if not _is_cubelite_model(model):
-                continue  # Not a CubeLite
+                continue  # Not a Yeelight Cube
 
             _LOGGER.debug(
-                "[SSDP-SCAN] Found CubeLite: ip=%s model=%s id=%s — creating discovery flow",
+                "[SSDP-SCAN] Found a Yeelight Cube: ip=%s model=%s id=%s — creating discovery flow",
                 bulb_ip, model, device_id,
             )
             try:
@@ -725,7 +725,7 @@ async def _async_ssdp_discover_cubelite(hass: HomeAssistant) -> None:
                 _LOGGER.debug("[SSDP-SCAN] Flow init result: %s", exc)
 
         # After creating our discovery flows, dismiss the built-in Yeelight
-        # integration's discovery flows for the same CubeLite devices so
+        # integration's discovery flows for the same lamps so
         # users see them only under our integration.
         await _async_dismiss_yeelight_discoveries(hass)
 
@@ -761,7 +761,7 @@ def _async_dismiss_own_discovery_flows(
 async def _async_try_rediscover(
     hass: HomeAssistant, entry: ConfigEntry, old_ip: str
 ) -> str | None:
-    """Scan the LAN for CubeLite devices that may have changed IP.
+    """Scan the LAN for Yeelight Cube lamps that may have changed IP.
 
     Uses the ``yeelight`` library's SSDP discovery (multicast to
     239.255.255.250:1982) which is the same mechanism the built-in
@@ -961,7 +961,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     clear_problems(hass, entry.entry_id)
 
 # ---------------------------------------------------------------------------
-#  Auto-dismiss built-in Yeelight discovery flows for managed CubeLite devices
+#  Auto-dismiss built-in Yeelight discovery flows for managed Yeelight Cube lamps
 # ---------------------------------------------------------------------------
 
 def _get_managed_ips(hass: HomeAssistant) -> set:

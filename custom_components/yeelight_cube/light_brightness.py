@@ -1,4 +1,4 @@
-"""Brightness of the Yeelight Cube Lite light entity.
+"""Brightness of the Yeelight Cube light entity.
 
 Extracted from light.py as a mixin: the brightness service (set_brightness),
 which sets the lamp's hardware brightness like its native modes do

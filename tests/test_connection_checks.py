@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import time
+import types
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -192,17 +193,28 @@ class BrightnessRetryTests(unittest.TestCase):
         run(scenario())
 
     def test_a_retry_failing_again_still_expires(self):
+        # The retry's pauses and its 30 s limit (time.time()) on a clock of
+        # the test's own: the pauses move it on, without waiting.
         async def scenario():
             light = light_in_effect()
             light._lamp_client.is_connected = lambda: True
-            light._pending_brightness = (128, time.time() - 29.5)
+            with instant_sleeps("light_connection") as fast:
+                start = time.time()
+                clock = types.SimpleNamespace(
+                    time=lambda: start + sum(fast.slept), monotonic=time.monotonic)
+                with patch.object(CONNECTION, "time", clock):
+                    light._pending_brightness = (128, start - 29.5)
 
-            async def set_brightness(value):
-                light._pending_brightness = (value, time.time())
+                    async def set_brightness(value):
+                        light._pending_brightness = (value, clock.time())
 
-            light.set_brightness = set_brightness
-            await asyncio.wait_for(light._process_brightness_retries(), 3)
+                    light.set_brightness = set_brightness
+                    await asyncio.wait_for(light._process_brightness_retries(), 3)
             self.assertIsNone(light._pending_brightness)
+            # Kept until its limit (its first time, not each failure's), then
+            # dropped: half a second of retries past its 29.5 s.
+            self.assertGreaterEqual(sum(fast.slept), 0.5)
+            self.assertLess(sum(fast.slept), 3)
 
         run(scenario())
 
@@ -245,8 +257,9 @@ class UnsolicitedErrorTests(unittest.TestCase):
         # request") just after set_fx_effect: a WARNING each time.
         session = UDP_SESSION.UdpSession("192.0.2.1")
         session._transport = Mock()
-        run(session._send({"id": 1, "method": "update_leds", "params": []}))
-        run(session._send({"id": 2, "method": "set_fx_effect", "params": []}))
+        with instant_sleeps("udp_session"):  # the sends' pacing: not the point here
+            run(session._send({"id": 1, "method": "update_leds", "params": []}))
+            run(session._send({"id": 2, "method": "set_fx_effect", "params": []}))
         illegal = json.dumps({"id": 1, "error": {"code": 6, "message": "illegal request"}}).encode()
         with self.assertLogs(UDP_SESSION._LOGGER, level=logging.DEBUG) as logs:
             session._received(illegal)
@@ -259,16 +272,18 @@ class UnsolicitedErrorTests(unittest.TestCase):
         # Frames and keep-alives are not such a command.
         fresh = UDP_SESSION.UdpSession("192.0.2.1")
         fresh._transport = Mock()
-        run(fresh._send({"id": 3, "method": "update_leds", "params": []}))
-        run(fresh._send({"id": 4, "method": "udp_sess_keep_alive", "params": []}))
+        with instant_sleeps("udp_session"):
+            run(fresh._send({"id": 3, "method": "update_leds", "params": []}))
+            run(fresh._send({"id": 4, "method": "udp_sess_keep_alive", "params": []}))
         with self.assertLogs(UDP_SESSION._LOGGER, level=logging.WARNING):
             fresh._received(illegal)
 
     def test_the_warning_lists_the_last_datagrams(self):
         session = UDP_SESSION.UdpSession("192.0.2.1")
         session._transport = Mock()
-        for message_id in range(1, 40):
-            run(session._send({"id": message_id, "method": "update_leds", "params": []}))
+        with instant_sleeps("udp_session"):  # the sends' pacing: not the point here
+            for message_id in range(1, 40):
+                run(session._send({"id": message_id, "method": "update_leds", "params": []}))
         refused = json.dumps({"id": 39, "error": {"code": -1, "message": "refused"}}).encode()
         with self.assertLogs(UDP_SESSION._LOGGER, level=logging.WARNING) as logs:
             session._received(refused)

@@ -161,12 +161,16 @@ class YeelightCubePaletteCard extends YeelightCardMixin(LitElement) {
   render() {
     const hass = this._hass;
     const entityId = this.config.palette_sensor;
-    if (!hass || !entityId) {
-      return nothing;
-    }
-    const stateObj = hass.states[entityId];
-    if (!stateObj)
-      return cardNotice(this, `Palette sensor not found: ${entityId}`);
+    if (!hass) return nothing;
+    // No palettes sensor found (none configured, or gone): say so.
+    if (!entityId || !hass.states[entityId])
+      return cardNotice(
+        this,
+        "Palette list not available",
+        entityId
+          ? `Sensor not found: ${entityId}`
+          : "The Yeelight Cube palettes sensor was not found.",
+      );
 
     const palettes = this._paletteItems();
     const body = html`<div class="card-content yc-stack">

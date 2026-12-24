@@ -28,10 +28,10 @@
  */
 import { html, nothing } from "./lib/lit-all.js";
 import { lampAvailable } from "./service-call-utils.js";
+import { isActivationKey } from "./keyboard-access.js";
 
-/** Enter / Space: the keys that activate an element exposed as a button. */
-export const isActivationKey = (event) =>
-  event.key === "Enter" || event.key === " " || event.key === "Spacebar";
+// Enter / Space (keyboard-access.js, the cards' keyboard use in one place).
+export { isActivationKey };
 
 /** Messages shown by every card for the same situation. */
 export const NOTICE = Object.freeze({

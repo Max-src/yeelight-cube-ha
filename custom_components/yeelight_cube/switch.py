@@ -1,4 +1,4 @@
-"""Switch platform for Yeelight Cube Lite Matrix."""
+"""Switch platform for Yeelight Cube."""
 import logging
 
 from homeassistant.components.switch import SwitchEntity # type: ignore
@@ -30,7 +30,7 @@ async def async_setup_entry(
     config_entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Yeelight Cube Lite switch entities from a config entry."""
+    """Set up Yeelight Cube switch entities from a config entry."""
     light_entity = lamp_of(config_entry)
     if light_entity is None:
         _LOGGER.error("No light entity found for config entry")
@@ -70,7 +70,7 @@ async def async_setup_entry(
         f"{config_entry.entry_id}_udp_connection",
         f"{light_entity.unique_id}_extended_effects",
     ])
-    _LOGGER.debug("Added %s switch entities for Yeelight Cube Lite", len(switches))
+    _LOGGER.debug("Added %s switch entities for Yeelight Cube", len(switches))
 
 
 class _YeelightCubeOptionSwitch(CubeDeviceEntity, SwitchEntity):

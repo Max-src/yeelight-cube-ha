@@ -386,3 +386,21 @@ test("a change waiting its commit is sent when the card goes away", async () => 
     doc.restore();
   }
 });
+
+test("a card left in the middle of a drag follows the lamp again when shown", () => {
+  // Leaving a view while dragging: the slider's hold of the render gate ended
+  // with the card (it stayed held, the slider showing its old value).
+  const doc = stubDocument();
+  try {
+    const { host, commits, handlers } = slider({ commitDelay: 5000 });
+    handlers._slStartDrag();
+    handlers._slChange({ target: { value: "30" } });
+    assert.equal(host._gate.held("slider"), true);
+    handlers._slDestroy();
+    assert.deepEqual(commits, [30]);
+    assert.equal(host._gate.held("slider"), false);
+    assert.equal(doc.held(), false);
+  } finally {
+    doc.restore();
+  }
+});

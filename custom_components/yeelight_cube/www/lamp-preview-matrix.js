@@ -266,10 +266,13 @@ export const MatrixPreviewMixin = (Base) => class extends Base {
 
   // The frame the lamp's stream sent last (stream-frames.js), while it
   // streams and the card is on screen; null: the preview draws the effect
-  // itself.
+  // itself. While a text scrolls, the last step however old (a slow scroll
+  // steps every 2 s): the light's state keeps the scroll's first frame.
   _streamedFrame() {
+    const entityId = this._primaryEntity();
+    const scrolling = this._hass?.states?.[entityId]?.attributes?.text_scrolling === true;
     return (
-      this._animation?.streamed(this._hass?.connection, this._primaryEntity()) ??
+      this._animation?.streamed(this._hass?.connection, entityId, scrolling ? Infinity : undefined) ??
       null
     );
   }

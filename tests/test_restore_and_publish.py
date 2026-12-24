@@ -276,26 +276,40 @@ class NativeEffectCatalogTests(unittest.TestCase):
 
 class ScrollPublishTests(unittest.TestCase):
     def test_a_scroll_is_published_at_most_once_a_second_and_its_last_frame_always(self):
+        # The light's state is written with the scroll's first frame and when
+        # it stops, not at each step (a history row each): the cameras and
+        # the power sensors get a step at most once a second, without one.
         async def scenario():
             lamp = make_light(hass=FakeHass())
             cameras = []
-            lamp._notify_camera_preview = lambda: cameras.append(1)
+            lamp._notify_camera_preview = lambda write_state=True: cameras.append(write_state)
+            powers = []
+            lamp._update_power = lambda: powers.append(1)
             previews = []
             lamp.add_stream_preview_listener(previews.append)
             lamp._set_scrolling(True)
             for _ in range(5):
                 lamp._publish_frame()
-            self.assertEqual((1, 1), (lamp.state_writes, len(cameras)))
+            self.assertEqual((1, [True]), (lamp.state_writes, cameras))
             self.assertEqual(5, len(previews))  # every step to the live previews
             self.assertIsNotNone(lamp._frame_publish_timer)
-            # The interval ends: the last frame is published.
+            # The interval ends: the last frame to the cameras and the power
+            # sensors, the light's state unwritten.
             lamp._frame_publish_timer._run()
-            self.assertEqual((2, 2), (lamp.state_writes, len(cameras)))
-            # Not scrolling: at once.
+            self.assertEqual((1, [True, False], 1), (lamp.state_writes, cameras, len(powers)))
+            self.assertTrue(lamp.extra_state_attributes["text_scrolling"])
+            # The scroll stops: written at once.
             lamp._set_scrolling(False)
             lamp._publish_frame()
-            self.assertEqual((3, 3), (lamp.state_writes, len(cameras)))
+            self.assertEqual((2, [True, False, True]), (lamp.state_writes, cameras))
             self.assertIsNone(lamp._frame_publish_timer)
+            self.assertFalse(lamp.extra_state_attributes["text_scrolling"])
+            # A new scroll: its first frame written again (when the interval
+            # since the last one ends).
+            lamp._set_scrolling(True)
+            lamp._publish_frame()
+            lamp._frame_publish_timer._run()
+            self.assertEqual(3, lamp.state_writes)
 
         run(scenario())
 
@@ -323,6 +337,14 @@ class CameraTokenTests(unittest.TestCase):
         camera.async_update_token.assert_not_called()
         self.assertNotEqual(before, after)
         self.assertTrue(after.startswith("/api/camera_proxy/camera.x?token=t&"))
+        # A scroll step: the image is drawn again, its address and state kept.
+        camera._cached_image = b"step"
+        camera.async_write_ha_state.reset_mock()
+        with patch.object(base, "entity_picture", property(lambda self: "/api/camera_proxy/camera.x?token=t"), create=True):
+            camera.async_refresh_preview(write_state=False)
+            self.assertEqual(after, camera.entity_picture)
+        self.assertIsNone(camera._cached_image)
+        camera.async_write_ha_state.assert_not_called()
 
 
 class SourceFixTests(unittest.TestCase):

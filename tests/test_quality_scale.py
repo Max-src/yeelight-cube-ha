@@ -85,7 +85,8 @@ class QualityScaleTests(unittest.TestCase):
         self.assertIn("entity-translations: button.py: translation key force_refresh_gone has no name", joined)
 
     def test_the_error_icon_repair_and_reconfigure_rules_are_checked(self):
-        rules = QS["load_rules"](RULE_FILE)
+        # Checked as if done (still to do: the setup's errors).
+        rules = {**QS["load_rules"](RULE_FILE), "exception-translations": ("done", "")}
         with tempfile.TemporaryDirectory() as folder:
             copy = pathlib.Path(folder) / "yeelight_cube"
             shutil.copytree(QS["INTEGRATION"], copy, ignore=shutil.ignore_patterns("www", "__pycache__"))
@@ -111,6 +112,22 @@ class QualityScaleTests(unittest.TestCase):
         self.assertIn("icon-translations: button.py sets an icon in the code", joined)
         self.assertIn("repair-issues: issue udp_gone has no title and description", joined)
         self.assertIn("reconfiguration-flow: the config flow has no async_step_reconfigure that tries the lamp", joined)
+        # The setup's errors, raised with plain text today.
+        self.assertIn("exception-translations: __init__.py: an untranslated error", joined)
+
+    def test_every_platform_is_checked(self):
+        """The platforms come from the integration's own list."""
+        self.assertIn("binary_sensor", QS["PLATFORMS"])
+        self.assertIn("event", QS["PLATFORMS"])
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder) / "yeelight_cube"
+            shutil.copytree(QS["INTEGRATION"], copy, ignore=shutil.ignore_patterns("www", "__pycache__"))
+            path = copy / "event.py"
+            path.write_text(
+                path.read_text(encoding="utf-8").replace("PARALLEL_UPDATES = 0", ""), encoding="utf-8"
+            )
+            problems = QS["verify"](QS["load_rules"](RULE_FILE), copy)
+        self.assertIn("parallel-updates: event.py does not set PARALLEL_UPDATES", problems)
 
     def test_the_tier_reached(self):
         rules = {rule: ("done", "") for rule in QS["ALL_RULES"]}

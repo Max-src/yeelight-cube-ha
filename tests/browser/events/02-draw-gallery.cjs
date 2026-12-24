@@ -124,7 +124,7 @@ module.exports = async (t) => {
       const drawn = await active();
       // The canvas is saved in the browser: leave it blank for later tests.
       card.matrix = card.matrix.map(() => "#000000");
-      card.constructor.getStorageUtils().saveMatrix(card.matrix);
+      card._storeDrawing();
       return { loaded, drawn };
     }),
     { loaded: ["art:1"], drawn: [] },
@@ -145,7 +145,7 @@ module.exports = async (t) => {
       const picked = await sent(() => card._handlePixelArtCanvasClick(1, true));
       const own = await sent(() => card._sendToLamp());
       card.matrix = card.matrix.map(() => "#000000");
-      card.constructor.getStorageUtils().saveMatrix(card.matrix);
+      card._storeDrawing();
       return { picked, own };
     }),
     { picked: "Star", own: null },
@@ -272,7 +272,7 @@ module.exports = async (t) => {
       const drawn = card.matrix.filter((color) => color && color.toLowerCase() !== "#000000").length;
       // The canvas is saved in the browser: leave it blank for later tests.
       card.matrix = card.matrix.map(() => "#000000");
-      card.constructor.getStorageUtils().saveMatrix(card.matrix);
+      card._storeDrawing();
       hass = previous;
       return { layout: sections.layout, labels, all, nature, drawn };
     }, config);

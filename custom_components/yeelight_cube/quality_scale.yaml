@@ -14,8 +14,13 @@ rules:
   appropriate-polling:
     status: done
     comment: >-
-      Nothing is polled (the lamp's state cannot be read back): the light
-      checks the clock's UTC offset on the hour, for daylight saving changes.
+      No entity is polled (should_poll is off): a lamp's state is what Home
+      Assistant sent, followed over Matter when linked. Background checks
+      only: the lamp is probed every 10 to 60 s while it has problems or
+      shows content nothing re-sends (light_connection._periodic_health_check),
+      a Cube Matrix's module list is read over Matter every minute, the
+      Repairs check runs every minute and the clock's UTC offset is checked
+      on the hour (light_lifecycle.py).
   brands:
     status: done
     comment: brand/icon.png in the integration (core integrations use the brands repository).
@@ -95,10 +100,11 @@ rules:
     status: done
     comment: async_unload_entry unloads the platforms and the lamp's state.
   docs-configuration-parameters:
-    status: exempt
+    status: done
     comment: >-
-      The options flow has no options: a lamp's settings are its entities,
-      documented in README.md (Entities Created).
+      The options flow's one option, how the lamp is mounted, is in
+      README.md (Set the lamp's orientation); a lamp's other settings are its
+      entities (Entities Created).
   docs-installation-parameters:
     status: done
     comment: README.md, Adding to Home Assistant (the lamp's IP address).
@@ -134,7 +140,7 @@ rules:
     status: done
     comment: >-
       Zeroconf (manifest.json) and Yeelight's own discovery (discovery.py); a
-      Cube Lite only in Home Assistant's Matter integration is offered too
+      lamp only in Home Assistant's Matter integration is offered too
       (matter_discovery.py, config_flow.async_step_integration_discovery).
   discovery-update-info:
     status: done
@@ -170,14 +176,19 @@ rules:
     status: done
     comment: The power and energy sensors have their device class.
   entity-disabled-by-default:
-    status: done
-    comment: Rarely used diagnostic sensors are disabled by default.
+    status: todo
+    comment: >-
+      Every entity is enabled by default; candidates for disabling are the
+      IP address and Matter link diagnostic sensors.
   entity-translations:
     status: done
     comment: Every entity is named by its translation key (strings.json).
   exception-translations:
-    status: done
-    comment: Every error is raised through errors.py with its message in strings.json.
+    status: todo
+    comment: >-
+      The actions' and controls' errors are raised through errors.py with
+      their message in strings.json; the setup's ConfigEntryNotReady and
+      ConfigEntryError (__init__.py, storage.py) still raise English text.
   icon-translations:
     status: done
     comment: Every entity's icon is in icons.json (by translation key).

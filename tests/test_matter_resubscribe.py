@@ -9,7 +9,7 @@ import types
 import unittest
 
 import fakes
-from fakes import FakeEntry, FakeHass, make_light, module, run
+from fakes import FakeEntry, FakeHass, make_light, module
 from virtual_clock import run_on_virtual_clock
 from tests.test_matter_link import CUBE_ATTRIBUTES, LAMP_IP, LINK, FakeClient, hass_with, node
 
@@ -111,7 +111,7 @@ class StreamThroughResubscribeTests(unittest.TestCase):
             self.assertEqual("Rainbow", light._native_effect)
             await stop(light)
 
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
     def test_another_app_s_drawing_still_takes_over(self):
         # Effect 36 (an app's drawing) is not the integration's: followed.
@@ -127,7 +127,7 @@ class StreamThroughResubscribeTests(unittest.TestCase):
             self.assertFalse(light.studio_streaming())
             await stop(light)
 
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
 
 class LampStartTests(unittest.TestCase):
@@ -158,7 +158,7 @@ class LampStartTests(unittest.TestCase):
             self.assertEqual(brightness, light._brightness)  # its start-up level is not followed
             await stop(light)
 
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
     def test_the_app_s_colour_later_still_takes_over(self):
         async def scenario():
@@ -172,7 +172,7 @@ class LampStartTests(unittest.TestCase):
             self.assertFalse(light.studio_streaming())
             await stop(light)
 
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
     def test_the_cube_lite_follows_its_reboot_count(self):
         self.assertIn("reboot_count", LINK.REPORTED)

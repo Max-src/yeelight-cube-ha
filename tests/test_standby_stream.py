@@ -7,7 +7,8 @@ import unittest.mock
 import unittest
 
 import fakes
-from fakes import FakeCube, FakeEntry, FakeHass, make_light, module, run
+from fakes import FakeCube, FakeEntry, FakeHass, make_light, module
+from virtual_clock import run_on_virtual_clock
 
 fakes.install_stubs()
 CONST = module("const")
@@ -98,7 +99,7 @@ class StandbyStreamTests(unittest.TestCase):
             self.assertNotIn("set_bright", [method for method, _ in commands(light, mark)])
             await stop(light)
 
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
     def test_a_brightness_set_while_off_is_sent_when_it_comes_back(self):
         async def scenario():
@@ -113,7 +114,7 @@ class StandbyStreamTests(unittest.TestCase):
             self.assertIn(("set_bright", [50]), commands(light, mark))
             await stop(light)
 
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
     def test_without_the_option_off_powers_the_lamp_off(self):
         async def scenario():
@@ -128,7 +129,7 @@ class StandbyStreamTests(unittest.TestCase):
             self.assertTrue(light._studio_task is None or light._studio_task.done())
             await stop(light)
 
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
     def test_only_a_stream_to_a_cube_lite_stays_on_standby(self):
         # The lamp's own effect: nothing streams, off powers it off.
@@ -136,7 +137,9 @@ class StandbyStreamTests(unittest.TestCase):
         self.assertFalse(light.keeps_streaming_when_off())
         # A Cube Matrix (its music connection or Matter): never on standby.
         matrix = streaming_light(profile=PROFILE.profile_for("CubeMatrix"))
-        matrix._studio_task = asyncio.Future(loop=asyncio.new_event_loop())
+        loop = asyncio.new_event_loop()
+        self.addCleanup(loop.close)
+        matrix._studio_task = asyncio.Future(loop=loop)
         self.assertFalse(matrix.keeps_streaming_when_off())
 
     def test_a_crash_on_standby_comes_back_on_standby(self):
@@ -176,7 +179,7 @@ class StandbyStreamTests(unittest.TestCase):
             await stop(light)
 
         with unittest.mock.patch.object(module("light_studio"), "STUDIO_RETRY_SECONDS", 0.2):
-            run(scenario())
+            run_on_virtual_clock(scenario())
 
     def test_the_standby_ends_with_the_stream(self):
         async def scenario():
@@ -193,7 +196,7 @@ class StandbyStreamTests(unittest.TestCase):
             self.assertFalse(light._studio_standby)
             await stop(light)
 
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
 
 if __name__ == "__main__":

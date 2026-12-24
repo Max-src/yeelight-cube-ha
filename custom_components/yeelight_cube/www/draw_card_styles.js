@@ -11,6 +11,7 @@ import { exportImportButtonStyles } from "./action-button-utils.js";
 import { carouselStyles } from "./carousel-utils.js";
 import { collectionGalleryStyles } from "./collection-gallery.js";
 import { sectionLayoutStyles } from "./section-layouts.js";
+import { SR_ONLY_STYLES, focusRing } from "./keyboard-access.js";
 
 export const drawCardStyles = css`
   ${unsafeCSS(cardLayoutStyles)}
@@ -109,6 +110,19 @@ export const drawCardStyles = css`
   .pixel.active {
     /* No border for active, just keep the color */
   }
+  /* The keyboard (keyboard-access.js): the grid, its cursor cell, the tools
+     and Upload get an outline from the keyboard only (:focus-visible). */
+  ${unsafeCSS(focusRing(".matrix", 2))}
+  ${unsafeCSS(focusRing('input.color-picker-btn[type="color"]', 2))}
+  ${unsafeCSS(focusRing(".upload-label", 3))}
+  .matrix:focus-visible .pixel.kb-cursor {
+    position: relative;
+    z-index: 1;
+    outline: 3px solid var(--primary-color, #03a9f4);
+    outline-offset: 1px;
+  }
+  ${unsafeCSS(SR_ONLY_STYLES)}
+
   /* A pixel the lamp does not show (a Cube Matrix with fewer blocks). */
   .pixel.absent {
     opacity: 0.25;

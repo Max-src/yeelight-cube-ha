@@ -96,18 +96,19 @@ function leave(subscription, entityId) {
 
 /** The streamed frames of `entityId` over `connection`: `latest()` gives the
  * last one (lamp order, the colours a preview shows, before its brightness
- * boost) while it is recent, else null; `release()` when no longer shown. */
+ * boost) while it is recent (`freshMs`), else null; `release()` when no
+ * longer shown. */
 export function acquireStreamFrames(connection, entityId) {
   let subscription = join(connection, entityId);
   let released = false;
   return {
-    latest() {
+    latest(freshMs = STREAM_FRAME_FRESH_MS) {
       if (subscription.ended && !released && Date.now() >= subscription.retryAt) {
         const previous = subscription;
         subscription = join(connection, entityId);
         leave(previous, entityId);
       }
-      if (!subscription.text || Date.now() - subscription.at >= STREAM_FRAME_FRESH_MS)
+      if (!subscription.text || Date.now() - subscription.at >= freshMs)
         return null;
       // The same array while no new frame came: a caller can tell a frame it
       // already painted.

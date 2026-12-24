@@ -13,7 +13,7 @@ import unittest
 import unittest.mock
 
 import fakes
-from fakes import FakeCube, FakeEntry, FakeHass, make_light, module, run
+from fakes import FakeCube, FakeEntry, FakeHass, make_light, module
 from virtual_clock import run_on_virtual_clock
 
 fakes.install_stubs()
@@ -301,7 +301,7 @@ class FullFrameTests(unittest.TestCase):
                         task.cancel()
                         await asyncio.gather(task, return_exceptions=True)
 
-        run(scenario())
+        run_on_virtual_clock(scenario())
 
 
 if __name__ == "__main__":

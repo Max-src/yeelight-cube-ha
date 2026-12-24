@@ -5,7 +5,23 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Keyboard and screen reader use** of the Draw card, the Colors card and the galleries' Wheel and Album. On the
+  Draw card, Tab reaches the drawing, the arrow keys move a cursor cell (read out as "Column 3, row 2, red") and Enter
+  or Space uses the current tool there; the tools say which one is on, and Upload opens with Enter. On the Colors
+  card, every color is a named control: the arrow keys go from one to the next, Enter or Space opens the color picker,
+  Alt + arrow moves the color one place, and the remove buttons are named. The Wheel and the Album are one Tab stop
+  each: the arrow keys turn them and Enter loads the item. Mouse and touch work as before.
+
 ### Fixed
+- **Column Gradient follows the text:** centred or right-aligned text shows the whole gradient (it was almost all
+  the last color), and while the text scrolls each letter keeps its colors.
+- **Letter Angle Gradient no longer flickers at the panel's edges** while a text scrolls: a letter partly off the
+  panel keeps its colors.
+- **The clock previews show Home Assistant's time**, as the lamp does, also on a dashboard opened in another time
+  zone.
+- **A slider left in the middle of a drag** (another view opened meanwhile) follows the lamp again when you come
+  back, on every card.
 - **Adding a lamp twice** (by hand, then from a discovery card, or by its other address) is refused as already
   configured, and the discovery card of a lamp added by hand goes away.
 - **The Palette dropdown shows the palette really on the lamp:** the saved palette the text colors match, however
@@ -34,8 +50,26 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Scrolling the page over a card no longer waits for the card.** Sliders, the gradient angle and the gallery wheel
   still hold the page while you drag them.
 - **A collection sensor that can't be found is no longer searched for on every state update.**
+- **Each lamp keeps its own unsaved drawing in the Draw card**, so drawing on a Cube Lite card no longer crops or
+  replaces the drawing of a Cube Matrix card. A drawing kept by an older version moves to the lamp it fits.
+- **Draw card:** Area Fill fills the area you tap on a touch screen (it filled the one touched before), an image that
+  can't be read shows a message, and Save shows it is busy, so a double tap saves once. Clear saves the empty
+  drawing once instead of twice.
+- **Old Gradient cards that used text buttons for the color modes keep them**, instead of turning into a preview list.
+- **The Clock and Gradient cards keep the styles or modes chosen in their editor**; the list went back to all of them.
+- **The Palette card says "Palette list not available"** when its palettes sensor is missing, instead of showing
+  nothing.
+- **In the Colors card, Remove is greyed out on the last color**, with a hint that at least one color is needed.
+- **Lamp Preview card:** when an adjustment can't be sent, every slider it moved (Tint Strength too) goes back to the
+  lamp's value.
+- **Dragging a color in the Colors card's hand layout keeps the rows as shown**, at every Size.
 
 ### Changed
+- **Far fewer history rows while a text scrolls:** the light's state keeps the scroll's first picture and is written
+  again when the scroll stops, instead of once a second; the cards follow every step live as before, and the
+  preview cameras and power sensors stay up to date. A new `text_scrolling` attribute says whether the text scrolls
+  now. `text_colors` and `last_command_error` are no longer kept in the history (still shown and usable in
+  automations).
 - **Cube Lite and Cube Matrix are recognized by one shared rule** everywhere (setup, discovery, the device), and the
   setup texts say "Yeelight Cube".
 - **Fewer database writes:** the Estimated power sensor updates at once for a change of 0.5 W or more and at most
@@ -49,6 +83,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Frontend diagnostics save at most once a second, always when the page is hidden or closed, and count a repeating
   error instead of filling the log with it.
 - The card picker names every card "Yeelight Cube …" and links each one to its section of the README.
+- The cards and editors work out the page's Cube lamps once per Home Assistant update, instead of each scanning
+  every entity.
+- Log messages and descriptions say "Yeelight Cube" where they apply to both lamps.
+- SERVICES.md documents the light's `text_scrolls` and `text_scrolling` attributes.
 
 ## [2.3.0] - 2026-12-12
 

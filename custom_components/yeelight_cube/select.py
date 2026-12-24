@@ -1,4 +1,4 @@
-"""Select platform for Yeelight Cube Lite: the lamp's dropdowns (palette,
+"""Select platform for Yeelight Cube: the lamp's dropdowns (palette,
 pixel art, content and display modes, clock, native effects and settings)."""
 
 from __future__ import annotations
@@ -200,7 +200,7 @@ MATRIX_SELECTS = (
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> bool:
-    """Set up Yeelight Cube Lite select entities from a config entry."""
+    """Set up Yeelight Cube select entities from a config entry."""
     # Prime the read-only app gallery outside Home Assistant's event loop.
     await hass.async_add_executor_job(get_builtin_pixel_art_map)
 
@@ -362,7 +362,7 @@ class YeelightCubePaletteSelect(_CollectionSelect):
 
 
 class YeelightCubePixelArtSelect(_CollectionSelect):
-    """Select entity for choosing a saved pixel art to display on the Yeelight Cube Lite."""
+    """Select entity for choosing a saved pixel art to display on the Yeelight Cube."""
 
     _topic = "pixel_art"
     _collection_key = "pixel_arts"
@@ -531,7 +531,7 @@ class YeelightCubeClockStyleSelect(CubeSelect):
 
 
 class YeelightCubeNativeEffectSelect(CubeSelect):
-    """Select one of the built-in Cube Lite animations."""
+    """Select one of the built-in animations (effect_catalog)."""
 
     _attr_translation_key = "native_effect"
     _topic = "native_effect"

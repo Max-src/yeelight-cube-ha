@@ -24,6 +24,16 @@ LINK = import_pure_module("matter_link")
 MATRIX_MODULE = import_pure_module("light_matrix")
 
 
+class InstantSettles:
+    """light_matrix's pauses (the music connection's settle before a Matter
+    command, a resend's wait) do not wait here: what is sent is tested, not
+    how long the lamp is given (fakes.instant_sleeps)."""
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(instant_sleeps("light_matrix"))
+
+
 class RefusedCommandTests(unittest.TestCase):
     def test_listed_but_never_sent_to_a_cube_matrix(self):
         matrix = PROFILE.profile_for("CubeMatrix")
@@ -240,8 +250,9 @@ class EffectFixTests(unittest.TestCase):
         self.assertEqual(254, EFFECTS.engine_payload(28, 255)["effect"]["effectParams"][0]["speed"])
 
 
-class SendingTests(unittest.TestCase):
+class SendingTests(InstantSettles, unittest.TestCase):
     def setUp(self):
+        super().setUp()
         from test_cube_matrix_matter import FakeLight, run
         self.FakeLight, self.run = FakeLight, run
 
@@ -543,7 +554,7 @@ class UnusableAddressTests(unittest.TestCase):
         self.assertIn("or (stored_mac and normalize_device_id(device_id) == stored_mac)", init)
 
 
-class LateReportTests(unittest.TestCase):
+class LateReportTests(InstantSettles, unittest.TestCase):
     """2026-11-10 on the lamp: a report of the effect Home Assistant had
     started came 31 s later, while another was being started, and was taken
     for the button: the light's effect went back to the old one."""
@@ -813,7 +824,7 @@ class SweepDirectionTests(unittest.TestCase):
                 self.assertEqual(self.sent(light, effect, "Down"), self.sent(light, effect, "Right"))
 
 
-class TurnOnAgainTests(unittest.TestCase):
+class TurnOnAgainTests(InstantSettles, unittest.TestCase):
     """Off, then on with the same effect sent nothing (a
     live change with nothing to change) and the lamp stayed dark; a full
     Matter effect powers the lamp on."""
@@ -851,7 +862,7 @@ class TurnOnAgainTests(unittest.TestCase):
         self.assertEqual(["setPresetsEffect"], names)
 
 
-class FreezeTests(unittest.TestCase):
+class FreezeTests(InstantSettles, unittest.TestCase):
     """2026-11-11 on the lamp: Freeze sent the Cube Lite's set_fx_effect,
     which a Cube Matrix does not have ("not supported"): nothing froze. What
     it shows over Matter is now replaced by a still drawing of the held
@@ -957,7 +968,7 @@ class RefreshTests(unittest.TestCase):
         self.assertLess(refresh.index("self._matrix_shown = None"), refresh.index("await self._apply_display_mode_internal()"))
 
 
-class MatterStreamTests(unittest.TestCase):
+class MatterStreamTests(InstantSettles, unittest.TestCase):
     """2026-11-11 on the lamp: an effect in a color mode the lamp lacks
     (Retro Orange...) was streamed over the LAN, ~5 frames a second shown
     against ~30 for its own effects (choppy). Its drawing's pixels over Matter

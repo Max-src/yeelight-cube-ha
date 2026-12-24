@@ -896,6 +896,7 @@ class NativeFeatureTests(unittest.TestCase):
             health_check.index("await self.async_apply_display_mode(update_type='turn_on')"),
         )
 
+    @instant_sleeps("light_music_flow")  # its pause before the redraw: not the point
     def test_turning_music_flow_off_restores_display_and_prior_power(self):
         applied, persisted = [], []
 
@@ -950,6 +951,7 @@ class NativeFeatureTests(unittest.TestCase):
         self.assertEqual([], applied)
         self.assertEqual(2, len(persisted))
 
+    @instant_sleeps("light_music_flow")  # its pause before the redraw: not the point
     def test_music_flow_stop_finalizes_state_when_display_restore_fails(self):
         calls = {"persist": 0, "entities": 0, "preview": 0}
 

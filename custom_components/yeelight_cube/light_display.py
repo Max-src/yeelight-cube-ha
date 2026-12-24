@@ -1,4 +1,4 @@
-"""The display pipeline of the Yeelight Cube Lite light entity.
+"""The display pipeline of the Yeelight Cube light entity.
 
 Extracted from light.py as a mixin: the display queue
 (async_apply_display_mode and its central rules: the off-lamp rule, the
@@ -83,11 +83,12 @@ SCROLL_HOLD_RECHECK = 1.0
 # is at most 255 characters, and the text control's state is the text.
 MAX_TEXT_LENGTH = 255
 
-# While a text scrolls, the frames drawn are published (the light's state with
-# its matrix_colors, the cameras, the power sensors) at most this often, in
-# seconds, and the last one always: each step written made ~5 state writes
-# (50-90k recorder rows an hour). Every step still goes to the previews
-# listening to the light's frames (yeelight_cube/stream_frames).
+# While a text scrolls, the frames drawn are given to the cameras and the power
+# sensors at most this often, in seconds, and the last one always. The light's
+# state is written with the scroll's first frame and when it stops, not at each
+# step: every write is a row in Home Assistant's history (one a second was
+# ~86,000 rows a day). Every step goes to the previews listening to the
+# light's frames (yeelight_cube/stream_frames) and to the Text card's tiles.
 SCROLL_PUBLISH_INTERVAL = 1.0
 
 MUSIC_FLOW_EXIT_UPDATE_TYPES = {
@@ -585,7 +586,9 @@ class DisplayMixin:
         the cameras. While a text scrolls, at most once per
         SCROLL_PUBLISH_INTERVAL: a step in between is published with the
         next one, or when the interval ends (so the last frame always is);
-        each step goes to the previews listening to the light's frames."""
+        each step goes to the previews listening to the light's frames.
+        The light's state is written with the scroll's first frame only
+        (_publish_frame_now)."""
         self._frame_publish_cameras = self._frame_publish_cameras or cameras
         if self._is_scrolling:
             if cameras:
@@ -601,15 +604,24 @@ class DisplayMixin:
         self._publish_frame_now()
 
     def _publish_frame_now(self) -> None:
-        """Publish the frame now (_publish_frame)."""
+        """Publish the frame now (_publish_frame). A scroll step after the
+        scroll's first frame: the cameras and the power sensors get it
+        without a write of the light's state (no history row per step);
+        the scroll's stop writes it again (light_state._set_scrolling)."""
         if self._frame_publish_timer is not None:
             self._frame_publish_timer.cancel()
             self._frame_publish_timer = None
         if self.hass is None:
             return
         self._frame_published_at = time.monotonic()
-        if self._frame_publish_cameras:
-            self._frame_publish_cameras = False
+        cameras, self._frame_publish_cameras = self._frame_publish_cameras, False
+        if self._is_scrolling and self._scroll_frame_written:
+            if cameras:
+                self._notify_camera_preview(write_state=False)
+            self._update_power()
+            return
+        self._scroll_frame_written = self._is_scrolling
+        if cameras:
             self._notify_camera_preview()
         self.async_schedule_update_ha_state()
 

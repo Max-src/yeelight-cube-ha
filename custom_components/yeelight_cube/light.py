@@ -67,7 +67,7 @@ SETUP_STEP_SLOW = 10.0
 # No limit per platform: every command to the lamp already waits for the
 # previous one (the device lock, light_connection._execute_hardware_op).
 PARALLEL_UPDATES = 0
-_LOGGER.debug("Yeelight Cube Lite light.py module loaded")
+_LOGGER.debug("Yeelight Cube light.py module loaded")
 
 # The services find a lamp through the loaded config entries (each one's
 # runtime_data.light), by its *live* entity_id (light_services_common.
@@ -197,7 +197,7 @@ class YeelightCubeLight(
     LightEntity,
     RestoreEntity,
 ):
-    """Home Assistant LightEntity for the Yeelight Cube Lite."""
+    """Home Assistant LightEntity for the Yeelight Cube."""
 
     # Never polled: the lamp's state cannot be read back (async_update), and
     # the clock's UTC offset is checked on the hour (async_added_to_hass).
@@ -217,6 +217,10 @@ class YeelightCubeLight(
         "mount_profile",
         "button_effects",
         "text_scrolls",
+        "text_scrolling",
+        # A list of colours, and an error with its time: no use as history.
+        "text_colors",
+        "last_command_error",
     })
 
     @property
@@ -312,12 +316,7 @@ class YeelightCubeLight(
             for entity in self._control_entities:
                 if entity.hass is not None:
                     entity.async_write_ha_state()
-        if (
-            self.lamp_draws_matrix
-            and self._lamp_power_state() != self._lamp_power_key
-        ):
-            self._sample_lamp_power()  # what the lamp draws changed
-        self._publish_power()
+        self._update_power()
         # Every path that changes the text colours (set_text_colors, a
         # palette, turn_on rgb_color, restore) publishes the light: told here
         # once instead of at each of them.
@@ -326,13 +325,14 @@ class YeelightCubeLight(
             self._published_text_colors = text_colors
             self._notify("text_colors")
 
-    def _notify_camera_preview(self) -> None:
+    def _notify_camera_preview(self, *, write_state: bool = True) -> None:
         """Tell every camera entity the lamp shows a new frame: it drops its
-        image and bumps its access token, and renders the new one only when a
-        viewer fetches it (camera.py async_refresh_preview)."""
+        image and, ``write_state``, gives it a new address, and renders the
+        new one only when a viewer fetches it (camera.py
+        async_refresh_preview)."""
         for cam in self._camera_entities:
             try:
-                cam.async_refresh_preview()
+                cam.async_refresh_preview(write_state=write_state)
             except Exception:  # noqa: BLE001 -- a camera's failure never stops the lamp's frames
                 _LOGGER.warning(
                     "[%s] Camera preview notification failed", self._ip, exc_info=True,

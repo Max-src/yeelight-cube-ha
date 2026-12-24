@@ -137,16 +137,18 @@ const OPTION_ALIASES = Object.freeze({
 /**
  * Older options whose values changed when they joined the shared vocabulary:
  * (config) => the options to set (undefined: removed). Run by
- * normalizeCardOptions; the older key is dropped afterwards
- * (RETIRED_OPTIONS).
+ * normalizeCardOptions after the aliases (so they read today's names); the
+ * older key is dropped afterwards (RETIRED_OPTIONS).
  */
 const OPTION_MIGRATIONS = Object.freeze({
   clock: (config) => ({
-    // The visible styles applied only with custom_visible_styles on.
-    ...(config.custom_visible_styles !== true &&
-      ("visible_styles" in config || "hidden_clock_styles" in config) && {
+    // The visible styles applied only with custom_visible_styles on (a
+    // config without the flag is today's: its list applies).
+    ...("custom_visible_styles" in config &&
+      config.custom_visible_styles !== true &&
+      ("visible_styles" in config || "hidden_styles" in config) && {
         visible_styles: undefined,
-        hidden_clock_styles: undefined,
+        hidden_styles: undefined,
       }),
     // Custom color moved from its own section (show_color_override) into
     // the color-mode selector: a config that showed it shows the color modes.
@@ -164,8 +166,9 @@ const OPTION_MIGRATIONS = Object.freeze({
   }),
   gradient: (config) => ({
     // The visible modes applied only with custom_visible_modes on, and an
-    // empty list showed every mode.
+    // empty list showed every mode (without the flag: today's list).
     ...("visible_modes" in config &&
+      "custom_visible_modes" in config &&
       (config.custom_visible_modes !== true ||
         !Array.isArray(config.visible_modes) ||
         !config.visible_modes.length) && { visible_modes: undefined }),
@@ -426,8 +429,8 @@ function gradientLegacyOptions(config) {
   )
     options.show_panel_toggle = false;
   // "Apply to" is a choice group now: its earlier looks show as tabs.
-  if (["default", "segmented", "minimal", "switch", "card", "chip"].includes(config.panel_toggle_style))
-    options.panel_toggle_style = "tabs";
+  if (["default", "segmented", "minimal", "switch", "card", "chip"].includes(config.panel_buttons_style))
+    options.panel_buttons_style = "tabs";
   return options;
 }
 
@@ -511,21 +514,26 @@ function withCardOptions(config, card) {
   if (NAMED_ITEMS[card]) config = withCanonicalNames(config, NAMED_ITEMS[card]);
   const aliases = { ...SHARED_ALIASES, ...(OPTION_ALIASES[card] || {}) };
   const retired = RETIRED_OPTIONS[card] || [];
-  const migrated = OPTION_MIGRATIONS[card]?.(config) || {};
+  // Renamed first: the migrations read today's names (an old
+  // mode_selector_style is the style_selector_style they convert).
+  const renamed = Object.keys(aliases).some((key) => key in config)
+    ? { ...config }
+    : config;
+  for (const [legacy, name] of Object.entries(aliases)) {
+    if (!(legacy in renamed)) continue;
+    if (renamed[name] === undefined) renamed[name] = renamed[legacy];
+    delete renamed[legacy];
+  }
+  const migrated = OPTION_MIGRATIONS[card]?.(renamed) || {};
   if (
+    renamed === config &&
     !Object.keys(migrated).length &&
-    !retired.some((key) => key in config) &&
-    !Object.keys(aliases).some((key) => key in config)
+    !retired.some((key) => key in config)
   )
     return config;
-  const result = { ...config, ...migrated };
+  const result = { ...renamed, ...migrated };
   for (const [key, value] of Object.entries(migrated))
     if (value === undefined) delete result[key];
-  for (const [legacy, name] of Object.entries(aliases)) {
-    if (!(legacy in result)) continue;
-    if (result[name] === undefined) result[name] = result[legacy];
-    delete result[legacy];
-  }
   for (const key of retired) delete result[key];
   return result;
 }

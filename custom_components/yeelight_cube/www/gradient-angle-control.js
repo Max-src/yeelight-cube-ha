@@ -689,14 +689,25 @@ export const AngleControlMixin = (Base) => class extends AngleStylesMixin(Base) 
    * own matrix_colors while it shows them (the same source as the Lamp
    * Preview card: instant updates), turned for its mount; else (off, a
    * built-in mode, no data yet) the current mode's preview_gradient_modes
-   * preview, upright already.
+   * preview, upright already. While its text scrolls, that preview too:
+   * the light's state keeps the scroll's first frame (text_scrolling), the
+   * previews follow each step.
    */
   _matrixTextPreviewColors() {
     const entityId = this._primaryEntity();
     const stateObj = entityId ? this._hass?.states?.[entityId] : null;
-    const matrixColors = stateObj?.attributes?.matrix_colors;
+    const attributes = stateObj?.attributes;
+    const scrolling = attributes?.text_scrolling === true && this._modePreviewColors();
+    if (scrolling) return scrolling;
+    const matrixColors = attributes?.matrix_colors;
     if (stateObj?.state === "on" && matrixColors?.length >= MATRIX_SIZE)
-      return viewerFrame(matrixColors, deviceOrientation(stateObj.attributes));
+      return viewerFrame(matrixColors, deviceOrientation(attributes));
+    return this._modePreviewColors();
+  }
+
+  /** The current mode's preview (preview_gradient_modes, the text at the
+   * lamp's scroll position), top row first, or null without one. */
+  _modePreviewColors() {
     const data = this._previewCache()?.data;
     const preview = data?.previews?.[this._getCurrentMode()];
     if (!(preview?.length >= MATRIX_SIZE)) return null;

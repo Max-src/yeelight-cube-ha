@@ -53,12 +53,14 @@ Cube Lite found via Matter*, with its address filled in:
   changing it here also
   sets the lamp's own direction, which the lamp applies to the next clock or
   native effect it starts.
-- **Streamed effects and pictures stay on the LAN:** the Palette color
-  mode, the integration's own effects, text, drawings and scrolling text go
-  to a Cube Lite in direct mode over the LAN, paced, with or without Matter
-  (each Matter frame would dim the picture for a moment). When a streamed
-  lamp stops answering, Matter tells whether its display is stuck (for the
-  log): see [How streamed effects reach the lamps](STREAMING.md).
+- **Streamed effects and pictures:** on a **Cube Lite** they stay on the
+  LAN: the Palette color mode, the integration's own effects, text, drawings
+  and scrolling text go to it in direct mode over the LAN, paced, with or
+  without Matter (each Matter frame would dim the picture for a moment). A
+  **Cube Matrix** gets them over Matter, 25 frames a second, and over the LAN
+  only while Matter is not available ([Cube Matrix](CUBE_MATRIX.md)). When a
+  streamed lamp stops answering, Matter tells whether its display is stuck
+  (for the log): see [How streamed effects reach the lamps](STREAMING.md).
 - **LAN Control turned off** in the app: a Repairs message tells you, since
   Home Assistant cannot reach the lamp until it is on again.
 

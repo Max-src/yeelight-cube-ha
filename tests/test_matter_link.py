@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 from ha_stubs import import_pure_module  # noqa: E402
+from virtual_clock import VirtualClockTestCase  # noqa: E402
 
 LINK = import_pure_module("matter_link")
 
@@ -1621,7 +1622,7 @@ class AppContentTests(unittest.IsolatedAsyncioTestCase):
         self.shows_own_content()
 
 
-class RemoteConcurrencyTests(unittest.IsolatedAsyncioTestCase):
+class RemoteConcurrencyTests(VirtualClockTestCase):  # its waits: virtual_clock.py
     async def test_external_change_cancels_queued_remote_restoration(self):
         light = FakeLight()
         tasks = []

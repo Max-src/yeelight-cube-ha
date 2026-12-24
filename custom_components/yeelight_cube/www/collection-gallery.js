@@ -139,7 +139,7 @@ import {
   selectorItemRadius,
   selectorShapeToCarouselButtonShape,
 } from "./selector-shared-styles.js";
-import { isActivationKey } from "./card-shell.js";
+import { activateOnKey, isActivationKey } from "./keyboard-access.js";
 import { defineOnce } from "./card-registration.js";
 import { isDarkTheme } from "./color-utils.js";
 import { actionButtonStyles } from "./action-button-utils.js";
@@ -808,8 +808,7 @@ class YcCollectionGallery extends LitElement {
       title=${label}
       aria-label=${label}
       @click=${run}
-      @keydown=${(event) =>
-        event.key === "Enter" || event.key === " " ? run(event) : stop(event)}
+      @keydown=${activateOnKey(run, { stopOthers: true })}
       @touchstart=${stop}
       @mousedown=${stop}
       @pointerdown=${stop}

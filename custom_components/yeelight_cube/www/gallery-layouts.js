@@ -492,7 +492,7 @@ export function wheelLayout(g) {
           data-wheel-item=${compact ? nothing : "true"}
           data-wheel-compact-item=${compact ? "true" : nothing}
           role="button"
-          tabindex="0"
+          tabindex=${centred ? "0" : "-1"}
           aria-label=${state.label}
           title=${state.title}
           style=${geometry.itemStyle(index) + place}
@@ -547,7 +547,7 @@ export function albumLayout(g, prefix, { width, radius, buttonShape }) {
       .wrap=${config.gallery_wrap_navigation === true}
       .navShape=${buttonShape}
       .onPick=${(item) => g.select(item.dataMode)}
-      .renderItem=${(item, index, full) => {
+      .renderItem=${(item, index, full, current) => {
         const state = itemState(g, item);
         const controls = g.itemControls(item);
         return html`<div
@@ -556,7 +556,7 @@ export function albumLayout(g, prefix, { width, radius, buttonShape }) {
           data-active-mode=${state.active}
           data-favourite=${state.favourite}
           role="button"
-          tabindex="0"
+          tabindex=${current ? "0" : "-1"}
           aria-label=${state.label}
           title=${g.actionLabel ? state.label : nothing}
         >

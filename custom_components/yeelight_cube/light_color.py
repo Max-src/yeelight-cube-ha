@@ -1,4 +1,4 @@
-"""Color pipeline for the Yeelight Cube Lite light entity.
+"""Color pipeline for the Yeelight Cube light entity.
 
 Extracted from light.py as a mixin to keep the entity class focused.  These
 methods are pure color math plus hardware color-correction/accuracy: they only

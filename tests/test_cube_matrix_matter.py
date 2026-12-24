@@ -23,7 +23,7 @@ from ha_stubs import import_pure_module  # noqa: E402
 from test_matter_link import CUBE_ATTRIBUTES, LAMP_IP, LAMP_MAC, FakeClient, hass_with, node  # noqa: E402
 from test_music_channel import MUSIC, FakeLamp  # noqa: E402
 from test_native_features import ROOT  # noqa: E402
-from fakes import FakeCube, FakeEntry, lamp_client_source, make_light, module  # noqa: E402
+from fakes import FakeCube, FakeEntry, instant_sleeps, lamp_client_source, make_light, module  # noqa: E402
 
 EFFECTS = import_pure_module("matrix_effects")
 PROFILE = import_pure_module("device_profile")
@@ -820,6 +820,12 @@ class ModuleListTests(unittest.TestCase):
     Assistant too (set_matrix_modules: FC02 updateTopology over Matter, as
     the app's own Save), and the layout follows."""
 
+    def setUp(self):
+        # The pauses before the list is written (the music connection's
+        # settle, the blocks blanked) do not wait: what is sent, in which
+        # order, is tested here.
+        self.enterContext(instant_sleeps("light_matrix_settings"))
+
     def test_the_list_is_written_over_matter_and_the_layout_follows(self):
         light = FakeLight()
         run(light.async_set_matrix_modules(["matrix", "matrix", "spot", "matrix"]))
@@ -1023,6 +1029,8 @@ class RestartRotationTests(unittest.TestCase):
             await restore
 
         run(scenario())
+        for coro in tasks:  # the redraw scheduled too: not run here
+            coro.close()
         self.assertNotIn(("write", "up", True), light.log)
 
     def test_reported_just_before_the_restart_it_is_undone(self):

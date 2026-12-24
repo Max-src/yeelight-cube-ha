@@ -48,7 +48,7 @@ class LampClient(UdpChannelMixin, TcpSocketMixin, BulbCommandsMixin, ConnectionH
     cooldown and backoff.
     """
     def __init__(self, ip: str, port: int):
-        _LOGGER.debug("Connecting to Yeelight Cube Lite at %s:%s", ip, port)
+        _LOGGER.debug("Connecting to Yeelight Cube at %s:%s", ip, port)
         self.device = _GuardedBulb(ip, port)
         self._ip = ip
         self._port = port

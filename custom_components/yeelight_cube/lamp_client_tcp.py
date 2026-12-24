@@ -274,7 +274,7 @@ class TcpSocketMixin:
 
     async def send_command_fast(self, command: str, params: list = None):
         """
-        Send command to Yeelight Cube Lite using a PERSISTENT socket (send-only).
+        Send command to the Yeelight Cube using a PERSISTENT socket (send-only).
         
         The Cube accepts multiple commands on the same TCP connection in direct
         FX mode.  Reusing a single socket avoids TIME_WAIT exhaustion: when we

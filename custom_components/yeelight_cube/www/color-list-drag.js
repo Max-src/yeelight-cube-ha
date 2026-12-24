@@ -2,7 +2,7 @@
 // (reorder-drag.js) in every layout (mouse, touch and pen), with the card
 // layouts' own placement (poker hand rows, fan arc). Mixed into
 // YeelightCubeColorListEditorCard.
-import { ITEM_DRAG_SELECTORS, isRgb } from "./color-list-utils.js";
+import { ITEM_DRAG_SELECTORS, handCardsPerRow, isRgb } from "./color-list-utils.js";
 import { startReorderDrag } from "./reorder-drag.js";
 
 // Controls inside an item that never start a drag.
@@ -104,7 +104,8 @@ export const ColorListDragMixin = (Base) => class extends Base {
     else this.requestUpdate();
   }
 
-  // Hand: the cards in rows of four, each row fanned like a poker hand.
+  // Hand: the cards in rows as rendered (handCardsPerRow), each fanned
+  // like a poker hand.
   _placeInHand(dragged, target, after) {
     const root = this.renderRoot;
     const pokerContainer = root.querySelector(".cards-poker-container");
@@ -112,7 +113,7 @@ export const ColorListDragMixin = (Base) => class extends Base {
     const order = [...root.querySelectorAll(".card-wrapper")].filter((card) => card !== dragged);
     order.splice(order.indexOf(target) + (after ? 1 : 0), 0, dragged);
     pokerContainer.replaceChildren();
-    const cardsPerRow = 4;
+    const cardsPerRow = handCardsPerRow(this.config.preview_size);
     for (let i = 0; i < order.length; i += cardsPerRow) {
       const rowWrapper = document.createElement("div");
       rowWrapper.className = "poker-hand";

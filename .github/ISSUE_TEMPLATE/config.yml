@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://github.com/Max-src/yeelight-cube-ha#readme
+    about: Setup, cards, actions and troubleshooting.

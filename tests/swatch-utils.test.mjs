@@ -202,6 +202,19 @@ test("older Gradient options arrive in today's names, for the card and its edito
   assert.deepEqual([current.rotary_unified_style, current.style_selector_style, "compass_shape" in current], ["compass", "preview-grid", false]);
 });
 
+test("an old Gradient card with text buttons keeps them: renamed, then converted", () => {
+  // A saved config of the former mode selector (text buttons, previews in a grid).
+  const saved = { entity: "light.cube", mode_selector_style: "buttons", preview_display_mode: "grid" };
+  const config = normalizeCardOptions(saved, "gradient");
+  assert.equal(config.style_selector_style, "filled");
+  assert.equal("mode_selector_style" in config || "preview_display_mode" in config, false);
+  assert.equal(normalizeCardOptions({ mode_selector_style: "pills" }, "gradient").style_selector_style, "filled");
+  assert.equal(normalizeCardOptions({ mode_selector_style: "preview-row" }, "gradient").style_selector_style, "preview-list");
+  // Its old "Apply to" look under its old name shows as tabs.
+  assert.equal(normalizeCardOptions({ panel_toggle_style: "switch" }, "gradient").panel_buttons_style, "tabs");
+  assert.equal(normalizeCardOptions({ panel_toggle_style: "outline" }, "gradient").panel_buttons_style, "outline");
+});
+
 test("the Clock's older speed_* slider options join the shared slider_* names", () => {
   const config = normalizeCardOptions(
     { speed_style: "bar", speed_width: 60, slider_width: 80 },

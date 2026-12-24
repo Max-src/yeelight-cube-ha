@@ -23,6 +23,7 @@ from tests.test_native_features import (
     import_pure_module,
 )
 from fakes import FakeHass, instant_sleeps, light_state, make_light, module, run
+from virtual_clock import VirtualClockTestCase
 
 # The stream draws its frames inside lamp_core.full_replay (the real one).
 LAMP_CORE_FULL = sys.modules[LAMP_RENDERERS["replays_in_full"].__module__].drawn_in_full
@@ -510,7 +511,7 @@ class PaletteAcceptedTests(unittest.TestCase):
             self.assertEqual((list(modes),), chosen._stub_args, name)
         handler = hass.registered[(CONSTANTS["DOMAIN"], "set_native_effect")]
         light = make_light(hass=hass, entity_id="light.cube", _is_on=True,
-                           request_native_effect=Mock(return_value=()), async_send_native_effect=Mock())
+                           request_native_effect=Mock(return_value=()), async_send_native_effect=AsyncMock())
         # Set up, as light.async_setup_entry leaves it (its entry's runtime_data).
         hass.entries.append(SimpleNamespace(entry_id="lamp", runtime_data=SimpleNamespace(light=light)))
         call = lambda **data: SimpleNamespace(  # noqa: E731
@@ -605,7 +606,10 @@ FIRE_CLOCK = next(
 )
 
 
-class StreamTests(unittest.IsolatedAsyncioTestCase):
+class StreamTests(VirtualClockTestCase):
+    # On a virtual clock (virtual_clock.py): the stream's pacing (5 ms
+    # frames here) is the same on a slow or loaded machine.
+
     def setUp(self):
         self.sent = []
         self.renders = []
@@ -1224,7 +1228,7 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
         logger = timing["_LOGGER"]
         timing["_LOGGER"] = SimpleNamespace(
             warning=lambda *args, **kw: warnings.append(args), debug=logger.debug,
-            info=logger.info, exception=logger.exception,
+            info=logger.info, exception=logger.exception, log=logger.log,
         )
         try:
             await self.light._start_studio_stream()

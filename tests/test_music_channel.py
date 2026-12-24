@@ -9,6 +9,7 @@ import types
 import unittest
 
 from tests.test_native_features import ROOT
+from fakes import hold_task
 
 
 def _load():
@@ -45,7 +46,7 @@ class FakeLamp:
         self.tcp_methods.append(message["method"])
         if message["method"] == "set_music" and self.answer_delay:
             _, host, port = message["params"]
-            asyncio.get_running_loop().create_task(self._music(host, port))
+            self._connect_back(host, port)
             await asyncio.sleep(self.answer_delay)
             writer.write(b'{"id":1,"result":["ok"]}\r\n')
             await writer.drain()
@@ -54,7 +55,7 @@ class FakeLamp:
             await writer.drain()
             if self.connect_back:
                 _, host, port = message["params"]
-                asyncio.get_running_loop().create_task(self._music(host, port))
+                self._connect_back(host, port)
         elif message["method"] == "get_prop":
             writer.write(b'{"method":"props","params":{"power":"on"}}\r\n')
             writer.write(b'{"id":1,"result":["on"]}\r\n')
@@ -64,11 +65,18 @@ class FakeLamp:
             await writer.drain()
         writer.close()
 
+    def _connect_back(self, host, port):
+        # Held: a task waiting on its own reader is otherwise garbage, and a
+        # collection mid-test dropped it (the channel's close never seen).
+        hold_task(asyncio.get_running_loop().create_task(self._music(host, port)))
+
     async def _music(self, host, port):
         reader, writer = await asyncio.open_connection(host, port)
-        while line := await reader.readline():
-            self.music_lines.append(json.loads(line))
-        writer.close()
+        try:
+            while line := await reader.readline():
+                self.music_lines.append(json.loads(line))
+        finally:  # also when the test's loop ends first (cancelled)
+            writer.close()
         if self.music_closed is not None:
             self.music_closed.set()
 

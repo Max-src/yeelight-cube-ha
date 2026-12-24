@@ -48,6 +48,22 @@ test("cube lamps are found by the integration's marker, renamed or not", () => {
   );
 });
 
+test("cube lamps are scanned once per states object, each caller its own list", () => {
+  let reads = 0;
+  const states = new Proxy(
+    { "light.desk_cube": { attributes: { _yeelight_cube_component: "v1" } } },
+    { ownKeys: (target) => (reads++, Reflect.ownKeys(target)) },
+  );
+  const hass = { states, entities: {} };
+  const first = cubeLampEntities(hass);
+  first.push("light.mutated");
+  assert.deepEqual(cubeLampEntities({ ...hass }), ["light.desk_cube"]);
+  assert.equal(reads, 1);
+  // A new entity registry (a lamp renamed or added): scanned again.
+  cubeLampEntities({ states, entities: { "light.x": { platform: "yeelight_cube" } } });
+  assert.equal(reads, 2);
+});
+
 test("every card's main lamp: the first one Home Assistant knows", () => {
   const Card = YeelightCardMixin(class {});
   const card = Object.assign(new Card(), {
@@ -422,4 +438,19 @@ test("several lamps, one offline: the card works with the available ones", () =>
   card._hass = { states: { "light.off": hass.states["light.off"] } };
   assert.equal(card._primaryEntity(), "light.off");
   assert.equal(card._lampsKey(), "0100");
+});
+
+test("a card removed ends every hold of its render gate", () => {
+  class Base {
+    disconnectedCallback() {}
+    requestUpdate() {}
+  }
+  const Card = YeelightCardMixin(Base);
+  const card = new Card();
+  card._gate.hold("slider");
+  card._gate.hold("angle-drag", 60000);
+  card.disconnectedCallback();
+  assert.equal(card._gate.held(), false);
+  // Without a gate yet: nothing to end.
+  new Card().disconnectedCallback();
 });

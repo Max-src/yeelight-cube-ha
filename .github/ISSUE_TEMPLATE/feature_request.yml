@@ -1,0 +1,24 @@
+name: Feature request
+description: An idea for the lamps, the actions or the cards.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: What you want the lamp or a card to do, and how you would use it (an automation, a dashboard...).
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Lamp model
+      options:
+        - Cube Lite
+        - Cube Matrix
+        - Both
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: A workaround you use now, if any (Node-RED, a script, the Yeelight app...).

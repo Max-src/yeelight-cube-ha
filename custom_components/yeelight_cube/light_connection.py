@@ -1,4 +1,4 @@
-"""Lamp connection handling for the Yeelight Cube Lite light entity.
+"""Lamp connection handling for the Yeelight Cube light entity.
 
 Every hardware operation runs through _execute_hardware_op: one operation at a
 time per lamp (per-IP lock), a hard timeout, a circuit breaker after repeated

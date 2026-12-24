@@ -1,4 +1,4 @@
-"""Button platform for Yeelight Cube Lite - provides action buttons."""
+"""Button platform for Yeelight Cube - provides action buttons."""
 
 import logging
 from homeassistant.components.button import ButtonEntity  # type: ignore
@@ -20,7 +20,7 @@ PARALLEL_UPDATES = 0
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> bool:
-    """Set up Yeelight Cube Lite button entities from a config entry."""
+    """Set up Yeelight Cube button entities from a config entry."""
     light_entity = lamp_of(entry)
     if light_entity is None:
         return False
@@ -33,7 +33,7 @@ async def async_setup_entry(
 
 
 class YeelightCubeForceRefreshButton(CubeDeviceEntity, ButtonEntity):
-    """Button entity that triggers a force refresh via raw TCP on the Yeelight Cube Lite.
+    """Button entity that triggers a force refresh via raw TCP on the Yeelight Cube.
 
     This bypasses the persistent socket, re-activates FX mode, and re-sends
     the current pixel data — recovering stuck lamps without a full power cycle.

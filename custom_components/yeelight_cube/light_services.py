@@ -1,4 +1,4 @@
-"""Entity-facing actions of the Yeelight Cube Lite (``yeelight_cube.*``).
+"""Entity-facing actions of the Yeelight Cube (``yeelight_cube.*``).
 
 The actions are registered by area, one module each:
 

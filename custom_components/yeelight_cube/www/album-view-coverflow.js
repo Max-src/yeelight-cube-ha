@@ -25,6 +25,7 @@ import { claimHorizontalSwipe, normalizeButtonShape } from "./carousel-utils.js"
 import { roundedCardsRadius } from "./card-config.js";
 import { defineOnce } from "./card-registration.js";
 import { ALBUM_PREVIEW_RADIUS, inPreviewWindow } from "./preview-window.js";
+import { focusAfterUpdate, handleListKey } from "./keyboard-access.js";
 
 /**
  * The album's configurable values as CSS variables (inline style of the
@@ -188,7 +189,9 @@ function albumItemPlace(offset, enable3D) {
  *   ></yc-album>`
  *
  * `full`: whether the card draws its preview (only the cards near the
- * centre do, preview-window.js).
+ * centre do, preview-window.js); `current`: it is the centred card (the Tab
+ * stop: Left / Right, Home / End on it turn the album, the focus following;
+ * keyboard-access.js).
  *
  * It renders in the host's light DOM (albumStyles) without a box of its own.
  */
@@ -255,6 +258,29 @@ class YcAlbum extends LitElement {
     this.current = next;
   }
 
+  // Left / Right (Home / End) on a card turn the album (past the ends with
+  // `wrap`), the focus on the card centred; Enter / Space are the gallery's
+  // (a click: the centred card picks, another comes to the centre).
+  _onKeyDown(event) {
+    const entry = event.target;
+    const item = entry.parentElement?.parentElement;
+    const container = event.currentTarget;
+    if (item?.parentElement !== container || entry.parentElement.firstElementChild !== entry) return;
+    handleListKey(event, {
+      index: this.current,
+      count: this.items.length,
+      orientation: "horizontal",
+      wrap: !!this.wrap,
+      move: (next) => {
+        this.current = next;
+        focusAfterUpdate(
+          this,
+          () => container.children[this.current]?.firstElementChild?.firstElementChild,
+        );
+      },
+    });
+  }
+
   _click(index) {
     if (index === this.current) this.onPick?.(this.items[index]);
     else this.current = index;
@@ -286,6 +312,7 @@ class YcAlbum extends LitElement {
           passive: true,
         }}
         @touchmove=${this._onTouchMove}
+        @keydown=${this._onKeyDown}
         @touchend=${{
           handleEvent: (event) => {
             const swipe = this._swipe;
@@ -308,6 +335,7 @@ class YcAlbum extends LitElement {
               item,
               index,
               inPreviewWindow(index, this.current, ALBUM_PREVIEW_RADIUS),
+              index === this.current,
             )}</div>
           </div>`,
         )}

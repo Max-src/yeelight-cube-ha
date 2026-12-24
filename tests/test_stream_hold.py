@@ -6,7 +6,8 @@ import asyncio
 import unittest
 
 import fakes
-from fakes import FakeEntry, FakeHass, make_light, module, run
+from fakes import FakeEntry, FakeHass, make_light, module
+from virtual_clock import run_on_virtual_clock
 
 fakes.install_stubs()
 STUDIO = module("light_studio")
@@ -59,7 +60,9 @@ class StreamHoldTests(unittest.TestCase):
             self.assertTrue(frames(light, mark))  # frames again
             await stop(light)
 
-        run(scenario())
+        # Frame slots counted on a clock of their own (virtual_clock.py): the
+        # same count on a slow machine.
+        run_on_virtual_clock(scenario())
 
     def test_no_connection_is_looked_at_every_hold_not_every_frame(self):
         def counted(light):

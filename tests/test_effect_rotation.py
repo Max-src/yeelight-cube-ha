@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from tests.fakes import light_state, make_light as real_light, module
+from tests.virtual_clock import VirtualClockTestCase
 from tests.test_native_features import (
     ROOT, CONSTANTS, LIGHT_SOURCE, NATIVE_ACTIVATION, NATIVE_ACTIVATION_METHODS,
     NATIVE_PREVIEW, _load_standalone_functions, SERVICES_SOURCE,
@@ -1326,7 +1327,10 @@ class EffectRotationServiceTests(unittest.IsolatedAsyncioTestCase):
         target.skip_effect_rotation.assert_called_once()
 
 
-class EffectRotationTransportTests(unittest.IsolatedAsyncioTestCase):
+class EffectRotationTransportTests(VirtualClockTestCase):
+    # On a virtual clock (virtual_clock.py): the activation's pauses and the
+    # rotation's timers run exactly, without waiting.
+
     def make_transport_light(self):
         light = make_light(_rotation_helpers(), kind="clock")
         lock = asyncio.Lock()

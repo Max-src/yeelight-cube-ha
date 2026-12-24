@@ -45,3 +45,29 @@ def run_on_virtual_clock(coro):
         loop = runner.get_loop()
         with unittest.mock.patch.object(time, "monotonic", loop.time):
             return runner.run(coro)
+
+
+class VirtualClockLoopPatched(VirtualClockLoop):
+    """A VirtualClockLoop whose clock is time.monotonic() too, from its
+    creation until it is closed."""
+
+    def __init__(self):
+        super().__init__()
+        self._monotonic = unittest.mock.patch.object(time, "monotonic", self.time)
+        self._monotonic.start()
+
+    def close(self):
+        try:
+            super().close()
+        finally:
+            if self._monotonic is not None:
+                self._monotonic.stop()
+                self._monotonic = None
+
+
+class VirtualClockTestCase(unittest.IsolatedAsyncioTestCase):
+    """An IsolatedAsyncioTestCase whose tests run on a virtual clock, as
+    run_on_virtual_clock() runs a coroutine: setUp, the test and its
+    clean-ups, time.monotonic() on the loop's clock meanwhile."""
+
+    loop_factory = VirtualClockLoopPatched

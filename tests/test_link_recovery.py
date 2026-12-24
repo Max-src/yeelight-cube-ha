@@ -28,8 +28,14 @@ class StuckLamp:
         self.received = []
 
     async def start(self):
-        self.server = await asyncio.start_server(self.handle, "127.0.0.1", 0)
+        self.server = await asyncio.start_server(self._serve, "127.0.0.1", 0)
         return self.server.sockets[0].getsockname()[1]
+
+    async def _serve(self, reader, writer):
+        try:
+            await self.handle(reader, writer)
+        finally:  # the sweep's connection closed (or reset): the lamp's end too
+            writer.close()
 
     async def handle(self, reader, writer):
         while line := await reader.readline():

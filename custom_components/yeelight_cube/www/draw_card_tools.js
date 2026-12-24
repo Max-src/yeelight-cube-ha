@@ -1,5 +1,5 @@
 // Tool Management Module for Yeelight Cube Draw Card
-import { html } from "./lib/lit-all.js";
+import { html, nothing } from "./lib/lit-all.js";
 import { handleColorPickerClick } from "./color-picker-utils.js";
 import { getExportImportButtonClass } from "./action-button-utils.js";
 import {
@@ -14,6 +14,11 @@ import {
   ACTION_LABELS,
 } from "./draw_card_const.js";
 import { StorageUtils } from "./draw_card_storage.js";
+import { activateOnKey } from "./keyboard-access.js";
+
+// The tools that stay on once picked (a mode, or Rotate's vertical view):
+// read out as pressed or not (aria-pressed).
+const TOGGLE_TOOLS = new Set(["pencil", "eyedropper", "eraser", "areaFill", "fillAll", "rotate"]);
 
 // ---------------------------------------------------------------------------
 // What the card shows, from its config: the tools and actions in their order
@@ -193,6 +198,7 @@ export class ToolManager {
             type="color"
             .value="${this.card.selectedColor}"
             title="Pick Color"
+            aria-label="Pick the drawing color"
             @click="${(event) => handleColorPickerClick(event, this.card)}"
             @input="${(e) => this.card._onColorPicker(e)}"
             class="color-picker-btn tool-shape-${paintShape}"
@@ -214,8 +220,11 @@ export class ToolManager {
         style="position: relative;"
       >
         <button
+          type="button"
           class="${getToolClass(isSelected)}"
           title="${this.getToolTitle(tool)}"
+          aria-label="${this.getToolTitle(tool)}"
+          aria-pressed=${TOGGLE_TOOLS.has(tool) ? String(!!isSelected) : nothing}
           @click="${clickHandler}"
         >
           ${renderActionButtonContent(
@@ -290,12 +299,8 @@ export class ActionManager {
             contentMode,
             icon: "mdi:restore",
             label: "Clear",
-            onClick: () => {
-              this.card.matrixOperations.clearMatrix();
-              this.card.constructor
-                .getStorageUtils()
-                .saveMatrix(this.card.matrix);
-            },
+            // Clears and saves the drawing (one Undo step).
+            onClick: () => this.card.matrixOperations.clearMatrix(),
           }),
         };
 
@@ -305,6 +310,12 @@ export class ActionManager {
             <label
               class="upload-label ${btnClass("upload")}"
               title="Upload Image"
+              tabindex="0"
+              role="button"
+              aria-label="Upload an image into the drawing"
+              @keydown=${activateOnKey((event) =>
+                event.currentTarget.querySelector("input[type=file]")?.click(),
+              )}
             >
               ${renderActionButtonContent(
                 "mdi:arrow-up-circle-outline",
@@ -314,7 +325,7 @@ export class ActionManager {
               <input
                 type="file"
                 accept="image/*"
-                @change="${this.card._onImageUpload}"
+                @change="${(e) => this.card._onImageUpload(e)}"
                 style="display:none;"
               />
             </label>
@@ -330,6 +341,8 @@ export class ActionManager {
             icon: "mdi:content-save",
             label: "Save",
             title: "Save as Pixel Art",
+            busy: !!this.card._savingPixelArt,
+            busyLabel: "Saving…",
             onClick: () =>
               this.card
                 ._savePixelArt()

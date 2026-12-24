@@ -920,10 +920,20 @@ test("visible items: one rule and vocabulary on every card, former names migrate
     visible_modes: undefined,
     custom_visible_modes: undefined,
   });
-  assert.deepEqual(gradient({ visible_modes: ["Solid Color"] }), {
+  assert.deepEqual(gradient({ custom_visible_modes: false, visible_modes: ["Solid Color"] }), {
     visible_modes: undefined,
     custom_visible_modes: undefined,
   });
+  // Today's lists (no flag, as the editors save them) survive a reload.
+  assert.deepEqual(gradient({ visible_modes: ["Solid Color"] }), {
+    visible_modes: ["Solid Color"],
+    custom_visible_modes: undefined,
+  });
+  assert.deepEqual(normalizeCardOptions({ visible_modes: [] }, "gradient").visible_modes, []);
+  assert.deepEqual(
+    normalizeCardOptions({ visible_styles: ["Rainbow"], hidden_styles: ["White"] }, "clock"),
+    { visible_styles: ["Rainbow"], hidden_styles: ["White"] },
+  );
 });
 
 test("card color actions leave Custom empty until a pick and ignore deleted presets", () => {

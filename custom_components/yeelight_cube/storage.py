@@ -273,4 +273,4 @@ async def async_load_storage(hass: HomeAssistant) -> None:
                 _LOGGER.info("[pixelart-migration] Migrating %s pixel arts to grouped format — saving to disk.", len(_migrated_pixel_arts))
             await async_save_data(hass)
         
-        _LOGGER.debug("Yeelight Cube Lite: Storage, conflict prevention, and services initialized")
+        _LOGGER.debug("Yeelight Cube: Storage, conflict prevention, and services initialized")

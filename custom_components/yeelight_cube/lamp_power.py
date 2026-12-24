@@ -1,4 +1,4 @@
-"""Estimated power draw of a Cube Lite, and limiting a frame to a wattage.
+"""Estimated power draw of a Yeelight Cube, and limiting a frame to a wattage.
 
 Fitted to USB power-meter readings of one lamp (5 V, 0.1 A resolution):
 dark panel 0.4 W; 25 / 50 / 100 white pixels 2.75 / 4.5 / 6.1 W; 50 pure

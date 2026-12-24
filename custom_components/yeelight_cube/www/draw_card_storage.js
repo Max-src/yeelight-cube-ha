@@ -5,7 +5,6 @@ import {
   GRID_COLS,
   GRID_MAX_COLS,
   GRID_ROWS,
-  MATRIX_SIZE,
   OFF_COLOR,
   LS_TOOL_VISIBILITY,
   LS_ACTION_VISIBILITY,
@@ -13,6 +12,8 @@ import {
 import { normalizeRecentColors } from "./draw_card_state.js";
 
 const STORAGE_KEYS = {
+  // The drawing: one per lamp ("yeelight_cube_matrix:<entity id>"); this
+  // key alone is the one all cards shared before.
   MATRIX: "yeelight_cube_matrix",
   MATRIX_VIEW: "yeelight_cube_matrix_view",
   ART_ORIENTATION: "yeelight_cube_pixel_art_orientation",
@@ -46,6 +47,14 @@ class StorageManager {
     }
   }
 
+  static remove(key) {
+    try {
+      localStorage.removeItem(key);
+    } catch (e) {
+      console.warn(`[Storage] Failed to remove ${key}:`, e);
+    }
+  }
+
   static save(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
@@ -68,17 +77,26 @@ export function isDrawing(data) {
   );
 }
 
+// One drawing per lamp (the card's first entity): a Cube Lite's and a Cube
+// Matrix's cards in one browser each keep their own.
+const matrixKey = (entity) => `${STORAGE_KEYS.MATRIX}:${entity || ""}`;
+
+const isBlank = (matrix) =>
+  matrix.every((color) => color.toLowerCase() === OFF_COLOR.toLowerCase());
+
 const MATRIX_SAVE_DELAY_MS = 300;
-let pendingMatrix = null;
+// The drawings still to write, by storage key.
+const pendingMatrices = new Map();
 let matrixSaveTimer = null;
 
 function flushMatrix() {
   clearTimeout(matrixSaveTimer);
   matrixSaveTimer = null;
-  if (!pendingMatrix) return true;
-  const matrix = pendingMatrix;
-  pendingMatrix = null;
-  return StorageManager.save(STORAGE_KEYS.MATRIX, matrix);
+  let saved = true;
+  for (const [key, matrix] of pendingMatrices)
+    saved = StorageManager.save(key, matrix) && saved;
+  pendingMatrices.clear();
+  return saved;
 }
 
 // Write a pending drawing before the page goes away (tab hidden, closed or
@@ -93,24 +111,22 @@ globalThis.document?.addEventListener?.("visibilitychange", () => {
  */
 export const StorageUtils = {
   // Matrix storage (the drawing's colors: 20 x 5, or width x 5 for a Cube
-  // Matrix of 5 modules or more, up to 40 columns). Anything else (another
-  // size, not colors) is dropped for an empty drawing.
-  loadMatrix() {
+  // Matrix of 5 modules or more, up to 40 columns), one per lamp. null when
+  // there is none (anything else than a drawing is dropped).
+  loadMatrix(entity) {
+    const key = matrixKey(entity);
     // A drawing still waiting to be written is the latest one.
-    if (pendingMatrix) return [...pendingMatrix];
-    return StorageManager.load(
-      STORAGE_KEYS.MATRIX,
-      Array(MATRIX_SIZE).fill(OFF_COLOR),
-      isDrawing,
-    );
+    const pending = pendingMatrices.get(key);
+    if (pending) return [...pending];
+    return StorageManager.load(key, null, isDrawing);
   },
 
   // Batched: a drag paints many cells in a row, and each synchronous
   // localStorage write (JSON of the whole grid) costs a frame. The latest
   // grid is written once the drawing pauses, and at once when the page is
   // hidden or closed, so nothing is lost.
-  saveMatrix(matrix) {
-    pendingMatrix = matrix;
+  saveMatrix(matrix, entity) {
+    pendingMatrices.set(matrixKey(entity), matrix);
     clearTimeout(matrixSaveTimer);
     matrixSaveTimer = setTimeout(flushMatrix, MATRIX_SAVE_DELAY_MS);
     return true;
@@ -118,6 +134,27 @@ export const StorageUtils = {
 
   flushMatrix() {
     return flushMatrix();
+  },
+
+  // The drawing every card shared before (one key for the browser), if one
+  // is left to hand over. An empty or unreadable one is removed.
+  sharedMatrix() {
+    const shared = StorageManager.load(STORAGE_KEYS.MATRIX, null, isDrawing);
+    if (shared && !isBlank(shared)) return shared;
+    StorageManager.remove(STORAGE_KEYS.MATRIX);
+    return null;
+  },
+
+  // Hand that drawing over to `entity`'s card when it is `width` wide (or
+  // any width with `anyWidth`) and the lamp has none of its own yet: kept
+  // as that lamp's drawing, and the shared one removed. Returns it, or null.
+  claimSharedMatrix(entity, width, { anyWidth = false } = {}) {
+    const shared = this.sharedMatrix();
+    if (!shared || this.loadMatrix(entity)) return null;
+    if (!anyWidth && shared.length / GRID_ROWS !== width) return null;
+    if (!StorageManager.save(matrixKey(entity), shared)) return null;
+    StorageManager.remove(STORAGE_KEYS.MATRIX);
+    return shared;
   },
 
   // The drawing area's view: true vertical, false landscape, null never

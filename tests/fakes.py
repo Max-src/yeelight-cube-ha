@@ -398,6 +398,20 @@ class FakeEntry:
         self.runtime_data = None
 
 
+_HELD_TASKS: set = set()
+
+
+def hold_task(task: asyncio.Task) -> asyncio.Task:
+    """``task``, referenced until it is done, as Home Assistant and the
+    light's _create_tracked_task hold theirs: the loop keeps only a weak
+    reference, and a task waiting on something only it references (its own
+    stream reader, an event) is otherwise dropped by a garbage collection
+    mid-test, at a moment that depends on what ran before."""
+    _HELD_TASKS.add(task)
+    task.add_done_callback(_HELD_TASKS.discard)
+    return task
+
+
 class FakeHass:
     """Home Assistant: its data; the actions registered and called, the
     events fired and the config entry updates recorded; executor jobs run in
@@ -454,10 +468,10 @@ class FakeHass:
         return function(*args)
 
     def async_create_task(self, coro, name=None, eager_start=False):
-        return asyncio.get_running_loop().create_task(coro, name=name)
+        return hold_task(asyncio.get_running_loop().create_task(coro, name=name))
 
     def async_create_background_task(self, coro, name=None, eager_start=False):
-        return asyncio.get_running_loop().create_task(coro, name=name)
+        return hold_task(asyncio.get_running_loop().create_task(coro, name=name))
 
 
 def make_light(*, cube=None, entry=None, hass=None, profile=None, **overrides):

@@ -36,6 +36,7 @@ import {
 } from "./lamp-renderers.js";
 import { flipMatrixVertical, lampTurnsClock } from "./matrix-view.js";
 import { missStillValid } from "./sensor-lookup.js";
+import { haClockTime } from "./ha-time.js";
 import {
   canvasToFrame,
   clockColumns,
@@ -580,7 +581,8 @@ export function renderClockFrame(attrs, fontMap, metrics, phase = 0, speed = nul
   // The glyphs' data is laid out 20 wide (row * 20 + column).
   const COLS = 20;
   const width = lampWidth(attrs);
-  const now = new Date();
+  // The time in Home Assistant's time zone, as the lamp shows it (ha-time.js).
+  const now = haClockTime();
 
   // 3-way clock content (byte 0): time | time_date (alternate) | date.
   // Fall back to the legacy show_date boolean for older backends.
@@ -592,28 +594,28 @@ export function renderClockFrame(attrs, fontMap, metrics, phase = 0, speed = nul
   if (content === "date") datePhase = true;
   // The time 6 s, then the date 4 s (seconds ending in 6-9), as the lamps'
   // own clocks (clock_face.py clock_text).
-  else if (content === "time_date") datePhase = now.getSeconds() % 10 >= 6;
+  else if (content === "time_date") datePhase = now.seconds % 10 >= 6;
   else datePhase = false;
 
   let text;
   if (datePhase) {
     text =
-      String(now.getMonth() + 1).padStart(2, "0") +
+      String(now.month).padStart(2, "0") +
       "." +
-      String(now.getDate()).padStart(2, "0");
+      String(now.day).padStart(2, "0");
   } else {
-    let h = now.getHours();
+    let h = now.hours;
     if (attrs.clock_12_hour) h = h % 12 || 12;
     text =
       String(h).padStart(2, "0") +
       ":" +
-      String(now.getMinutes()).padStart(2, "0");
+      String(now.minutes).padStart(2, "0");
   }
 
   const colonVisible = !(
     !datePhase &&
     !!attrs.clock_colon_blink &&
-    now.getSeconds() % 2 === 1
+    now.seconds % 2 === 1
   );
 
   const styleId = attrs.clock_style_id ?? 6;

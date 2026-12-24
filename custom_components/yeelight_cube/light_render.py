@@ -1,4 +1,4 @@
-"""Matrix rendering for the Yeelight Cube Lite light entity.
+"""Matrix rendering for the Yeelight Cube light entity.
 
 Extracted from light.py as a mixin.  Turns the current mode/text/colors into
 the lamp's frame (device_profile.pixels: 100 pixels, 20 columns, for a Cube
@@ -569,7 +569,7 @@ class MatrixRenderMixin:
             if mode == "Letter Angle Gradient":
                 if not glyph:
                     continue
-                place = self._letter_angle_place(glyph, letter_offset, angle, width, columns)
+                place = self._letter_angle_place(glyph, letter_offset, angle)
                 for row, glyph_col in glyph:
                     col = glyph_col + letter_offset
                     if shown(row, col):
@@ -586,7 +586,10 @@ class MatrixRenderMixin:
                 if mode == "Letter Gradient":
                     color = gradient(colors, index, len(text))
                 elif mode == "Column Gradient":
-                    color = gradient(colors, column + letter_offset, text_width)
+                    # Across the text's columns, from its first: the colors
+                    # stay on their letters wherever the text is (aligned or
+                    # scrolling).
+                    color = gradient(colors, column + letter_offset - start, text_width)
                 elif mode == "Row Gradient":
                     color = gradient(colors, row, TOTAL_ROWS)
                 elif mode == "Letter Vertical Gradient":
@@ -631,21 +634,19 @@ class MatrixRenderMixin:
                 return distance / farthest if farthest > 0 else 0
         return place
 
-    def _letter_angle_place(self, glyph, letter_offset, angle, width, columns):
+    def _letter_angle_place(self, glyph, letter_offset, angle):
         """Letter Angle Gradient (_text_mode_frame): a cell's place along
-        the gradient across one letter's box, 0 to 1."""
+        the gradient across one letter's box, 0 to 1. The box is the
+        letter's own cells, wherever the letter is: a letter partly past an
+        edge of the panel keeps its colors while it scrolls."""
         dx = math.cos(math.radians(angle))
         dy = math.sin(math.radians(angle))
-        # Its box: as the frame's positions read (a letter past an
-        # edge wraps, as it always did).
-        cells = [divmod(row * width + col + letter_offset, width) for row, col in glyph]
-        rows = [row for row, _ in cells]
-        cols = [col for _, col in cells]
+        rows = [row for row, _ in glyph]
+        cols = [col + letter_offset for _, col in glyph]
         if len(set(cols)) == 1:
-            # A one-column letter: a 3-column, full-height box.
+            # A one-column letter: a 3-column, full-height box around it.
             min_row, max_row = 0, TOTAL_ROWS - 1
-            min_col = max(0, cols[0] - 1)
-            max_col = min(columns - 1, cols[0] + 1)
+            min_col, max_col = cols[0] - 1, cols[0] + 1
         else:
             min_row, max_row = min(rows), max(rows)
             min_col, max_col = min(cols), max(cols)

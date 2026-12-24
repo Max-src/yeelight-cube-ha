@@ -1,4 +1,4 @@
-"""Display state persistence for the Yeelight Cube Lite light entity.
+"""Display state persistence for the Yeelight Cube light entity.
 
 Restoring the settings saved in the last state after a Home Assistant restart
 (each declared once, in SETTINGS: published and restored from it), and the in-memory snapshot used by
@@ -258,8 +258,10 @@ NOT_RESTORED = frozenset({
     "matrix_own_versions", "matrix_modules", "matrix_module_list", "matrix_lamp_canvas",
     "matrix_columns", "native_effect_catalog_key", "connection", "matter",
     "matrix_colors",
-    # Worked out from the text (light_actions_display.text_scrolls).
+    # Worked out from the text (light_actions_display.text_scrolls), and
+    # whether it scrolls now (the scroll timer).
     "text_scrolls",
+    "text_scrolling",
     # Kept elsewhere.
     "favourites", "rotation_intervals", "effect_rotation", "mount_profile",
 })

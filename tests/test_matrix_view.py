@@ -122,7 +122,7 @@ class CameraOrientationTests(unittest.TestCase):
                 # The lamp's frame as the viewer sees it (the rule of every
                 # card preview); vertical only with the option on (off by default).
                 self.assertEqual(
-                    (VIEW.viewer_frame(lamp_order, orientation), vertical, False),
+                    (VIEW.viewer_frame(lamp_order, orientation), vertical, False, ()),
                     camera._view_frame(), (orientation, options),
                 )
         # No mode turns its own frame for the mount: what a mode draws is the
@@ -750,6 +750,22 @@ class WideMatrixCameraTests(unittest.TestCase):
         self.assertEqual(150, len(colors))
         self.assertTrue(any(colors[29 * 0 + 19]))
         self.assertFalse(any(colors[25]))
+
+    def test_a_frame_reads_the_light_once_with_its_spots_and_panels(self):
+        # Matrix x3, a spot, a panel: one state read gives the colours, the
+        # mount and where the faces are, so a frame never mixes two states.
+        for orientation, faces in (("down", (("spot", 15), ("panel", 20))),
+                                   ("up", (("spot", 5), ("panel", 0)))):
+            light = self.wide_light("2,2,2,3,1", _mode="Solid Color", _device_orientation=orientation)
+            camera = camera_of(light)
+            reads = []
+            read = light.preview_state
+            light.preview_state = lambda: (reads.append(1), read())[1]
+            frame = camera._view_frame()
+            self.assertEqual(1, len(reads), orientation)
+            self.assertEqual(faces, frame[3], orientation)
+            # The image drawn from the frame alone, as from a fresh read.
+            self.assertEqual(camera._render_matrix(*frame[:3]), camera._render_matrix(*frame))
 
     def face_box(self, first, last, width=25, vertical=False):
         """The image box a module covers: the rectangles of top-first pixels

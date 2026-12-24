@@ -466,6 +466,56 @@ test("lamp adjustment timers and stale failures cannot cross configuration conte
   assert.equal(refreshes, 3);
 });
 
+test("a failed adjustment request puts back every slider waiting on it", async () => {
+  const timers = [];
+  const scope = {
+    setTimeout(callback) {
+      timers.push(callback);
+      return timers.length;
+    },
+    clearTimeout() {},
+    EFFECT_NAMES: ["tint_hue", "tint_strength", "contrast"],
+    EFFECT_ATTR_MAP: { tint_hue: "preview_tint_hue", tint_strength: "preview_tint_strength", contrast: "preview_contrast" },
+    EFFECT_DEFAULTS: { tint_hue: 0, tint_strength: 0, contrast: 100 },
+  };
+  const change = cardMethod("lamp-preview-adjustments", "handleEffectChange", scope);
+  let refreshes = 0;
+  const card = asCard({
+    config: { entity: "light.a" },
+    _pendingEffects: createPendingMap(),
+    _effectValue: cardMethod("lamp-preview-adjustments", "_effectValue", scope),
+    _sentEffects: cardMethod("lamp-preview-adjustments", "_sentEffects", scope),
+    _commands: {
+      async call() {
+        // A slider moved while the request is out keeps its own value.
+        card._pendingEffects.hold("contrast", 80);
+        throw Error("offline");
+      },
+    },
+    _hass: { states: { "light.a": { attributes: { preview_tint_strength: 0, preview_contrast: 100 } } } },
+    _refresh() {
+      refreshes++;
+    },
+    requestUpdate() {},
+  });
+  // Tint Hue moved: Tint Strength is set to 50 with it.
+  await change.call(card, "tint_hue", { target: { value: "120" } });
+  assert.equal(card._pendingEffects.value("tint_strength"), 50);
+  card._pendingEffects.hold("contrast", 90);
+  const original = console.error;
+  console.error = () => {};
+  try {
+    await timers.at(-1)();
+  } finally {
+    console.error = original;
+  }
+  // Both sliders of the failed request show the lamp's values again.
+  assert.equal(card._pendingEffects.value("tint_hue"), null);
+  assert.equal(card._pendingEffects.value("tint_strength"), null);
+  assert.equal(card._pendingEffects.value("contrast"), 80);
+  assert.equal(refreshes, 1);
+});
+
 test("collection commands serialize snapshots and cancel dependent work after failure", async () => {
   const collection = new CollectionState();
   const calls = [];

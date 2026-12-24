@@ -27,6 +27,7 @@ import { ColorListDragMixin } from "./color-list-drag.js";
 import { ColorInfoMixin } from "./color-list-color-info.js";
 import { hexToRgb, rgbToHex } from "./color-utils.js";
 import { COLOR_LIST_EDITOR_STYLES } from "./color-list-editor-styles.js";
+import { focusAfterUpdate, handleListKey, moveItem } from "./keyboard-access.js";
 
 // The colors just set on a lamp, shown until it reports them back
 // (pending-value.js): one per lamp, shared by every Color List card on it.
@@ -190,6 +191,7 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
     const buttonLeft = config.delete_button_left === true;
     const options = {
       allowDelete: removeButtonStyle !== "none",
+      lastColor: textColors.length <= 1,
       enableColorPicker: config.enable_color_picker !== false,
       showHexInput: config.show_hex_input !== false,
       allowDragDrop: config.allow_drag_drop !== false,
@@ -255,6 +257,7 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
         style="--card-size-multiplier: ${(config.preview_size || 70) / 100};"
         @click=${this._onListClick}
         @pointerdown=${this._onListPointerDown}
+        @keydown=${this._onListKeyDown}
       >
         ${this._renderItems(textColors, options)}
       </div>
@@ -432,6 +435,50 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
     }
   }
 
+  // ----- Keyboard (keyboard-access.js) ---------------------------------
+  //
+  // On a color's keyboard control (data-color-key, color-list-layouts.js):
+  // Enter / Space open the color picker there, the arrows (Home / End) go to
+  // another color, Alt + arrows move the color one place (when a drag may).
+
+  _onListKeyDown(event) {
+    const target = event.target;
+    if (!target?.matches?.("[data-color-key]")) return;
+    const idx = Number(target.dataset.colorKey);
+    const colors = this._renderedColors;
+    handleListKey(event, {
+      index: idx,
+      count: colors.length,
+      move: (next) => this._colorKeyControl(next)?.focus(),
+      activate:
+        this.config.enable_color_picker === false
+          ? undefined
+          : () => {
+              const box = target.getBoundingClientRect();
+              const view = this.ownerDocument.defaultView;
+              this._openColorPickerAt(
+                idx,
+                rgbToHex(colors[idx]),
+                box.left + view.scrollX,
+                box.bottom + view.scrollY,
+              );
+            },
+      reorder: this._dragKind() ? (step) => this._moveColor(idx, idx + step) : undefined,
+    });
+  }
+
+  _colorKeyControl(idx) {
+    return this.renderRoot.querySelector(`[data-color-key="${idx}"]`);
+  }
+
+  // The color at `from` moved to `to` (saved as a drop is), the focus on it.
+  _moveColor(from, to) {
+    const colors = this._getCurrentColors();
+    if (to < 0 || to >= colors.length || from === to) return;
+    this.saveColors(moveItem(colors, from, to));
+    focusAfterUpdate(this, () => this._colorKeyControl(to));
+  }
+
   _onPickerTrigger(event) {
     if (this.config.enable_color_picker === false) return;
     const target = event.target;
@@ -592,8 +639,7 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
     // next render).
     this._dragSession?.cancel();
 
-    // End every hold (and the render it kept waiting), then the picker.
-    this._gate.clear();
+    // Every hold ended with the card (card-base.js); the picker too.
     closeColorPicker(this);
     this._editing = null;
   }

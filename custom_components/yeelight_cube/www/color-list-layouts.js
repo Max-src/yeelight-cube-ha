@@ -1,8 +1,19 @@
 // Color list layouts of the color list editor card (compact, chips, tiles,
 // rows, grid, cards) and the per-color controls. Mixed into
 // YeelightCubeColorListEditorCard.
+//
+// The keyboard (keyboard-access.js): in every layout, the part a click on
+// which changes a color (its swatch; a row: the row) is that color's keyboard
+// control too (data-color-key, _colorKey): Tab reaches it, Enter / Space open
+// the color picker, the arrows go to the next or previous color and
+// Alt + arrows move it (as a drag does). The card's _onListKeyDown reads the
+// keys.
 import { html, nothing } from "./lib/lit-all.js";
 import { rgbToCss, rgbToHex } from "./color-utils.js";
+import { itemLabel } from "./keyboard-access.js";
+import { handCardsPerRow } from "./color-list-utils.js";
+
+const LAST_COLOR_HINT = "At least one color is needed";
 
 export const ColorListLayoutsMixin = (Base) => class extends Base {
   _renderItems(textColors, options) {
@@ -25,6 +36,15 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
     }
   }
 
+  // A color's keyboard control, read out "Color 2 of 5, #ff0000" (bound on
+  // the element as tabindex 0, role button, data-color-key, these labels).
+  _colorKey(idx, color) {
+    return {
+      label: itemLabel("Color", idx, this._renderedColors.length, rgbToHex(color)),
+      shortcuts: this._dragKind() ? "Alt+ArrowLeft Alt+ArrowRight" : nothing,
+    };
+  }
+
   _hexInput(idx, hex, className, style) {
     // While an input is focused, bind what the user typed so a render (e.g.
     // saving another color) never overwrites a half-typed value.
@@ -35,6 +55,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
       .value=${value}
       data-idx=${idx}
       maxlength="7"
+      aria-label=${`Color ${idx + 1} hex code`}
       style=${style ?? nothing}
       @focus=${this._onHexFocus}
       @blur=${this._onHexBlur}
@@ -43,22 +64,32 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
     />`;
   }
 
+  // Disabled on the last color: the list keeps one (_onListClick).
   _removeButton(idx, className, options, style) {
+    const last = options.lastColor;
     return html`<button
       data-action="remove"
       data-idx=${idx}
       class="${options.deleteBtnClass} ${className}"
       style=${style ?? nothing}
-      title="Remove"
+      ?disabled=${last}
+      title=${last ? LAST_COLOR_HINT : "Remove"}
+      aria-label=${last
+        ? `Remove color ${idx + 1}: ${LAST_COLOR_HINT.toLowerCase()}`
+        : `Remove color ${idx + 1}`}
     ></button>`;
   }
 
   _colorInput(idx, hex, className) {
+    // Shown under the swatch only; the shared picker opens instead
+    // (_onPickerTrigger), so it takes no Tab stop and is not read out.
     return html`<input
       type="color"
       .value=${hex}
       data-idx=${idx}
       class=${className}
+      tabindex="-1"
+      aria-hidden="true"
     />`;
   }
 
@@ -69,6 +100,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
     return textColors.map((color, idx) => {
       if (!(Array.isArray(color) && color.length === 3)) return "";
       const hex = rgbToHex(color);
+      const key = this._colorKey(idx, color);
       return html`<div
         class="compact-item"
         data-idx=${idx}
@@ -77,6 +109,11 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
           class="compact-swatch"
           style="background: ${rgbToCss(color)};"
           title="Click to change color"
+          tabindex="0"
+          role="button"
+          data-color-key=${idx}
+          aria-label=${key.label}
+          aria-keyshortcuts=${key.shortcuts}
         >
           ${options.enableColorPicker
             ? this._colorInput(idx, hex, "compact-color-input")
@@ -111,6 +148,9 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
         const hex = rgbToHex(color);
         const contrast = this.getContrastTextColor(color);
         const shade = contrast === "#ffffff" ? "255,255,255" : "0,0,0";
+        // The swatch is the keyboard control; without a picker, the label.
+        const key = this._colorKey(idx, color);
+        const onLabel = !options.enableColorPicker;
         return html`<div
           class="chip-item"
           data-idx=${idx}
@@ -120,6 +160,11 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
             ? html`<div
                 class="chip-color-swatch"
                 title="Click to change color"
+                tabindex="0"
+                role="button"
+                data-color-key=${idx}
+                aria-label=${key.label}
+                aria-keyshortcuts=${key.shortcuts}
               >
                 ${this._colorInput(idx, hex, "chip-color-input")}
               </div>`
@@ -132,7 +177,15 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
                 `color: ${contrast}; background: rgba(${shade}, 0.2);`,
               )
             : ""}
-          <span class="chip-content" title="Drag to reorder">
+          <span
+            class="chip-content"
+            title="Drag to reorder"
+            tabindex=${onLabel ? "0" : nothing}
+            role=${onLabel ? "button" : nothing}
+            data-color-key=${onLabel ? idx : nothing}
+            aria-label=${onLabel ? key.label : nothing}
+            aria-keyshortcuts=${onLabel ? key.shortcuts : nothing}
+          >
             ${this.formatColorInfo(color, display)}
           </span>
           ${options.allowDelete
@@ -154,6 +207,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
     return textColors.map((color, idx) => {
       if (!(Array.isArray(color) && color.length === 3)) return "";
       const hex = rgbToHex(color);
+      const key = this._colorKey(idx, color);
       return html`<div
         class="tile-item"
         data-idx=${idx}
@@ -161,7 +215,15 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
         ${options.allowDragDrop
           ? html`<div class="tile-drag-area" title="Drag to reorder">⋮⋮</div>`
           : ""}
-        <div class="tile-color-preview" style="background: ${rgbToCss(color)};">
+        <div
+          class="tile-color-preview"
+          style="background: ${rgbToCss(color)};"
+          tabindex="0"
+          role="button"
+          data-color-key=${idx}
+          aria-label=${key.label}
+          aria-keyshortcuts=${key.shortcuts}
+        >
           ${options.enableColorPicker
             ? this._colorInput(idx, hex, "tile-color-input")
             : ""}
@@ -192,6 +254,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
     return textColors.map((color, idx) => {
       if (!(Array.isArray(color) && color.length === 3)) return "";
       const hex = rgbToHex(color);
+      const key = this._colorKey(idx, color);
       const contrast = this.getContrastTextColor(color);
       const shade = contrast === "#ffffff" ? "255,255,255" : "0,0,0";
       return html`<div
@@ -204,6 +267,11 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
           -20,
         )} 100%); color: ${contrast};"
         data-color-row="true"
+        tabindex="0"
+        role="button"
+        data-color-key=${idx}
+        aria-label=${key.label}
+        aria-keyshortcuts=${key.shortcuts}
       >
         ${options.enableColorPicker
           ? this._colorInput(idx, hex, "row-color-input")
@@ -243,6 +311,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
     return textColors.map((color, idx) => {
       if (!(Array.isArray(color) && color.length === 3)) return "";
       const hex = rgbToHex(color);
+      const key = this._colorKey(idx, color);
       const info = this.formatColorInfo(color, display);
       return html`<div
         class="color-grid-item"
@@ -252,6 +321,11 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
           class="color-grid-swatch"
           style="background-color: ${rgbToCss(color)};"
           title=${info}
+          tabindex="0"
+          role="button"
+          data-color-key=${idx}
+          aria-label=${key.label}
+          aria-keyshortcuts=${key.shortcuts}
         >
           ${options.enableColorPicker
             ? this._colorInput(idx, hex, "grid-color-picker")
@@ -341,14 +415,8 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
         </div>`;
       }
       default: {
-        // Hand: poker-hand rows. Cards per row follow the card size:
-        // at 70% (default) 120px cards fit 4 per row in ~600px.
-        const cardSizePercent = this.config.preview_size || 70;
-        const baseCardWidth = 171.43 * (cardSizePercent / 100);
-        const cardsPerRow = Math.max(
-          3,
-          Math.min(10, Math.floor(600 / (baseCardWidth + 30))),
-        );
+        // Hand: poker-hand rows, as many cards as the Size fits.
+        const cardsPerRow = handCardsPerRow(this.config.preview_size);
         const rows = [];
         for (let i = 0; i < textColors.length; i += cardsPerRow) {
           rows.push(i);
@@ -380,6 +448,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
 
   _renderCard(color, idx, options, layout) {
     const hex = rgbToHex(color);
+    const key = this._colorKey(idx, color);
     const cssColor = rgbToCss(color);
     return html`<div
       class=${layout.wrapperClass || "card-wrapper"}
@@ -397,6 +466,11 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
               ? " clickable"
               : ""}"
             style="background: ${cssColor};"
+            tabindex="0"
+            role="button"
+            data-color-key=${idx}
+            aria-label=${key.label}
+            aria-keyshortcuts=${key.shortcuts}
           >
             ${options.enableColorPicker
               ? this._colorInput(idx, hex, "card-color-picker")

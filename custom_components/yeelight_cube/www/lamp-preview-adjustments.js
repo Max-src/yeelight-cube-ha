@@ -104,12 +104,12 @@ export const AdjustmentControlsMixin = (Base) => class extends Base {
       if (context !== this._effectContext) return;
       this._effectDebounceTimer = null;
 
+      // Every adjustment this request carries (the sliders waiting on it).
+      let effects = null;
       try {
-        // Get all current effect values
         const stateObj = hass.states?.[entityId];
         if (!stateObj) return;
-        const _tSvc = performance.now();
-        const effects = {};
+        effects = {};
         for (const name of EFFECT_NAMES)
           effects[name] = this._effectValue(name, stateObj);
 
@@ -128,8 +128,10 @@ export const AdjustmentControlsMixin = (Base) => class extends Base {
           this._sentEffects(effects);
       } catch (error) {
         if (context !== this._effectContext) return;
-        // Revert to entity state on error
-        this._pendingEffects.clear(effectName);
+        // Every slider waiting on this request shows the lamp's value again
+        // (one moved since keeps its own), e.g. the auto-set Tint Strength.
+        for (const [name, value] of Object.entries(effects ?? { [effectName]: newValue }))
+          if (this._pendingEffects.value(name) === value) this._pendingEffects.clear(name);
         this._refresh();
         console.error("Error setting effect:", error);
       }
