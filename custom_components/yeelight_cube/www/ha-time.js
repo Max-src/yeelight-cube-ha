@@ -16,7 +16,7 @@ export function noteTimeZone(hass) {
 
 function formatter(zone) {
   if (!formatters.has(zone)) {
-    let format = null;
+    let format;
     try {
       format = new Intl.DateTimeFormat("en-US", {
         timeZone: zone,

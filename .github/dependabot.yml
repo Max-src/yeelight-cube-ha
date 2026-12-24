@@ -17,7 +17,21 @@ updates:
       - /tests/ha
     schedule:
       interval: weekly
+    ignore:
+      # The version Home Assistant pins for itself (tests/ha/requirements.txt):
+      # it moves with the Home Assistant version tested, not on its own.
+      - dependency-name: habluetooth
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # ESLint and its rules: one update, as each needs the other's version.
+      eslint:
+        patterns:
+          - eslint
+          - "@eslint/*"
+    ignore:
+      # The cards are written for Lit 2: Lit 3 is a planned change of its own.
+      - dependency-name: lit
+        update-types: ["version-update:semver-major"]

@@ -979,7 +979,7 @@ export class ModeControlsController {
       const pending = new Promise((resolve) => (finishStart = resolve));
       this._startPending = pending;
       this.notify();
-      let started = true;
+      let started;
       try {
         started =
           (await this.adapter.startRotation(items, this.interval)) !== false;
