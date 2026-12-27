@@ -101,7 +101,7 @@
  *   readers), whatever markup its layout generates; the items are one Tab
  *   stop (the item last focused, else the active one, else the first; then
  *   its own rename / delete), the arrows and Home / End go from one to the
- *   next.
+ *   next (up / down: to the row above / below, where there are rows).
  *
  * Pass the same `items` array (and config) while nothing changed: the
  * gallery then does not re-render at all. Cards whose own updates are
@@ -415,7 +415,7 @@ class YcCollectionGallery extends LitElement {
     this.index = null;
     this.navigateSelects = true;
     // Enter / Space activate the role="button" items (native buttons and the
-    // item controls handle their own), the arrows go to the next item.
+    // item controls handle their own), the arrows go to the next item or row.
     this.addEventListener("keydown", (event) => {
       const target = event.target;
       if (
@@ -434,6 +434,7 @@ class YcCollectionGallery extends LitElement {
           index,
           count: nodes.length,
           move: (next) => nodes[next].focus(),
+          boxes: () => nodes.map((node) => node.getBoundingClientRect()),
         });
     });
     // The item focused (or one of its controls) is the one Tab comes back to.

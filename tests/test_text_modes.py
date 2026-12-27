@@ -67,7 +67,7 @@ NAMESPACE = {
             "PANEL_FULL_CHAR", "SCROLL_BOUNCE", "SCROLL_LOOP", "SCROLL_REENTER", "SCROLL_LOOP_GAP", "TEXT_RENDER_MODES",
         )
     },
-    **{name: LAYOUT[name] for name in ("FONT_MAPS", "Module", "TOTAL_COLUMNS", "TOTAL_ROWS", "char_advance", "glyph_cells")},
+    **{name: LAYOUT[name] for name in ("FONT_MAPS", "Module", "TOTAL_COLUMNS", "TOTAL_ROWS", "char_advance", "glyph_cells", "glyph_for")},
     "rgb_to_hex": COLOR_UTILS["rgb_to_hex"],
     "math": math,
     "random": random,
@@ -88,7 +88,7 @@ METHODS = {
     "_show_custom_drawing", "_show_text", "_show_background",
     "_repeating_colors", "_random_colors_rng", "place_pixels", "_char_advance", "get_positions_for_letter",
     "calculate_multi_gradient_color", "calculate_text_offset", "text_offset", "_loops", "_scrolls_one_way", "_scroll_range", "_end_scroll",
-    "_flip_position", "_flip_positions", "_shown_columns", "_panel_width", "_glyph_cells", "gradient_preview", "font_previews",
+    "_flip_position", "_flip_positions", "_shown_columns", "text_columns", "_panel_width", "_glyph_cells", "gradient_preview", "font_previews",
     # light_state's transitions, which the renderer goes through.
     "_enter_mode", "_set_scrolling", "_set_display_frozen", "_reset_scroll", "_clear_scroll_range",
 }
@@ -416,6 +416,10 @@ class GlyphTests(unittest.TestCase):
         self.assertEqual([], positions(lamp, " "))
         logger.warning.assert_not_called()
         self.assertTrue(positions(lamp, "A"))
+        # An accented letter the font has no glyph for: without its accent.
+        self.assertEqual(positions(lamp, "E"), positions(lamp, "É"))
+        self.assertEqual(positions(lamp, "r"), positions(lamp, "ř"))
+        logger.warning.assert_not_called()
         # A character the font lacks: reported once, not at every redraw.
         for _ in range(3):
             self.assertEqual([], positions(lamp, "☃"))
@@ -475,7 +479,7 @@ class FontSelectorTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "Node is required for the JS parity")
     def test_tiles_light_the_lamp_s_pixels(self):
-        texts = ["HI", "Abc 123", "W:12!", "Hello world"]
+        texts = ["HI", "Abc 123", "W:12!", "Hello world", "Noël 21°C", "ÉTÉ ça", "ř’ł €œ", "a☃b"]
         alignments = ["left", "center", "right"]
         script = (
             f"import {{fontFrame}} from {json.dumps((self.WWW / 'font-frame.js').as_uri())};"

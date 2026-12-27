@@ -126,10 +126,11 @@ rules:
     status: exempt
     comment: The lamp needs no authentication.
   test-coverage:
-    status: todo
+    status: done
     comment: >-
-      Measured for the config flow only (tests/ha); the other tests load the
-      modules without Home Assistant, which coverage tools cannot follow.
+      The tests inside Home Assistant (tests/ha, on a simulated lamp) and the
+      unit tests together; scripts/coverage.mjs fails at 95% or below (npm run
+      check, CI).
 
   # Gold
   devices:
@@ -178,8 +179,8 @@ rules:
   entity-disabled-by-default:
     status: todo
     comment: >-
-      Every entity is enabled by default; candidates for disabling are the
-      IP address and Matter link diagnostic sensors.
+      Kept enabled by choice: the IP address and Matter link diagnostic
+      sensors stay visible on new installs.
   entity-translations:
     status: done
     comment: Every entity is named by its translation key (strings.json).

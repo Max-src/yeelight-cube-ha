@@ -16,17 +16,35 @@ NOTE_COMMAND_RESULT = _load_standalone_functions(
 )["note_command_result"]
 
 
+class LampRunner:
+    """run_on_lamps for a handler loaded alone: what it leaves to the
+    background, run by ``finish()``."""
+
+    def __init__(self):
+        self.started = []
+
+    def __call__(self, label, lamps, apply):
+        self.started += [(label, apply(lamp)) for lamp in lamps]
+
+    async def finish(self):
+        started, self.started = self.started, []
+        await asyncio.gather(*(work for _, work in started))
+        return [label for label, _ in started]
+
+
 class NativeEffectCardTests(unittest.IsolatedAsyncioTestCase):
-    async def test_direction_updates_every_target_and_propagates_errors(self):
+    async def test_direction_updates_every_target_unless_one_is_off(self):
         targets = [light_state(_is_on=True, set_device_orientation=AsyncMock()) for _ in range(2)]
+        runner = LampRunner()
         handler = _load_standalone_functions(
             SERVICES_SOURCE,
             {"handle_set_device_orientation"},
-            {"asyncio": asyncio, "HomeAssistantError": ValueError,
+            {"run_on_lamps": runner, "HomeAssistantError": ValueError,
              "_resolve_entities": lambda *args: targets},
         )["handle_set_device_orientation"]
         call = SimpleNamespace(data={"entity_id": ["light.first", "light.second"], "orientation": "left"})
         await handler(call)
+        self.assertEqual(await runner.finish(), ["SET_DEVICE_ORIENTATION"] * 2)
         for target in targets:
             target.set_device_orientation.assert_awaited_once_with("left")
             target.set_device_orientation.reset_mock()
@@ -34,21 +52,19 @@ class NativeEffectCardTests(unittest.IsolatedAsyncioTestCase):
         targets[1]._should_auto_turn_on = lambda: False
         with self.assertRaisesRegex(ValueError, "auto-turn-on"):
             await handler(call)
-        targets[0].set_device_orientation.assert_not_awaited()
-        targets[1]._is_on = True
-        targets[1].set_device_orientation.side_effect = RuntimeError("Offline")
-        with self.assertRaisesRegex(RuntimeError, "Offline"):
-            await handler(call)
+        self.assertEqual(runner.started, [])
 
     async def test_scroll_style_is_set_on_every_target(self):
         # set_scroll_style (the Text card's scroll buttons): every lamp.
         targets = [light_state(async_set_scroll_style=AsyncMock()) for _ in range(2)]
+        runner = LampRunner()
         handler = _load_standalone_functions(
             SERVICES_SOURCE,
             {"handle_set_scroll_style"},
-            {"asyncio": asyncio, "_resolve_entities": lambda *args: targets},
+            {"run_on_lamps": runner, "_resolve_entities": lambda *args: targets},
         )["handle_set_scroll_style"]
         await handler(SimpleNamespace(data={"entity_id": ["light.a", "light.b"], "style": "reenter"}))
+        await runner.finish()
         for target in targets:
             target.async_set_scroll_style.assert_awaited_once_with("reenter")
 
@@ -56,16 +72,19 @@ class NativeEffectCardTests(unittest.IsolatedAsyncioTestCase):
         # set_scroll (the Text card's scrolling Off and speed): every lamp,
         # with what was given (None: unchanged).
         targets = [light_state(async_set_scroll=AsyncMock()) for _ in range(2)]
+        runner = LampRunner()
         handler = _load_standalone_functions(
             SERVICES_SOURCE,
             {"handle_set_scroll"},
-            {"asyncio": asyncio, "_resolve_entities": lambda *args: targets},
+            {"run_on_lamps": runner, "_resolve_entities": lambda *args: targets},
         )["handle_set_scroll"]
         await handler(SimpleNamespace(data={"entity_id": ["light.a", "light.b"], "enabled": False}))
+        await runner.finish()
         for target in targets:
             target.async_set_scroll.assert_awaited_once_with(False, None)
             target.async_set_scroll.reset_mock()
         await handler(SimpleNamespace(data={"entity_id": ["light.a", "light.b"], "interval": 0.1}))
+        await runner.finish()
         for target in targets:
             target.async_set_scroll.assert_awaited_once_with(None, 0.1)
 

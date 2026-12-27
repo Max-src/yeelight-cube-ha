@@ -12,4 +12,6 @@ pytest-homeassistant-custom-component==0.13.316; python_version < "3.14"
 # package_constraints.txt), which pip does not apply: a newer one (10.0) lacks
 # what the test plugin patches, and every test failed to start.
 habluetooth==7.1.2; python_version >= "3.14"
+# What Home Assistant installs for its camera integration when it loads it.
+PyTurboJPEG==1.8.3
 yeelight>=0.7.16,<0.8

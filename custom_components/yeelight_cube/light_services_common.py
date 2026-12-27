@@ -3,7 +3,6 @@
 Used by the ``light_services_<area>`` modules, which register the actions
 (see :func:`light_services.async_setup_light_services`).
 """
-import asyncio
 import functools
 import logging
 import time
@@ -357,9 +356,10 @@ def make_lamp_runner(hass: HomeAssistant):
                 # Not an error its own redraw recorded meanwhile (refused).
                 note_command_result(lamp, label, since=started)
 
-        async def _run():
-            await asyncio.gather(*(_one(lamp) for lamp in lamps))
-
-        hass.async_create_task(_run(), name=f"yeelight_cube {label}")
+        # Each started at once, up to its first wait: the new settings are
+        # published, and its place in the lamp's queue taken, before the
+        # action returns (a script's next action finds them).
+        for lamp in lamps:
+            hass.async_create_task(_one(lamp), name=f"yeelight_cube {label}")
 
     return run_on_lamps

@@ -193,7 +193,7 @@ class LampClient(UdpChannelMixin, TcpSocketMixin, BulbCommandsMixin, ConnectionH
             properties = self.device.get_capabilities()
             if properties and isinstance(properties, dict):
                 self.capabilities = dict(properties)
-                self.device_name = properties.get("name", self.device_name)
+                self.device_name = properties.get("name") or self.device_name  # "": not named
                 self.device_id = properties.get("id")
                 self.device_model = properties.get(
                     "model", properties.get("md", self.device_model)

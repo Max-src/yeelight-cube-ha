@@ -30,12 +30,21 @@ class BrightnessMixin:
         """What the brightness path last sent, and its retry. Called by YeelightCubeLight.__init__."""
         # Track last successful brightness change (timestamp, user_brightness)
         # Used to prevent retry queue from overwriting newer brightness values
+        # The brightness asked last (_asked_brightness): a turn_on still waiting
+        # for the lamp does not put its older one back.
+        self._brightness_asked = None
         self._last_successful_brightness = None  # (timestamp, user_brightness_0_255)
         
         # Brightness retry queue - stores failed brightness values to retry when connection recovers
         # Unlike generic retry queue, this stores COMPLETE user brightness (not hardware commands)
         self._pending_brightness = None  # (user_brightness_0_255, timestamp) or None
         self._brightness_retry_task = None  # Background task for brightness retries
+
+    def _asked_brightness(self) -> object:
+        """A new brightness was asked (or restored): the mark of that change,
+        the latest one until the next."""
+        self._brightness_asked = object()
+        return self._brightness_asked
 
     async def set_brightness(self, brightness: int, **kwargs):
         """
@@ -69,6 +78,7 @@ class BrightnessMixin:
         if self._is_on:
             old_brightness = self._brightness
             self._brightness = max(1, min(255, brightness))
+            self._asked_brightness()
             _LOGGER.debug(
                 "[BRIGHTNESS_DIAG] [%s] SET_BRIGHTNESS state update: %s -> %s",
                 self._ip, old_brightness, self._brightness

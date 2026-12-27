@@ -217,6 +217,7 @@ class YeelightCubeLight(
         "mount_profile",
         "button_effects",
         "text_scrolls",
+        "text_columns",
         "text_scrolling",
         # A list of colours, and an error with its time: no use as history.
         "text_colors",

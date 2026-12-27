@@ -3,7 +3,6 @@ presets, and the effect/clock rotation with its favourites and intervals.
 
 Registered by :func:`light_services.async_setup_light_services`.
 """
-import asyncio
 import logging
 
 import voluptuous as vol  # type: ignore
@@ -39,6 +38,7 @@ from .light_rotation import (
     MIN_ROTATION_INTERVAL,
     rotation_check,
 )
+from .device_profile import TOPOLOGY_SLOTS
 from .errors import command_errors, failed, invalid
 from .light_services_common import (
     LAMP_TARGET_FIELDS,
@@ -194,7 +194,9 @@ def async_register_native_services(hass: HomeAssistant) -> None:
 
     async def handle_set_matrix_modules(service_call):
         """A Cube Matrix's module list (light_matrix.async_set_matrix_modules),
-        on each lamp in turn: its errors reach the caller."""
+        on each lamp in turn. The one change that waits for the lamp: what is
+        drawn next needs the new layout, and only the lamp tells whether it
+        took the list. Its errors reach the caller."""
         modules = list(service_call.data["modules"])
         for lamp in _resolve_entities(service_call, "SET_MATRIX_MODULES"):
             with command_errors():
@@ -205,7 +207,7 @@ def async_register_native_services(hass: HomeAssistant) -> None:
         schema=vol.Schema({
             **LAMP_TARGET_FIELDS,
             vol.Required("modules"): vol.All(
-                cv.ensure_list, [vol.In(("matrix", "spot", "panel"))], vol.Length(min=1, max=6),
+                cv.ensure_list, [vol.In(("matrix", "spot", "panel"))], vol.Length(min=1, max=TOPOLOGY_SLOTS),
             ),
         }),
     )
@@ -415,19 +417,18 @@ def async_register_native_services(hass: HomeAssistant) -> None:
         # back when the switch is turned off): it must not be overwritten.
         if any(getattr(target, "remote_playlist_active", False) for target in targets):
             raise invalid("button_effects_remote_on")
-        results = await asyncio.gather(
-            *(
-                target.async_run_exclusive(
-                    lambda target=target: target.async_set_button_effects(
-                        effect_names
-                    ),
-                    "set_button_effects",
-                )
-                for target in targets
-            )
-        )
-        if not all(results):
+        # Its playlist takes other items (light_settings.async_set_button_effects).
+        if any(getattr(target, "is_cube_matrix", False) for target in targets):
             raise failed("button_effects_refused")
+
+        # A refusal is logged and named on the cards by the lamp's queue; the
+        # list published stays the one the lamp has.
+        run_on_lamps(
+            "SET_BUTTON_EFFECTS", targets,
+            lambda target: target.async_run_exclusive(
+                lambda: target.async_set_button_effects(effect_names), "set_button_effects",
+            ),
+        )
 
     button_effect_options = list(NATIVE_EFFECTS) + [
         f"{BUTTON_CLOCK_PREFIX}{style['name']}" for style in NATIVE_CLOCK_STYLES.values()

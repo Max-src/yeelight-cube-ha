@@ -12,11 +12,8 @@ import { createPendingValue } from "./pending-value.js";
 import { PICK_SENT, sendPick } from "./send-pick.js";
 import { valueKey } from "./card-base.js";
 import { openColorPicker } from "./color-picker-utils.js";
-import { hexToRgb } from "./color-utils.js";
+import { hexToRgb, MAX_TEXT_COLORS, MAX_TEXT_COLORS_HINT } from "./color-utils.js";
 import { startReorderDrag } from "./reorder-drag.js";
-
-/** The most colors the card offers (the lamp takes more: palettes). */
-export const MAX_TEXT_COLORS = 16;
 
 const toHex = (rgb) =>
   `#${(Array.isArray(rgb) ? rgb : [0, 0, 0])
@@ -63,6 +60,7 @@ export const TextColorsMixin = (Base) => class extends Base {
     const background = this._pendingBackground.value ?? backgroundOf(attrs);
     // Neutral (the tool look): colored like add / clear, they would read
     // as two more swatches.
+    const full = colors.length >= MAX_TEXT_COLORS;
     const button = (action, icon, label, onClick, disabled) =>
       renderActionButton({
         action: "tool",
@@ -96,7 +94,7 @@ export const TextColorsMixin = (Base) => class extends Base {
             { onPointerDown: (event) => this._dragColor(event, colors) },
           ),
         )}
-        ${button("add", "mdi:plus", "Add a color", () => this._sendColors([...colors, colors[colors.length - 1]]), colors.length >= MAX_TEXT_COLORS)}
+        ${button("add", "mdi:plus", full ? MAX_TEXT_COLORS_HINT : "Add a color", () => this._sendColors([...colors, colors[colors.length - 1]]), full)}
         ${button("clear", "mdi:minus", "Remove the last color", () => this._sendColors(colors.slice(0, -1)), colors.length <= 1)}
       </div>
       ${cfg.show_background_color === false

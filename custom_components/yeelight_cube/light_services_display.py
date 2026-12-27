@@ -4,12 +4,10 @@ the display state.
 
 Registered by :func:`light_services.async_setup_light_services`.
 """
-import asyncio
 import logging
 
 import voluptuous as vol  # type: ignore
 from homeassistant.core import HomeAssistant  # type: ignore
-from homeassistant.exceptions import HomeAssistantError  # type: ignore
 from homeassistant.helpers import config_validation as cv  # type: ignore
 
 from .color_utils import hex_to_rgb
@@ -70,7 +68,8 @@ def async_register_display_services(hass: HomeAssistant) -> None:
     )
 
     async def handle_set_brightness(service_call):
-        """Set brightness using Home Assistant's light.turn_on service (1-100%)."""
+        """Set the brightness (1-100%), as light.turn_on does: a lamp that is
+        off is turned on."""
         brightness_pct = service_call.data.get("brightness", 100)
         bypass_lock = service_call.data.get("bypass_lock", False)
         if bypass_lock:
@@ -87,34 +86,14 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         ha_brightness = round(3 + ((brightness_pct - 1) * 252) / 99)
         ha_brightness = max(3, min(255, ha_brightness))
         
-        _LOGGER.debug(
-            "[SET_BRIGHTNESS] Setting brightness to %s%% (HA value: %s) for %s",
-            brightness_pct, ha_brightness, [target.entity_id for target in targets],
-        )
-        
-        try:
+        def _apply_one(target):
             if bypass_lock:
-                # Wizard path: call the entity method directly so it bypasses the
-                # calibration lock (light.turn_on is blocked while locked).
-                await asyncio.gather(*(
-                    target.set_brightness(ha_brightness, bypass_lock=True) for target in targets
-                ))
-            else:
-                # Use standard Home Assistant light.turn_on service
-                await hass.services.async_call(
-                    "light",
-                    "turn_on",
-                    {
-                        "entity_id": [target.entity_id for target in targets],
-                        "brightness": ha_brightness,
-                    },
-                    blocking=True
-                )
-            _LOGGER.debug("[SET_BRIGHTNESS] Successfully set brightness to %s%%", brightness_pct)
-        except HomeAssistantError:
-            raise
-        except Exception as err:  # noqa: BLE001 -- the lamp's own errors, told to the service call
-            raise failed("command_failed", error=err) from err
+                # The calibration's: async_turn_on is ignored while it holds
+                # the lamp.
+                return target.set_brightness(ha_brightness, bypass_lock=True)
+            return target.async_turn_on(brightness=ha_brightness)
+
+        run_on_lamps("SET_BRIGHTNESS", targets, _apply_one)
 
     hass.services.async_register(
         DOMAIN,
@@ -133,7 +112,7 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         
         targets = _resolve_entities(service_call, "SET_ORIENTATION")
 
-        await asyncio.gather(*(target.set_orientation(orientation) for target in targets))
+        run_on_lamps("SET_ORIENTATION", targets, lambda target: target.set_orientation(orientation))
 
     hass.services.async_register(
         DOMAIN,
@@ -152,7 +131,7 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         for target in targets:
             if not target.can_take_commands():
                 raise invalid("lamp_off")
-        await asyncio.gather(*(target.set_device_orientation(orientation) for target in targets))
+        run_on_lamps("SET_DEVICE_ORIENTATION", targets, lambda target: target.set_device_orientation(orientation))
 
     hass.services.async_register(
         DOMAIN,
@@ -168,7 +147,7 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         font = service_call.data.get("font")
         targets = _resolve_entities(service_call, "SET_FONT")
 
-        await asyncio.gather(*(target.set_font(font) for target in targets))
+        run_on_lamps("SET_FONT", targets, lambda target: target.set_font(font))
 
     hass.services.async_register(
         DOMAIN,
@@ -184,7 +163,7 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         style = service_call.data.get("style")
         targets = _resolve_entities(service_call, "SET_SCROLL_STYLE")
 
-        await asyncio.gather(*(target.async_set_scroll_style(style) for target in targets))
+        run_on_lamps("SET_SCROLL_STYLE", targets, lambda target: target.async_set_scroll_style(style))
 
     hass.services.async_register(
         DOMAIN,
@@ -202,7 +181,7 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         interval = service_call.data.get("interval")
         targets = _resolve_entities(service_call, "SET_SCROLL")
 
-        await asyncio.gather(*(target.async_set_scroll(enabled, interval) for target in targets))
+        run_on_lamps("SET_SCROLL", targets, lambda target: target.async_set_scroll(enabled, interval))
 
     hass.services.async_register(
         DOMAIN,
@@ -224,7 +203,7 @@ def async_register_display_services(hass: HomeAssistant) -> None:
         alignment = service_call.data.get("alignment")
         targets = _resolve_entities(service_call, "SET_ALIGNMENT")
 
-        await asyncio.gather(*(target.set_alignment(alignment) for target in targets))
+        run_on_lamps("SET_ALIGNMENT", targets, lambda target: target.set_alignment(alignment))
 
     hass.services.async_register(
         DOMAIN,
@@ -239,10 +218,6 @@ def async_register_display_services(hass: HomeAssistant) -> None:
     async def handle_set_custom_text(service_call):
         # Supports multi-entity parallel dispatch
         text = service_call.data.get("text")
-        # Prevent empty text -- the lamp misbehaves when given
-        # an empty string.  Use a single space instead (renders as blank).
-        if text == "":
-            text = " "
 
         targets = _resolve_entities(service_call, "SET_CUSTOM_TEXT")
 

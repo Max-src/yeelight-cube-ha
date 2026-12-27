@@ -280,7 +280,7 @@ module.exports = async (t) => {
     const editable = !["chips", "filled"].includes(style);
     assert.equal(await enter(), "art:0", `${style}: Tab reaches the first item`);
     await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
     assert.equal(await now(), "art:2", `${style}: the arrows go from item to item`);
     const reached = await stops();
     assert.deepEqual(

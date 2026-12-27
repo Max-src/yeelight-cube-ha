@@ -73,7 +73,7 @@ const steps = [
     // Each test file in its own process, several at a time on a machine of
     // 8 cores or more (scripts/python-tests.mjs).
     process.execPath,
-    ["scripts/python-tests.mjs"],
+    ["scripts/python-tests.mjs", ...(quick ? [] : ["--coverage"])],
     // The quick check leaves out the few exhaustive tests marked slow
     // (tests/fakes.py).
     { env: { PYTHON: python, ...(quick ? { YC_QUICK: "1" } : {}) } },
@@ -182,6 +182,14 @@ for (const [name, command, args, options = {}] of steps) {
 for (const [name, ok, seconds, output] of await linux) {
   console.log(`\n=== ${name}\n${output.trimEnd()}`);
   results.push([name, ok, seconds]);
+}
+
+// What the Python and the Home Assistant tests cover together, once both ran
+// (scripts/coverage.mjs: at least its MINIMUM).
+if (!quick && (wsl || !windows)) {
+  console.log("\n=== Python coverage");
+  const ok = run(process.execPath, ["scripts/coverage.mjs", "--report"], { PYTHON: python });
+  results.push(["Python coverage", ok, "0"]);
 }
 
 console.log("\n=== Summary");

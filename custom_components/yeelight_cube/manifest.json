@@ -7,6 +7,9 @@
     "lovelace",
     "matter"
   ],
+  "categories": [
+    "lighting.bulbs_lamps"
+  ],
   "codeowners": [
     "@Max-src"
   ],

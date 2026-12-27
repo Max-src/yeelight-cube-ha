@@ -29,6 +29,7 @@ import __future__ as _future
 import ast
 import asyncio
 import atexit
+import copy
 import contextlib
 import functools
 import importlib
@@ -695,13 +696,41 @@ def _function_nodes(source: str) -> tuple:
     )
 
 
+@functools.lru_cache(maxsize=1)
+def _files_by_text() -> dict:
+    """The integration's Python files by their text."""
+    return {path.read_text(encoding="utf-8"): str(path) for path in ROOT.glob("*.py")}
+
+
+@functools.lru_cache(maxsize=128)
+def _files_in(source: str) -> list:
+    """(first line, last line, file) of every file of the integration in
+    ``source``: one file's text, or several joined."""
+    found = []
+    for text, path in _files_by_text().items():
+        at = source.find(text)
+        if at >= 0:
+            before = source.count("\n", 0, at)
+            found.append((before + 1, before + text.count("\n") + 1, path))
+    return found
+
+
 @functools.lru_cache(maxsize=512)
-def _compiled(source: str, names: frozenset):
-    chosen = [node for node in _function_nodes(source) if node.name in names]
-    return compile(
-        ast.Module(body=chosen, type_ignores=[]), "<helpers>", "exec",
-        flags=_future.annotations.compiler_flag,
-    )
+def _compiled(source: str, names: frozenset) -> list:
+    """The code of the functions chosen, in order. Named after the file they
+    come from, at its lines: a failure points at them, and the coverage
+    counts them."""
+    compiled = []
+    for node in _function_nodes(source):
+        if node.name not in names:
+            continue
+        first, _, path = next(
+            (part for part in _files_in(source) if part[0] <= node.lineno <= part[1]), (1, 0, "<helpers>"))
+        if first > 1:
+            node = ast.increment_lineno(copy.deepcopy(node), 1 - first)
+        compiled.append(compile(
+            ast.Module(body=[node], type_ignores=[]), path, "exec", flags=_future.annotations.compiler_flag))
+    return compiled
 
 
 def functions(source, names, namespace=None) -> dict:
@@ -713,5 +742,6 @@ def functions(source, names, namespace=None) -> dict:
     if isinstance(source, Path):
         source = source.read_text(encoding="utf-8")
     namespace = {"json": json, **(namespace or {})}
-    exec(_compiled(source, frozenset(names)), namespace)
+    for code in _compiled(source, frozenset(names)):
+        exec(code, namespace)
     return namespace

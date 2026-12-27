@@ -189,6 +189,7 @@ class OnOffMixin:
         self._is_on = True
         if "brightness" in kwargs:
             self._brightness = max(1, min(255, kwargs["brightness"]))
+            asked = self._asked_brightness()
         if "rgb_color" in kwargs:
             self._rgb_color = tuple(kwargs["rgb_color"])
         if self.hass is not None:
@@ -204,9 +205,16 @@ class OnOffMixin:
         waking = getattr(self, "_studio_standby", False)
         if waking:
             self._studio_waking = True
+
+        def turn_on():
+            if "brightness" in kwargs and self._brightness_asked is not asked:
+                # Another was asked or restored while this one waited.
+                kwargs["brightness"] = self._brightness
+            return self._internal_turn_on(_was_on=was_on, **kwargs)
+
         try:
             await self._execute_hardware_op(
-                lambda: self._internal_turn_on(_was_on=was_on, **kwargs),
+                turn_on,
                 "turn_on",
                 coalesce="brightness" if brightness_only else None,
             )

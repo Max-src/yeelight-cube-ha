@@ -1,8 +1,6 @@
-import { resolvePreviewAppearance } from "../custom_components/yeelight_cube/www/preview-appearance.js";
+import { cardClass, cardModule, cardOn, stubGlobals } from "./card-classes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { endDraw } from "../custom_components/yeelight_cube/www/draw_card_events.js";
 import { GradientPreviewStore } from "../custom_components/yeelight_cube/www/gradient-preview-store.js";
 import { STREAM_RETRY_MS } from "../custom_components/yeelight_cube/www/stream-frames.js";
 import {
@@ -13,14 +11,13 @@ import {
 import { CollectionState } from "../custom_components/yeelight_cube/www/collection-state.js";
 import { createPendingMap } from "../custom_components/yeelight_cube/www/pending-value.js";
 import { CollectionStore } from "../custom_components/yeelight_cube/www/user-collections.js";
-import { YeelightCardMixin } from "../custom_components/yeelight_cube/www/card-base.js";
-import { normalizeCardOptions } from "../custom_components/yeelight_cube/www/card-config.js";
-
-// Fake cards built from object literals get the shared card-base helpers.
-const CardBase = YeelightCardMixin(class { connectedCallback() {} });
-const asCard = (fake) => Object.setPrototypeOf(fake, CardBase.prototype);
 import { AngleCommandController } from "../custom_components/yeelight_cube/www/angle-wheel-utils.js";
-import { notifyUnreported } from "../custom_components/yeelight_cube/www/notify-utils.js";
+
+const ColorsCard = await cardClass("color-list-editor-card");
+const DrawCard = await cardClass("draw-card");
+const LampPreviewCard = await cardClass("lamp-preview-card");
+const PaletteCard = await cardClass("palette-card");
+const { StorageUtils } = await cardModule("draw_card_storage");
 
 test("angle commands coalesce unsent values and preserve target snapshots", async () => {
   const calls = [],
@@ -110,7 +107,7 @@ test("Palette rename completion never mutates an HA item at a stale index", asyn
     { name: "A", colors: [[1, 2, 3]] },
     { name: "B", colors: [[4, 5, 6]] },
   ];
-  const card = {
+  const card = cardOn(PaletteCard, {
     config: { palette_sensor: "sensor.palette" },
     _hass: {
       states: { "sensor.palette": { attributes: { palettes_v2: palettes } } },
@@ -121,11 +118,8 @@ test("Palette rename completion never mutates an HA item at a stale index", asyn
     },
     _store: new CollectionStore("palettes"),
     _notifyUnreported() {},
-    _paletteItems: cardMethod("yeelight-cube-palette-card", "_paletteItems"),
-    _mutatePalettes: cardMethod("yeelight-cube-palette-card", "_mutatePalettes"),
-  };
-  const rename = cardMethod("yeelight-cube-palette-card", "_renamePalette");
-  const result = rename.call(card, 0, "Renamed A");
+  });
+  const result = card._renamePalette(0, "Renamed A");
   await Promise.resolve();
   palettes.reverse();
   finish();
@@ -142,51 +136,47 @@ test("Palette rename completion never mutates an HA item at a stale index", asyn
 
 test("color-save failures roll back only their own pending edit", async (context) => {
   context.mock.method(console, "error", () => {});
-  const pending = createPendingMap();
-  const commit = cardMethod(
-    "yeelight-cube-color-list-editor-card",
-    "_commitColors",
-    { PENDING_COLORS: pending, CardCommandController, notifyUnreported },
-  );
   let fail;
   const notices = [];
-  const card = {
+  const lamp = [[7, 7, 7]];
+  const card = cardOn(ColorsCard, {
+    config: { entity: "light.a" },
     _hass: {
+      states: { "light.a": { state: "on", attributes: { text_colors: lamp } } },
       callService: () =>
         new Promise((resolve, reject) => {
           fail = reject;
         }),
     },
     _commands: new CardCommandController(),
-    render() {},
+    requestUpdate() {},
     dispatchEvent(event) {
       notices.push(event);
     },
-  };
+  });
   const older = [[1, 2, 3]];
   const newer = [[4, 5, 6]];
-  pending.set("light.a", older);
-  const first = commit.call(card, "light.a", older, { entity: "light.a" });
-  await Promise.resolve();
-  pending.set("light.a", newer);
-  fail(Error("offline"));
+  const sent = () => new Promise((resolve) => setImmediate(resolve)); // from the queue
+  const first = card.saveColors(older);
+  await sent();
+  const failFirst = fail;
+  const second = card.saveColors(newer);
+  failFirst(Error("offline"));
   assert.equal(await first, false);
-  assert.equal(pending.value("light.a"), newer);
+  assert.deepEqual(card._getCurrentColors(), newer);
   assert.equal(notices.length, 0);
-  const second = commit.call(card, "light.a", newer, { entity: "light.a" });
-  await Promise.resolve();
+  await sent();
   fail(Error("offline again"));
   assert.equal(await second, false);
-  assert.equal(pending.value("light.a"), null);
+  assert.deepEqual(card._getCurrentColors(), lamp);
   assert.equal(notices[0].detail.message, "offline again");
   // A failed service call (Home Assistant's own error, a plain object): its
   // toast was shown already, no second one.
-  pending.set("light.a", newer);
-  const third = commit.call(card, "light.a", newer, { entity: "light.a" });
-  await Promise.resolve();
+  const third = card.saveColors(newer);
+  await sent();
   fail({ code: "home_assistant_error", message: "Lamp offline" });
   assert.equal(await third, false);
-  assert.equal(pending.value("light.a"), null);
+  assert.deepEqual(card._getCurrentColors(), lamp);
   assert.equal(notices.length, 1);
 });
 
@@ -315,40 +305,8 @@ test("Gradient tries a failed subscription again, never an unknown command", asy
   remove();
 });
 
-import { lampActionConfig } from "../custom_components/yeelight_cube/www/mode-controls-controller.js";
-import { previewOnly } from "../custom_components/yeelight_cube/www/offline-preview-state.js";
-
-function cardMethod(file, name, scope = {}, setter = false) {
-  const source = readFileSync(
-    new URL(
-      `../custom_components/yeelight_cube/www/${file}.js`,
-      import.meta.url,
-    ),
-    "utf8",
-  );
-  const match = source.match(
-    new RegExp(
-      `  ${setter ? "set " : "(async )?"}${name}\\(([^)]*)\\) \\{([\\s\\S]*?)\\n  \\}`,
-    ),
-  );
-  assert.ok(match, `${file}.${name} exists`);
-  const object = new Function(...Object.keys(scope), `return ({${match[0]}})`)(
-    ...Object.values(scope),
-  );
-  return setter
-    ? Object.getOwnPropertyDescriptor(object, name).set
-    : object[name];
-}
-
-test("Draw shows only its pending edit and accepts unrelated HA updates", () => {
-  const frames = [];
-  // The card's hooks behind the shared setter (card-base set hass).
-  const hooks = {
-    _hassReceived: cardMethod("yeelight-cube-draw-card", "_hassReceived"),
-    _hassUpdated: cardMethod("yeelight-cube-draw-card", "_hassUpdated", {
-      requestAnimationFrame: (callback) => frames.push(callback),
-    }),
-  };
+test("Draw shows only its pending edit and accepts unrelated HA updates", (context) => {
+  stubGlobals(context, { requestAnimationFrame: () => 1 });
   const original = [{ name: "A" }, { name: "B" }];
   const pending = original.toReversed();
   const makeHass = (arts, state) => ({
@@ -360,16 +318,13 @@ test("Draw shows only its pending edit and accepts unrelated HA updates", () => 
     },
   });
   const renders = [];
-  const card = asCard({
+  const card = cardOn(DrawCard, {
     config: { pixelart_sensor: "sensor.art", palette_sensor: "sensor.palette" },
     entity: "light.a",
     _pixelArtStore: new CollectionStore("pixel_arts"),
     _schedulePixelArtRender: () => renders.push("pixel arts"),
     _loadBuiltinPixelArts: () => {}, // the official ones: not this test's
-    _pixelArts: cardMethod("yeelight-cube-draw-card", "_pixelArts"),
-    _hassInputs: cardMethod("yeelight-cube-draw-card", "_hassInputs", { previewOnly }),
-    _lampColorsKey: () => "",
-    ...hooks,
+    requestUpdate() {},
   });
   const set = (hass) => {
     card.hass = hass;
@@ -391,13 +346,10 @@ test("Draw shows only its pending edit and accepts unrelated HA updates", () => 
   assert.ok(renders.length >= 2);
 });
 
-test("lamp adjustment timers and stale failures cannot cross configuration contexts", async () => {
+test("lamp adjustment timers and stale failures cannot cross configuration contexts", async (context) => {
   const timers = new Map();
   let serial = 0;
-  const scope = {
-    resolvePreviewAppearance,
-    lampActionConfig,
-    normalizeCardOptions,
+  stubGlobals(context, {
     setTimeout(callback) {
       timers.set(++serial, callback);
       return serial;
@@ -405,28 +357,13 @@ test("lamp adjustment timers and stale failures cannot cross configuration conte
     clearTimeout(timer) {
       timers.delete(timer);
     },
-    EFFECT_NAMES: ["contrast"],
-    EFFECT_ATTR_MAP: { contrast: "preview_contrast" },
-    EFFECT_DEFAULTS: { contrast: 100 },
-  };
-  const change = cardMethod(
-    "lamp-preview-adjustments",
-    "handleEffectChange",
-    scope,
-  );
-  const configure = cardMethod(
-    "yeelight-cube-lamp-preview-card",
-    "setConfig",
-    scope,
-  );
+  });
   const calls = [];
   let reject;
   let refreshes = 0;
-  const card = asCard({
+  const card = cardOn(LampPreviewCard, {
     shadowRoot: {},
     _pendingEffects: createPendingMap(),
-    _effectValue: cardMethod("lamp-preview-adjustments", "_effectValue", scope),
-    _sentEffects: cardMethod("lamp-preview-adjustments", "_sentEffects", scope),
     _actionCommands: { reset() {} },
     _commands: new CardCommandController(),
     _actions: { configure() {} },
@@ -446,19 +383,19 @@ test("lamp adjustment timers and stale failures cannot cross configuration conte
     },
     requestUpdate() {},
   });
-  configure.call(card, { entity: "light.a" });
-  await change.call(card, "contrast", { target: { value: "75" } });
+  card.setConfig({ entity: "light.a" });
+  await card.handleEffectChange("contrast", { target: { value: "75" } });
   const obsolete = timers.get(card._effectDebounceTimer);
-  configure.call(card, { entity: "light.b" });
+  card.setConfig({ entity: "light.b" });
   assert.equal(timers.size, 0);
   await obsolete();
   assert.equal(calls.length, 0);
   assert.equal(card._pendingEffects.size, 0);
-  await change.call(card, "contrast", { target: { value: "80" } });
+  await card.handleEffectChange("contrast", { target: { value: "80" } });
   const running = timers.get(card._effectDebounceTimer)();
   await new Promise((resolve) => setImmediate(resolve)); // sent from the queue
   assert.equal(calls[0][2].entity_id, "light.b");
-  configure.call(card, { entity: "light.a" });
+  card.setConfig({ entity: "light.a" });
   card._pendingEffects.hold("contrast", 90);
   reject(Error("offline"));
   await running;
@@ -466,25 +403,19 @@ test("lamp adjustment timers and stale failures cannot cross configuration conte
   assert.equal(refreshes, 3);
 });
 
-test("a failed adjustment request puts back every slider waiting on it", async () => {
+test("a failed adjustment request puts back every slider waiting on it", async (context) => {
   const timers = [];
-  const scope = {
+  stubGlobals(context, {
     setTimeout(callback) {
       timers.push(callback);
       return timers.length;
     },
     clearTimeout() {},
-    EFFECT_NAMES: ["tint_hue", "tint_strength", "contrast"],
-    EFFECT_ATTR_MAP: { tint_hue: "preview_tint_hue", tint_strength: "preview_tint_strength", contrast: "preview_contrast" },
-    EFFECT_DEFAULTS: { tint_hue: 0, tint_strength: 0, contrast: 100 },
-  };
-  const change = cardMethod("lamp-preview-adjustments", "handleEffectChange", scope);
+  });
   let refreshes = 0;
-  const card = asCard({
+  const card = cardOn(LampPreviewCard, {
     config: { entity: "light.a" },
     _pendingEffects: createPendingMap(),
-    _effectValue: cardMethod("lamp-preview-adjustments", "_effectValue", scope),
-    _sentEffects: cardMethod("lamp-preview-adjustments", "_sentEffects", scope),
     _commands: {
       async call() {
         // A slider moved while the request is out keeps its own value.
@@ -499,7 +430,7 @@ test("a failed adjustment request puts back every slider waiting on it", async (
     requestUpdate() {},
   });
   // Tint Hue moved: Tint Strength is set to 50 with it.
-  await change.call(card, "tint_hue", { target: { value: "120" } });
+  await card.handleEffectChange("tint_hue", { target: { value: "120" } });
   assert.equal(card._pendingEffects.value("tint_strength"), 50);
   card._pendingEffects.hold("contrast", 90);
   const original = console.error;
@@ -669,13 +600,12 @@ test("a sensor refreshed after a saved change fails quietly", async (context) =>
 
 test("a refused lamp-preview reset drops the defaults it showed", async (context) => {
   context.mock.method(console, "error", () => {});
-  const sendReset = cardMethod("lamp-preview-adjustments", "_sendReset");
   let fail;
   let refreshed = 0;
   const pending = createPendingMap();
   pending.hold("contrast", 100);
   pending.hold("saturation", 100);
-  const card = asCard({
+  const card = cardOn(LampPreviewCard, {
     config: { entity: "light.a" },
     _effectContext: 1,
     _pendingEffects: pending,
@@ -690,8 +620,7 @@ test("a refused lamp-preview reset drops the defaults it showed", async (context
       refreshed++;
     },
   });
-  const result = sendReset.call(
-    card,
+  const result = card._sendReset(
     { contrast: 100, saturation: 100 },
     { contrast: 100, saturation: 100 },
   );
@@ -774,24 +703,13 @@ test("an unanswered call stops holding the queue after the timeout", async (cont
   assert.equal(commands.busy, false);
 });
 
-test("Draw left mid-stroke: the stroke ends, its repaint and the drawing are not lost", () => {
-  const source = readFileSync(
-    new URL("../custom_components/yeelight_cube/www/yeelight-cube-draw-card.js", import.meta.url),
-    "utf8",
-  );
-  const match = source.match(/  disconnectedCallback\(\) \{[\s\S]*?\n  \}/);
-  assert.ok(match, "disconnectedCallback exists");
+test("Draw left mid-stroke: the stroke ends, its repaint and the drawing are not lost", (context) => {
   const flushed = [],
     cancelled = [];
-  const object = new Function(
-    "StorageUtils",
-    "cancelAnimationFrame",
-    "endDraw",
-    `return ({${match[0]}})`,
-  )({ flushMatrix: () => flushed.push(1) }, (id) => cancelled.push(id), endDraw);
-  Object.setPrototypeOf(object, { disconnectedCallback() {} });
+  stubGlobals(context, { cancelAnimationFrame: (id) => cancelled.push(id) });
+  context.mock.method(StorageUtils, "flushMatrix", () => flushed.push(1));
   let updates = 0;
-  const card = Object.assign(Object.create(object), {
+  const card = cardOn(DrawCard, {
     _pixelArtStore: { reset() {} },
     _commands: new CardCommandController(),
     _pendingDrawUpdate: 7,
@@ -799,7 +717,7 @@ test("Draw left mid-stroke: the stroke ends, its repaint and the drawing are not
     isDrawing: true,
     requestUpdate: () => updates++,
   });
-  const context = card._commands.context;
+  const commandContext = card._commands.context;
   card.disconnectedCallback();
   assert.deepEqual(cancelled, [7]);
   assert.equal(card._pendingDrawUpdate, null);
@@ -807,5 +725,5 @@ test("Draw left mid-stroke: the stroke ends, its repaint and the drawing are not
   assert.equal(card._drawingActive, false);
   assert.equal(card.isDrawing, false);
   assert.deepEqual(flushed, [1]);
-  assert.equal(card._commands.context, context + 1);
+  assert.equal(card._commands.context, commandContext + 1);
 });

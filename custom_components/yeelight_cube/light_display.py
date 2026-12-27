@@ -26,6 +26,7 @@ from .lamp_protocol import (
     is_connection_error,
 )
 from .lamp_power import NO_LIMIT_W, estimated_power
+from .layout import drawable_text
 from .light_color import hardware_brightness_for
 from .stream_routes import LITE_LAN_GAP
 
@@ -149,11 +150,7 @@ class DisplayMixin:
         if not isinstance(text_chars, str):
             _LOGGER.error("set_custom_text received non-string character: %s", text_chars)
             return
-        # Prevent empty text -- the lamp misbehaves when given
-        # an empty string.  Use a single space instead (renders as blank).
-        if text_chars == "":
-            text_chars = " "
-        self._custom_text = text_chars
+        self._custom_text = drawable_text(text_chars)
         
         # Notify text input entity of the change (only if it's been added to hass)
         self._notify("text_input")

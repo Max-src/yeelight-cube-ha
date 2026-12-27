@@ -78,6 +78,9 @@ class SettingsMixin:
         self._device_orientation = "left" if orientation == ORIENTATION_FLIPPED else "right"
         self._notify("device_orientation")
         self._notify_camera_preview()
+        # Published before the redraw: the action does not wait for it.
+        if self.hass is not None:
+            self.async_schedule_update_ha_state()
         await self.async_apply_display_mode(update_type='text_change')
         if self.hass is not None:
             self.async_schedule_update_ha_state()
@@ -140,14 +143,17 @@ class SettingsMixin:
         # The profile the lamp is about to run, published with it: previews
         # never show the new orientation on the old profile.
         self._expect_lamp_rotation(orientation)
+        self._notify("device_orientation")
         self._notify_camera_preview()
+        # Published before the redraw: the action does not wait for it.
+        if self.hass is not None:
+            self.async_schedule_update_ha_state()
         # Everything but the clock follows at once (a native effect is
         # compensated for the profile the lamp runs now). The clock stays as
         # it is until the lamp's own direction is set (_follow_lamp_rotation):
         # re-activating it briefly drops it.
         if self._mode != MODE_CLOCK:
             await self.async_apply_display_mode(update_type='text_change')
-        self._notify("device_orientation")
         if self.hass is not None:
             self.async_schedule_update_ha_state()
         # Over Matter, the lamp's own direction setting turns its own content

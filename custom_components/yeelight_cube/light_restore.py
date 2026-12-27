@@ -258,9 +258,10 @@ NOT_RESTORED = frozenset({
     "matrix_own_versions", "matrix_modules", "matrix_module_list", "matrix_lamp_canvas",
     "matrix_columns", "native_effect_catalog_key", "connection", "matter",
     "matrix_colors",
-    # Worked out from the text (light_actions_display.text_scrolls), and
-    # whether it scrolls now (the scroll timer).
+    # Worked out from the text and the lamp (light_actions_display.text_scrolls,
+    # light_render.text_columns), and whether it scrolls now (the scroll timer).
     "text_scrolls",
+    "text_columns",
     "text_scrolling",
     # Kept elsewhere.
     "favourites", "rotation_intervals", "effect_rotation", "mount_profile",
@@ -553,6 +554,7 @@ class StateRestoreMixin:
         helper entities too; it is re-rendered afterwards."""
         for attr, value in snapshot.items():
             setattr(self, attr, copy.deepcopy(value))
+        self._asked_brightness()
         # Migration: pre-4-way states saved only _orientation. If the device
         # orientation wasn't restored but the legacy flip is on, treat it as
         # "left" (the flipped equivalent) so the new select stays consistent.

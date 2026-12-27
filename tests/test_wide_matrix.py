@@ -363,6 +363,23 @@ class AttributesTests(unittest.TestCase):
         self.assertEqual(40, attrs["matrix_columns"])
         self.assertEqual(200, len(attrs["matrix_colors"]))
 
+    def test_the_columns_a_text_has(self):
+        # Its Matrix modules only (panels and spots left out), or every
+        # column of a lamp without them: what the cards measure a text with.
+        for profile, columns in (
+            (PROFILES.CUBE_LITE_PROFILE, 20), (matrix("2,2,2,3,1"), 15), (matrix("2,2,2,2,2,2,2,2"), 40),
+        ):
+            light = light_on(profile, _mode="Solid Color", _custom_text="HI")
+            light._base_matrix_colors = None
+            with self.subTest(columns=columns):
+                self.assertEqual(columns, light.extra_state_attributes["text_columns"])
+                # The widest text that stays still, and one column more.
+                width = sum(light._char_advance(letter) for letter in "HI") - 1
+                light.text_columns = lambda: width
+                self.assertFalse(light.text_scrolls())
+                light.text_columns = lambda: width - 1
+                self.assertTrue(light.text_scrolls())
+
     def test_the_matter_snapshot_has_the_module_list_now(self):
         light = light_on(matrix("2,2,3,1,2"))
         summary = light._matrix_published_summary({"node_id": 7, "topology": [2, 1, 3, 0, 0, 0, 0, 0]})

@@ -144,7 +144,8 @@ export const TextSettingsMixin = (Base) => class extends Base {
   /**
    * Whether the lamp's text is wider than the lamp (it scrolls): the lamp's
    * text_scrolls; a text being typed, from the lamp's font (the Font
-   * Characters sensor); null without them.
+   * Characters sensor) and the columns it gives a text (text_columns); null
+   * without them.
    */
   _textScrolls(attrs) {
     const text = this._textShown?.(attrs) ?? attrs.custom_text ?? "";
@@ -156,8 +157,7 @@ export const TextSettingsMixin = (Base) => class extends Base {
     const fonts = this._fontData?.();
     const font = fonts?.maps?.[attrs.font] || fonts?.maps?.basic;
     if (!font) return null;
-    const width = Math.max(20, Number(attrs.matrix_columns) || 0);
-    return textWidth(text, font, fonts.metrics?.[attrs.font]) > width;
+    return textWidth(text, font, fonts.metrics?.[attrs.font]) > (Number(attrs.text_columns) || 20);
   }
 
   /** One setting's row: its choice group, dimmed while it does not apply

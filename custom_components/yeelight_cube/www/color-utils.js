@@ -1,4 +1,11 @@
-// Color conversions shared by the cards.
+// Colors shared by the cards: conversions, and how many a text takes.
+
+/** The most text colors the Text and Colors cards let you add. A longer list
+ * (a palette, set_text_colors: up to 100) shows and is edited whole. */
+export const MAX_TEXT_COLORS = 16;
+
+/** Why "add a color" is off, once there are that many. */
+export const MAX_TEXT_COLORS_HINT = `At most ${MAX_TEXT_COLORS} colors`;
 
 /** `value` rounded (halves up, JS Math.round) and limited to 0-255. */
 export const clampByte = (value) => Math.max(0, Math.min(255, Math.round(value)));

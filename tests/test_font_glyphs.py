@@ -7,6 +7,7 @@ from tests.test_text_modes import LAYOUT
 
 FONT_MAPS = LAYOUT["FONT_MAPS"]
 char_advance = LAYOUT["char_advance"]
+glyph_for = LAYOUT["glyph_for"]
 
 
 def _columns(glyph):
@@ -55,6 +56,40 @@ class CharactersNeverTouch(unittest.TestCase):
                 if other != letter and other.lower() != letter.lower():
                     with self.subTest(font=font, letter=letter):
                         self.assertIn((font, other + letter), KNOWN_LOOKALIKES)
+
+
+class AccentedLetters(unittest.TestCase):
+    SMALL = "àáâãäåèéêëìíîïñòóôõöùúûüýÿ"
+
+    def test_every_accented_letter_and_sign_is_drawn(self):
+        for font, glyphs in FONT_MAPS.items():
+            for letter in self.SMALL + self.SMALL.upper() + "çÇøØæœÆŒß°€£¿¡’‘“”„–—łŁđĐıčęşž":
+                with self.subTest(font=font, letter=letter):
+                    glyph = glyph_for(glyphs, letter)
+                    self.assertTrue(glyph)
+                    self.assertTrue(all(0 <= at < 100 for at in glyph))
+            self.assertIsNone(glyph_for(glyphs, "☃"))
+            self.assertIsNone(glyph_for(glyphs, "≠"))  # not an "="
+
+    def test_capitals_fat_and_wide_are_plain(self):
+        for font, glyphs in FONT_MAPS.items():
+            self.assertEqual(glyph_for(glyphs, "É"), glyphs["E"], font)
+        for font in ("fat", "wide"):
+            self.assertEqual(glyph_for(FONT_MAPS[font], "é"), FONT_MAPS[font]["e"], font)
+
+    def test_an_accented_letter_looks_like_no_other_character(self):
+        for font in set(FONT_MAPS) - {"fat", "wide"}:
+            glyphs = FONT_MAPS[font]
+            shapes = {letter: tuple(sorted(glyphs[letter])) for letter in [*map(chr, range(33, 127)), *self.SMALL]}
+            for letter in self.SMALL:
+                same = [other for other, shape in shapes.items() if shape == shapes[letter] and other != letter]
+                with self.subTest(font=font, letter=letter):
+                    # The ring and the circumflex are one mark.
+                    self.assertIn(same, ([], ["å"], ["â"]))
+
+    def test_a_text_to_display_keeps_its_accents_together(self):
+        self.assertEqual(LAYOUT["drawable_text"]("Noe\u0308l"), "No\u00ebl")
+        self.assertEqual(LAYOUT["drawable_text"](""), " ")
 
 
 # Pairs left as they are (review of 5 Dec 2026): 0/O in the 3-column fonts

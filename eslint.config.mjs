@@ -12,6 +12,7 @@ export default [
       "custom_components/yeelight_cube/www/lib/**",
       "custom_components/yeelight_cube/www/sortable.min.js",
       ".claude/**",
+      ".venv/**",
       "node_modules/**",
       "archive/**",
       "dev-cards/**",

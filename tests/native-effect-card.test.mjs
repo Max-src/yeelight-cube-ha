@@ -1,77 +1,36 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  followPreviewState,
-  previewOnly,
-  previewAttributes,
-} from "../custom_components/yeelight_cube/www/offline-preview-state.js";
+import { cardClass, cardModule, cardOn, markup } from "./card-classes.mjs";
+import { previewAttributes } from "../custom_components/yeelight_cube/www/offline-preview-state.js";
 import {
   ColorModeController,
   NATIVE_CARD_COLORS,
 } from "../custom_components/yeelight_cube/www/color-mode-controller.js";
-import { resolvePreviewAppearance } from "../custom_components/yeelight_cube/www/preview-appearance.js";
-import { normalizeCardOptions } from "../custom_components/yeelight_cube/www/card-config.js";
 import { CARD_NAMES } from "../custom_components/yeelight_cube/www/card-list.js";
 import {
   CardCommandController,
   SUPERSEDED,
 } from "../custom_components/yeelight_cube/www/card-command-controller.js";
 import { requestedPage } from "../custom_components/yeelight_cube/www/pagination-utils.js";
-import { modeActionOptions } from "../custom_components/yeelight_cube/www/action-button-utils.js";
-import {
-  ModeControlsController,
-  actionButtonOrder,
-  ACTION_BUTTON_KEYS,
-  ACTION_BUTTON_LABELS,
-  ROTATION_INTERVAL_UNITS,
-  rotationIntervalRows,
-  intervalPartsSeconds,
-  nextIntervalUnit,
-  formatRotationInterval,
-} from "../custom_components/yeelight_cube/www/mode-controls-controller.js";
+import { ModeControlsController } from "../custom_components/yeelight_cube/www/mode-controls-controller.js";
 import { readFileSync } from "node:fs";
-import { YeelightCardMixin } from "../custom_components/yeelight_cube/www/card-base.js";
-import { activateOnKey } from "../custom_components/yeelight_cube/www/keyboard-access.js";
-import { everyAvailable, withTargetEntities } from "../custom_components/yeelight_cube/www/service-call-utils.js";
-import {
-  nativeEffectCatalog,
-  withNativeEffectCatalog,
-} from "../custom_components/yeelight_cube/www/native-effect-catalog.js";
-
-// Fake cards built from object literals get the shared card-base helpers
-// (_targets, _inputsChanged, ...) like the real card.
-const CardBase = YeelightCardMixin(class { connectedCallback() {} });
-const asCard = (fake) => Object.setPrototypeOf(fake, CardBase.prototype);
 import {
   nativeEffectItems,
-  isEffectName,
   nativePreviewCatalogue,
   nativeEffectDirection,
   nativeEffectFrame,
   nativeEffectAction,
-  nativeEffectPreviewConfig,
   nextRotationEffect,
   rotationIntervalMs,
 } from "../custom_components/yeelight_cube/www/native-effect-card-utils.js";
 import {
   renderNativeEffect,
-  effectOffersColorMode,
   effectSupportsColorOverride,
 } from "../custom_components/yeelight_cube/www/native-effect-preview.js";
 import { effectDisplayFrame } from "../custom_components/yeelight_cube/www/lamp-renderers.js";
-import { NATIVE_COLOR_MODES } from "../custom_components/yeelight_cube/www/clock-preview-utils.js";
-import {
-  clockPresetLibrary,
-  clockColorModeOptions,
-  clockPresetsByKind,
-} from "../custom_components/yeelight_cube/www/clock-preset-utils.js";
 import { flipMatrixVertical } from "../custom_components/yeelight_cube/www/clock-preview-utils.js";
-import {
-  getTargetEntities,
-} from "../custom_components/yeelight_cube/www/service-call-utils.js";
-import {
-  nextOrientation,
-} from "../custom_components/yeelight_cube/www/orientation-control-utils.js";
+import { getTargetEntities } from "../custom_components/yeelight_cube/www/service-call-utils.js";
+import { nextOrientation } from "../custom_components/yeelight_cube/www/orientation-control-utils.js";
 
 const rainbow = {
   name: "Rainbow",
@@ -84,7 +43,9 @@ const sourceFor = (file) =>
     new URL(`../custom_components/yeelight_cube/www/${file}`, import.meta.url),
     "utf8",
   );
-const template = (strings, ...values) => ({ strings, values });
+
+const NativeCard = await cardClass("native-effects-card");
+const NativeEditor = await cardClass("native-effects-card-editor");
 
 test("native color choices retain configured order while effects respond to the color", async () => {
   const attrs = {
@@ -93,7 +54,7 @@ test("native color choices retain configured order while effects respond to the 
       name,
     })),
   };
-  const card = {
+  const card = cardOn(NativeCard, {
     config: {
       visible_color_modes: ["white_orange", "normal", "__pick__"],
       hidden_color_modes: ["bw", "red_blue", "blue_yellow", "purple_orange"],
@@ -113,45 +74,22 @@ test("native color choices retain configured order while effects respond to the 
       return (this.__colors ||= new ColorModeController(this, NATIVE_CARD_COLORS));
     },
     requestUpdate() {},
-  };
-  card._lampColorSelection = cardMethod("_lampColorSelection", {
-    clockPresetsByKind,
-    clockPresetLibrary,
-  });
-  card._respondsToColor = cardMethod("_respondsToColor", {
-    effectOffersColorMode,
-    effectSupportsColorOverride,
-  });
-  card._effectForColor = cardMethod("_effectForColor", { nativeEffectItems });
-  card._items = cardMethod("_items", { nativeEffectItems });
-  const options = cardMethod("_colorOptions", {
-    NATIVE_COLOR_MODES,
-    clockColorModeOptions,
-    clockPresetLibrary,
-  });
-  const selected = cardMethod("_currentColorSelection", {
-    clockPresetsByKind,
-    clockPresetLibrary,
-  });
-  const apply = cardMethod("_applyColorMode", {
-    clockPresetsByKind,
-    clockPresetLibrary,
   });
   // Palette came after the list was saved: it shows, at the end.
   assert.deepEqual(
-    options.call(card).map((mode) => mode.value),
+    card._colorOptions().map((mode) => mode.value),
     ["white_orange", "normal", "__pick__", "palette"],
   );
-  await apply.call(card, "white_orange");
+  await card._applyColorMode("white_orange");
   assert.equal(card.command.data.effect, "Tide");
   attrs.native_effect_color_mode = "white_orange";
   assert.deepEqual(
     card._items().map((item) => item.name),
     ["Tide", "Rainbow"],
   );
-  assert.equal(selected.call(card), "white_orange");
+  assert.equal(card._currentColorSelection(), "white_orange");
   assert.deepEqual(
-    options.call(card).map((mode) => mode.value),
+    card._colorOptions().map((mode) => mode.value),
     ["white_orange", "normal", "__pick__", "palette"],
   );
   attrs.native_effect_color_mode = "normal";
@@ -162,7 +100,7 @@ test("native color choices retain configured order while effects respond to the 
   );
   // Palette lists only the effects that take a color, and sends no color.
   attrs.native_effect_color = null;
-  await apply.call(card, "palette");
+  await card._applyColorMode("palette");
   assert.deepEqual(card.command.data, { effect: "Starry Sky", color_mode: "palette", color: "clear" });
   attrs.native_effect_color_mode = "palette";
   assert.deepEqual(
@@ -172,46 +110,21 @@ test("native color choices retain configured order while effects respond to the 
   attrs.native_effect_color_mode = "normal";
   card._effectAvailable = () => false;
   card.command = null;
-  await apply.call(card, "white_orange");
+  await card._applyColorMode("white_orange");
   assert.equal(card.command, null);
   assert.match(card._error, /No configured effect/);
 });
 
-function cardMethod(name, dependencies = {}) {
-  // The card and its Color Modes mixin.
-  const source = [
-    "yeelight-cube-native-effects-card.js",
-    "native-effects-card-colors.js",
-  ]
-    .map(sourceFor)
-    .join("\n");
-  const match = source.match(
-    new RegExp(`  (async )?${name}\\(([^\\n]*)\\) \\{([\\s\\S]*?)\\n  \\}`),
-  );
-  assert.ok(match, name);
-  return new Function(
-    ...Object.keys(dependencies),
-    `return ${match[1] || ""}function(${match[2]}) {${match[3]}}`,
-  )(...Object.values(dependencies));
-}
-
 test("native unsaved color survives stale state echoes and unrelated updates", () => {
-  const source = sourceFor("yeelight-cube-native-effects-card.js");
-  // The card's hass hook, behind the shared setter (card-base set hass).
-  const body = source.match(/  _hassUpdated\(hass\) \{([\s\S]*?)\n  \}/)[1];
-  const hassUpdated = new Function(
-    "followPreviewState",
-    `return function(hass) {${body}}`,
-  )(followPreviewState);
   const draft = [18, 52, 86];
-  const card = asCard({
+  const card = cardOn(NativeCard, {
     config: { entity: "light.a", show_color_modes: true },
     _hass: { states: { "light.a": { state: "on", attributes: {} } } },
     _attrs() {
       return previewAttributes(this);
     },
-    _hassUpdated: hassUpdated,
     _customDraft: draft,
+    _lampSliders: new NativeCard()._lampSliders,
     _controls: { update() {} },
     requestUpdate() {},
     _state: {
@@ -236,25 +149,14 @@ test("native unsaved color survives stale state echoes and unrelated updates", (
   }
 });
 
-test("every card's slider settings are the one shared block", () => {
-  const [, params, body] = sourceFor("slider-settings-ui.js").match(
-    /export function renderLightSliderSettings\(([\s\S]*?)\) \{([\s\S]*?)\n\}/,
-  );
-  const render = new Function(
-    "sliderKeys",
-    "renderSliderSettings",
-    "GREY_OUT_UNUSED_KEY",
-    `return function(${params}) {${body}}`,
-  )(
-    () => ({}),
-    (config, keys, change, options) => options,
-    "slider_grey_out_unused",
-  );
-  const options = render({}, () => {});
-  assert.equal(options.unusedToggle.key, "slider_grey_out_unused");
-  // Value, Ends, Step Size and Thickness are shared settings, not options.
-  for (const retired of ["showValueToggle", "rawValueToggle", "icons", "thickness"])
-    assert.equal(options[retired], undefined, retired);
+test("every card's slider settings are the one shared block", async () => {
+  const { renderLightSliderSettings } = await cardModule("slider-settings-ui");
+  const shown = markup(renderLightSliderSettings({}, () => {}));
+  assert.match(shown, /Grey out unused sliders/);
+  assert.match(shown, /id="slider_grey_out_unused"/);
+  // Value, Ends, Step Size and Thickness are shared settings, once each.
+  for (const label of ["Value", "Ends", "Step Size", "Thickness"])
+    assert.equal(shown.match(new RegExp(`<label>(<span>)?${label}(</span>)?</label>`, "g"))?.length, 1, label);
   // Lamp Preview's only slider (brightness) is always used: no toggle.
   const lampEditor = sourceFor("yeelight-cube-lamp-preview-card-editor.js");
   assert.match(lampEditor, /unusedToggle: null/);
@@ -268,20 +170,7 @@ test("every card's slider settings are the one shared block", () => {
 });
 
 test("shared slider conversions agree across cards and fix the speed 20/19 mismatch", async () => {
-  const src = sourceFor("slider-values.js");
-  const grabFn = (sig) => {
-    const match = src.match(new RegExp(`function ${sig} \\{[\\s\\S]*?\\n\\}`));
-    assert.ok(match, sig);
-    return match[0];
-  };
-  const api = new Function(
-    `${grabFn("sliderPctToRaw\\(pct, min, max\\)")}
-     ${grabFn("sliderRawToPct\\(raw, min, max\\)")}
-     ${grabFn("sliderRawMode\\(gc\\)")}
-     ${grabFn("sliderRawValue\\(pct, gc\\)")}
-     ${grabFn("formatSliderValue\\(pct, gc\\)")}
-     return { sliderPctToRaw, sliderRawToPct, formatSliderValue };`,
-  )();
+  const api = await cardModule("slider-values");
   // The reported bug: speed 50 rendered as 20% on one card and 19% on another.
   // Both now derive from the same helper, so both read 20%.
   assert.equal(api.sliderRawToPct(50, 0, 255), 20);
@@ -436,7 +325,7 @@ test("every clock style has a family", async () => {
 });
 
 test("rotation retains only effects available on every target", () => {
-  const card = asCard({
+  const card = cardOn(NativeCard, {
     config: { target_entities: ["light.first", "light.second"] },
     _collections: { favourites: ["Rainbow", "Ribbon"] },
     _hass: {
@@ -453,15 +342,6 @@ test("rotation retains only effects available on every target", () => {
         },
       },
     },
-    _effectAvailable: cardMethod("_effectAvailable", {
-      everyAvailable,
-      getTargetEntities,
-      nativeEffectItems,
-      nativeEffectCatalog,
-      withNativeEffectCatalog,
-      nativePreviewCatalogue,
-      previewOnly,
-    }),
     _attrs() {
       return { native_effect_catalog: nativePreviewCatalogue };
     },
@@ -535,13 +415,8 @@ test("favourites allow direct removal without changing selection", () => {
   ]);
 });
 
-test("the shared carousel swipe steps on horizontal swipes, every card declares the gallery alike", () => {
-  // The shared swipe (carousel-utils.js imports Lit, so it is read here).
-  const carousel = sourceFor("carousel-utils.js");
-  const carouselSwipe = new Function(
-    `${carousel.match(/export (function claimHorizontalSwipe[\s\S]*?\n\})/)[1]}
-    return ${carousel.match(/export (function carouselSwipe[\s\S]*?\n\})/)[1]}`,
-  )();
+test("the shared carousel swipe steps on horizontal swipes, every card declares the gallery alike", async () => {
+  const { carouselSwipe } = await cardModule("carousel-utils");
   const calls = [];
   const listeners = {};
   const surface = {
@@ -640,111 +515,47 @@ test("native and clock sliders share their kinds' colors, icons and ranges", asy
 
 test("native editor sections follow the card and use shared conditional controls", () => {
   const source = sourceFor("yeelight-cube-native-effects-card-editor.js");
-  const body = source.match(/  render\(\) \{([\s\S]*?)\n  \}/)[1];
-  const records = {};
-  const dependencies = {
-    modeActionOptions,
-    actionButtonOrder,
-    ACTION_BUTTON_KEYS,
-    ACTION_BUTTON_LABELS,
-    html: template,
-    createToggleRow: () => "",
-    createButtonGroup: () => "",
-    getTargetEntities,
-    nativeEffectItems,
-    isEffectName,
-    nativeEffectPreviewConfig,
-    createYeelightCubeEntityPicker: (...args) => {
-      records.picker = args;
-    },
-    renderMatrixAppearanceSettings: (...args) => {
-      (records.matrices ||= []).push(args);
-    },
-    renderSettingsBox: (title, content) => {
-      (records.settings ||= []).push(title);
-      return { title, content };
-    },
-    createSliderRow: (...args) => {
-      records.interval = args;
-    },
-    renderActionButtonSettings: () => {
-      records.buttons = (records.buttons || 0) + 1;
-    },
-    renderLightSliderSettings: () => {
-      records.sliders = (records.sliders || 0) + 1;
-    },
-    renderStyleSelectorSettings: (config) => {
-      records.selector = true;
-      records.selectorConfig = config;
-    },
-    renderOrientationSettings: () => {
-      records.orientation = true;
-    },
-    renderColorModeSettings: () => "",
-    nativeEffectCatalog,
-    withNativeEffectCatalog,
-    // Color Modes & Controls render by default (show_color_modes unset).
-    renderVisibleColorModes: () => {
-      records.colorModes = true;
-      return "";
-    },
-    NATIVE_COLOR_MODES: [],
-    renderOrderableList: (options) => {
-      records.list = options;
-    },
-      ROTATION_INTERVAL_UNITS,
-    rotationIntervalRows,
-    intervalPartsSeconds,
-    nextIntervalUnit,
-    formatRotationInterval,
-    sharedRotationInterval: () => undefined,
-    saveEditorRotationInterval: () => {},
-    sliderKeys: (prefix) => prefix,
-  };
-  const sharedBody = sourceFor("mode-controls-settings.js").match(
-    /export function renderModeControlSettings\([^)]*\) \{([\s\S]*?)\n\}/,
-  )[1];
-  dependencies.renderModeControlSettings = new Function(
-    ...Object.keys(dependencies),
-    `return function(area, config, change, items = [], noun = "effect", renderAppearance = null, rotation = {}) {${sharedBody}}`,
-  )(...Object.values(dependencies));
-  const render = new Function(
-    ...Object.keys(dependencies),
-    `return function() {${body}}`,
-  )(...Object.values(dependencies));
-  const editor = {
+  // What each section and shared block was given, or holds.
+  let sections, frame, list, lists;
+  const editor = cardOn(NativeEditor, {
     _config: {
       entity: "light.legacy",
       target_entities: ["light.first", "light.second"],
       visible_effects: ["63", "Rainbow", "Rainbow", "64"],
     },
-    hass: {
+    _hass: {
       states: {
         "light.first": { attributes: { native_effect_catalog: [rainbow] } },
       },
     },
-    _section: (id) => {
-      (records.sections ||= []).push(id);
+    _section: (id, title, content) => {
+      sections[id] = markup(content);
     },
-    _toggle() {},
-    _renderAppearance() {},
-    _choices() {},
-    _change(key, value) {
-      this._config = { ...this._config, [key]: value };
-    },
-    _setTargets(value) {
-      this._config = withTargetEntities(this._config, value);
-    },
+    _renderAppearance: (area) => `[appearance ${area}]`,
     _cardFrameSettings(options) {
-      records.frame = options;
+      frame = options;
     },
     // The shared Items block (editor_ui_utils): the effect list.
     _galleryItemsSettings(options) {
-      records.list = options;
+      list = options;
+      lists++;
     },
+  });
+  const render = () => {
+    sections = {};
+    frame = list = undefined;
+    lists = 0;
+    editor.render();
   };
-  render.call(editor);
-  assert.deepEqual(records.sections, [
+  const holds = (id, ...titles) => {
+    for (const title of titles) assert.ok(sections[id].includes(title), `${id}: ${title}`);
+  };
+  const lacks = (id, ...titles) => {
+    for (const title of titles) assert.ok(!sections[id].includes(title), `${id}: no ${title}`);
+  };
+  const box = (title) => `<div class="yc-settings-box-title">${title}</div>`;
+  render();
+  assert.deepEqual(Object.keys(sections), [
     "general",
     "preview_appearance",
     "preview",
@@ -759,24 +570,25 @@ test("native editor sections follow the card and use shared conditional controls
   ]);
   // Title, lamps, background, lamp status and animated previews: the shared
   // card-frame settings.
-  assert.deepEqual(records.frame, {
+  assert.deepEqual(frame, {
     placeholder: "Native Effects",
     lamps: "multiple",
     previews: true,
   });
-  assert.deepEqual(records.list.items, ["Rainbow"]);
-  assert.equal(records.list.noun, "effect");
-  assert.equal(records.sliders, 1);
-  assert.equal(records.matrices, undefined);
+  assert.deepEqual(list.items, ["Rainbow"]);
+  assert.equal(list.noun, "effect");
+  assert.equal(lists, 1);
+  holds("preview_appearance", "[appearance shared]");
+  holds("preview", box("Preview Settings"), "[appearance lamp]");
+  holds("actions", box("Button Settings"), box("Actions & Order"));
+  holds("sliders", "Slider Style", "Grey out unused sliders");
+  holds("orientation", box("Orientation Settings"));
+  holds("colors", box("Color Mode Style"), box("Visible color modes"), box("Control buttons"));
+  holds("previews", box("Browser Settings"), "Family Filter", "Sort Toggle");
+  lacks("favourites", box("Favourite Controls"));
+  lacks("rotation", box("Rotation Settings"));
   assert.match(source, /static appearanceProfile = "native"/);
-  assert.equal(records.selector, true);
-  // The editor passes its config as is: the shared settings resolve the
-  // default layout exactly like the gallery (gallerySelectorStyle).
-  assert.equal(records.selectorConfig, editor._config);
   assert.match(sourceFor("style-selector-ui.js"), /gallerySelectorStyle\(config\)/);
-  assert.equal(records.selectorConfig.items_per_page, undefined);
-  assert.equal(records.orientation, true);
-  Object.keys(records).forEach((key) => delete records[key]);
   editor._config = {
     ...editor._config,
     show_preview: false,
@@ -789,9 +601,11 @@ test("native editor sections follow the card and use shared conditional controls
     // On by default: off only when turned off.
     show_color_modes: false,
   };
-  render.call(editor);
-  for (const key of ["matrices", "buttons", "sliders", "orientation", "list"])
-    assert.equal(records[key], undefined);
+  render();
+  assert.equal(list, undefined);
+  for (const id of ["preview", "actions", "orientation", "colors", "previews", "favourites", "rotation"])
+    lacks(id, "yc-settings-box-title");
+  lacks("sliders", "Slider Style");
   assert.doesNotMatch(source, /<details|<summary/);
   // Every editor builds on the shared editor base (collapsible sections,
   // config-changed, the lamp picker).
@@ -812,37 +626,30 @@ test("native editor sections follow the card and use shared conditional controls
     show_favourites: true,
     show_rotation: true,
   };
-  render.call(editor);
-  assert.equal(records.matrices, undefined);
+  render();
   // Favourites/rotation are simplified: no custom list, no shuffle toggle,
   // no interval slider — just the value+unit interval control.
-  assert.ok(records.settings.includes("Favourite Controls"));
-  assert.ok(records.settings.includes("Rotation Settings"));
-  assert.equal(records.interval[0], "Size");
-  assert.equal(records.list, undefined);
-  Object.keys(records).forEach((key) => delete records[key]);
+  holds("favourites", box("Favourite Controls"), "Show Previews");
+  lacks("favourites", "yc-orderable");
+  holds("rotation", box("Rotation Settings"), "Rotation interval value", "Rotation interval unit");
+  lacks("rotation", 'type="range"', "yc-orderable");
+  // Favourites without previews: their buttons' style instead of the matrix's.
+  const withPreviews = sections.favourites;
   editor._config.favourites_show_previews = false;
   editor._config.show_rotation = false;
-  render.call(editor);
-  assert.equal(records.matrices, undefined);
-  assert.equal(records.buttons, 1);
-  assert.equal(records.interval, undefined);
+  render();
+  assert.notEqual(sections.favourites, withPreviews);
+  holds("favourites", "Buttons Style");
+  lacks("rotation", box("Rotation Settings"));
   assert.doesNotMatch(source, /show_recent|show_devices/);
 });
 
-test("shared foldable sections preserve content and support keyboard toggling", () => {
-  const source = sourceFor("editor_ui_utils.js");
-  const body = source.match(
-    /export function renderEditorSection\(id, title, open, onToggle, content\) \{([\s\S]*?)\n\}/,
-  )[1];
-  const render = new Function(
-    "html",
-    "activateOnKey",
-    `return function(id, title, open, onToggle, content) {${body}}`,
-  )(template, activateOnKey);
-  const content = template`<input>`;
+test("shared foldable sections preserve content and support keyboard toggling", async () => {
+  const { renderEditorSection } = await cardModule("editor_ui_utils");
+  const { html } = await cardModule("lib/lit-all");
+  const content = html`<input>`;
   let toggles = 0;
-  const result = render(
+  const result = renderEditorSection(
     "preview",
     "Lamp Preview",
     false,
@@ -863,55 +670,28 @@ test("shared foldable sections preserve content and support keyboard toggling", 
 });
 
 test("multi-target configuration reads the first light and accepts legacy entity", () => {
-  const source = sourceFor("yeelight-cube-native-effects-card.js");
-  const body = source.match(/  setConfig\(config\) \{([\s\S]*?)\n  \}/)[1];
-  const setConfig = new Function(
-    "getTargetEntities",
-    "nativeEffectPreviewConfig",
-    "window",
-    "closeColorPicker",
-    "resolvePreviewAppearance",
-    "normalizeCardOptions",
-    `return function(config) {${body}}`,
-  )(
-    getTargetEntities,
-    nativeEffectPreviewConfig,
-    {
-      localStorage: { getItem: () => null },
-    },
-    () => {},
-    resolvePreviewAppearance,
-    normalizeCardOptions,
-  );
   const first = { attributes: { native_effect: "Rainbow" } };
   const second = { attributes: { native_effect: "Waves" } };
-  const card = asCard({
+  const card = cardOn(NativeCard, {
     _context: 0,
     _commands: new CardCommandController(),
     _stopRotation() {},
     _controls: { configure() {} },
     _hass: { states: { "light.first": first, "light.second": second } },
   });
-  setConfig.call(card, { target_entities: ["light.first", "light.second"] });
+  card.setConfig({ target_entities: ["light.first", "light.second"] });
   assert.equal(card._state, first);
-  setConfig.call(card, { entity: "light.second" });
+  card.setConfig({ entity: "light.second" });
   assert.equal(card._state, second);
   // No entity configured must NOT throw — it renders a placeholder and
   // self-heals once `hass` arrives (HA turns a throw into a permanent
   // "Configuration error" card that only clears on a full reload).
-  setConfig.call(card, { target_entities: [] });
+  card.setConfig({ target_entities: [] });
   assert.equal(card._state, undefined);
 });
 
 test("preview and gallery appearance are independent with legacy pixel fallbacks", () => {
-  const body = sourceFor("yeelight-cube-native-effects-card.js").match(
-    /  _matrixAppearance\(current\) \{([\s\S]*?)\n  \}/,
-  )[1];
-  const appearance = new Function(
-    "nativeEffectPreviewConfig",
-    `return function(current) {${body}}`,
-  )(nativeEffectPreviewConfig);
-  const card = {
+  const card = cardOn(NativeCard, {
     config: {
       pixel_style: "circle",
       pixel_gap: 0,
@@ -922,9 +702,9 @@ test("preview and gallery appearance are independent with legacy pixel fallbacks
       gallery_spacing_mode: "subtle",
       preview_size: 70,
     },
-  };
-  const current = appearance.call(card, true);
-  const gallery = appearance.call(card, false);
+  });
+  const current = card._matrixAppearance(true);
+  const gallery = card._matrixAppearance(false);
   assert.equal(current.width, 60);
   assert.equal(current.pixelStyle, "circle");
   assert.equal(current.pixelGap, 0);
@@ -934,9 +714,9 @@ test("preview and gallery appearance are independent with legacy pixel fallbacks
   assert.equal(gallery.pixelBoxShadow, true);
   assert.equal(gallery.ignoreBlackPixels, false);
   card.config.gallery_spacing_mode = "none";
-  assert.equal(appearance.call(card, false).pixelGap, 0);
+  assert.equal(card._matrixAppearance(false).pixelGap, 0);
   card.config.lamp_matrix_background = "black";
-  assert.equal(appearance.call(card, true).ignoreBlackPixels, false);
+  assert.equal(card._matrixAppearance(true).ignoreBlackPixels, false);
 });
 test("native commands send all targets through the shared service path", async () => {
   const commands = new CardCommandController();
@@ -988,20 +768,11 @@ test("native commands send all targets through the shared service path", async (
 });
 
 test("preview selection applies immediately and includes a supported speed draft", async () => {
-  const source = readFileSync(
-    new URL(
-      "../custom_components/yeelight_cube/www/yeelight-cube-native-effects-card.js",
-      import.meta.url,
-    ),
-    "utf8",
-  );
-  const selectBody = source.match(/  _select\(name\) \{([\s\S]*?)\n  \}/)[1];
-  const applyBody = source.match(
-    /  async _apply\(name = this\._effect\(\)\?\.name, managed = false\) \{([\s\S]*?)\n  \}/,
-  )[1];
   const calls = [];
-  const card = {
+  const card = cardOn(NativeCard, {
     config: {},
+    _commands: new CardCommandController(),
+    _lampSliders: new NativeCard()._lampSliders,
     _stopRotation() {},
     _speedDraft: 70,
     _collections: { favourites: [] },
@@ -1013,23 +784,14 @@ test("preview selection applies immediately and includes a supported speed draft
       calls.push({ service, data });
       return true;
     },
-  };
-  card._apply = new Function(
-    "nativeEffectAction",
-    "SUPERSEDED",
-    "speedPctToRaw",
-    "isEffectName",
-    `return async function(name, managed = false) {${applyBody}}`,
-  )(nativeEffectAction, SUPERSEDED, (value) =>
-    Math.round(1 + ((value - 1) * 254) / 99),
-  isEffectName);
-  new Function("name", selectBody).call(card, "Rainbow");
+  });
+  card._select("Rainbow");
   assert.equal(card._selected, "Rainbow");
   await new Promise((resolve) => setTimeout(resolve));
   assert.deepEqual(calls, [
     {
       service: "set_native_effect",
-      data: { effect: "Rainbow", activate: true, speed: 178 },
+      data: { effect: "Rainbow", activate: true, speed: 179 },
     },
   ]);
   assert.equal(card._speedDraft, null);
@@ -1041,14 +803,13 @@ test("preview selection applies immediately and includes a supported speed draft
   card._command = async () => SUPERSEDED;
   assert.equal(await card._apply("Ribbon"), SUPERSEDED);
   assert.equal(card._speedDraft, 45);
-  card._context = 1;
   let finish;
   card._command = () =>
     new Promise((resolve) => {
       finish = resolve;
     });
   const pending = card._apply("Ribbon");
-  card._context++;
+  card._commands.reset(); // another configuration
   card._collections = { favourites: [] };
   card._speedDraft = 30;
   finish(true);
@@ -1082,23 +843,16 @@ test("collection storage tolerates a blocked localStorage getter on reads and wr
 });
 
 test("numeric active effects cannot become the current named effect", () => {
-  const body = sourceFor("yeelight-cube-native-effects-card.js").match(
-    /  _effect\(\) \{([\s\S]*?)\n  \}/,
-  )[1];
-  const effect = new Function(
-    "nativeEffectItems",
-    `return function() {${body}}`,
-  )(nativeEffectItems);
-  const card = {
+  const card = cardOn(NativeCard, {
     _attrs: () => ({
       native_effect: "63",
       native_effect_catalog: [{ name: "63" }, rainbow],
     }),
     _items: () => [rainbow],
-  };
-  assert.equal(effect.call(card), rainbow);
+  });
+  assert.equal(card._effect(), rainbow);
   card._items = () => [];
-  assert.equal(effect.call(card), undefined);
+  assert.equal(card._effect(), undefined);
 });
 
 test("native effect pagination handles shared next/prev actions and clamps pages", () => {
@@ -1281,28 +1035,21 @@ test("a new effect or clock card starts on the Original grid, 10 items a page", 
 // frames): one painting the current render must not make the next due frame
 // skip the other tiles.
 test("a smooth tile's in-between paint never costs the other tiles their due frame", () => {
-  const source = readFileSync(
-    new URL("../custom_components/yeelight_cube/www/yeelight-cube-native-effects-card.js", import.meta.url),
-    "utf8",
-  );
-  const match = source.match(/  _animationFrame\(due\) \{([\s\S]*?)\n  \}/);
-  assert.ok(match, "_animationFrame method not found");
-  const frame = new Function("RENDER_SECONDS", `return function(due) {${match[1]}}`)(0.04);
   const paints = [];
   let seconds = 0;
-  const card = {
+  const card = cardOn(NativeCard, {
     _controls: {},
     _animation: { paused: false },
     _clock: { advance: () => seconds },
     _paint: (due) => paints.push(due),
-  };
-  frame.call(card, true);
+  });
+  card._animationFrame(true);
   seconds = 0.096; // render 2, between due frames
-  frame.call(card, false);
+  card._animationFrame(false);
   seconds = 0.1; // render 2 again, due
-  frame.call(card, true);
+  card._animationFrame(true);
   seconds = 0.104; // the same render, not due: nothing
-  frame.call(card, false);
+  card._animationFrame(false);
   assert.deepEqual(paints, [true, false, true]);
 });
 

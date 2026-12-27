@@ -875,4 +875,17 @@ export const COLOR_LIST_EDITOR_STYLES = css`
         #color-list .card-color-bar[data-color-key]:focus-visible {
           outline-offset: -3px;
         }
+        /* The control of a color whose item holds others (_colorLayer). */
+        .color-key-layer {
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+        }
+        .row-item:has(> .color-key-layer:focus-visible) {
+          overflow: visible; /* its outline, around the row */
+        }
+        /* No color picker: a swatch is not something to click. */
+        .no-picker :is(.compact-swatch, .tile-color-preview, .color-grid-swatch) {
+          cursor: inherit;
+        }
 `;

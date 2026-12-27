@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { cardClass, cardOn } from "./card-classes.mjs";
 import {
   orientationOptions,
   nextOrientation,
@@ -10,19 +10,11 @@ import {
 } from "../custom_components/yeelight_cube/www/orientation-control-utils.js";
 import { actionButtonStyleChoices } from "../custom_components/yeelight_cube/www/action-button-utils.js";
 import { CardCommandController } from "../custom_components/yeelight_cube/www/card-command-controller.js";
-import { YeelightCardMixin } from "../custom_components/yeelight_cube/www/card-base.js";
 
-const CardBase = YeelightCardMixin(class {});
+const LampPreviewCard = await cardClass("lamp-preview-card");
 
 function orientationCard(callService) {
-  const source = readFileSync(
-    new URL(
-      "../custom_components/yeelight_cube/www/yeelight-cube-lamp-preview-card.js",
-      import.meta.url,
-    ),
-    "utf8",
-  );
-  const card = {
+  return cardOn(LampPreviewCard, {
     config: { entity: "light.demo" },
     _orientationContext: 1,
     _commands: new CardCommandController(),
@@ -36,20 +28,7 @@ function orientationCard(callService) {
       callService,
     },
     _refreshOrientationControls() {},
-  };
-  Object.setPrototypeOf(card, CardBase.prototype);
-  for (const name of ["handleOrientationSelect", "handleOrientationControl"]) {
-    const method = source.match(
-      new RegExp(`  (async )?${name}\\(([^)]*)\\) \\{([\\s\\S]*?)\\n  \\}`),
-    );
-    assert.ok(method, `${name} exists`);
-    card[name] = new Function(
-      "orientationOptions",
-      "nextOrientation",
-      `return ${method[1] || ""}function(${method[2]}) {${method[3]}}`,
-    )(orientationOptions, nextOrientation);
-  }
-  return card;
+  });
 }
 
 test("rapid rotation clicks use the pending target and serialize hardware requests", async () => {

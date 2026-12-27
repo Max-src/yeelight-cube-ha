@@ -17,7 +17,32 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   it off and every preview of the card holds its first picture, for a calmer dashboard or a slow tablet. A clock still
   shows the time, and the lamp itself does not change.
 
+- **Accented letters and more signs in every font:** é, è, ê, ë, à, ç, ñ, ö, ü and the like, æ, œ, ø and ß, and
+  °, €, £, ¿ and ¡. They used to be left out ("Noël" showed "Nol", "21°" showed "21"). Only small letters show their
+  accent: capitals, and all of Fat and Wide, have no room for one and show the plain letter (É as E; Ç and Ø keep
+  their shape). Any other accented letter (č, ę, ş …) shows without its accent, and the curly quotes and long dashes
+  that phones type show as plain ones. The Text card's previews show the same.
+
+### Changed
+- **Actions no longer wait for the lamp.** `set_brightness`, `set_font`, `set_alignment`, `set_orientation`,
+  `set_device_orientation`, `set_scroll`, `set_scroll_style`, `set_button_effects` and `test_display` now answer at
+  once, like every other display action: automations run faster and a slow lamp holds nothing up. A failure is in the
+  log and in the lamp's `last_command_error`, no longer an error of the action. Only `set_matrix_modules` still waits.
+- **The Text and Colors cards let you add up to 16 colors**, the same limit on both; the add button then says why it is
+  off. A longer palette still shows and is edited whole.
+
 ### Fixed
+- **The Text card knows how much text fits the lamp.** A Cube Matrix with more or fewer than 4 modules, or with a
+  Panel or a Spot, gets its scroll options for the text that really scrolls on it.
+- **In the Grid and Mosaic galleries and the Colors card's grid, the Up and Down arrow keys go to the item above or
+  below**, not to the previous or next one.
+- **`set_matrix_modules` takes up to 8 modules**, as documented; it refused more than 6.
+- **Colors card:** a palette that can't be saved shows an error, the hint "Click to change color" no longer appears
+  when the color picker is off, and in the Rows and Grid layouts the remove button is a button of its own next to the
+  color for screen readers. It looks the same.
+- **A lamp without a name in the Yeelight app is named after its model** when it is added; it could get a blank name.
+- **The `send_fx_effect` debug action answers with the error** when the lamp refused the command or was not reached;
+  it said "ok".
 - **Column Gradient follows the text:** centred or right-aligned text shows the whole gradient (it was almost all
   the last color), and while the text scrolls each letter keeps its colors.
 - **Letter Angle Gradient no longer flickers at the panel's edges** while a text scrolls: a letter partly off the

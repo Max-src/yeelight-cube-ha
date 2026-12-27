@@ -32,7 +32,7 @@ from .const import (
     SCROLL_LOOP_GAP,
     TEXT_RENDER_MODES,
 )
-from .layout import FONT_MAPS, Layout, Module, TOTAL_COLUMNS, TOTAL_ROWS, char_advance, glyph_cells
+from .layout import FONT_MAPS, Layout, Module, TOTAL_COLUMNS, TOTAL_ROWS, char_advance, glyph_cells, glyph_for
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -225,6 +225,12 @@ class MatrixRenderMixin:
         ]
         return lanes or None
 
+    def text_columns(self) -> int:
+        """How many columns a text is laid out and scrolled on: the lamp's,
+        or a Cube Matrix's Matrix modules' (_text_lanes)."""
+        lanes = self._text_lanes()
+        return len(lanes) if lanes else self._shown_columns()
+
     def _flip_positions(self, positions, total_columns=None, total_rows=TOTAL_ROWS):
         return [self._flip_position(pos, total_columns, total_rows) for pos in positions]
 
@@ -359,8 +365,7 @@ class MatrixRenderMixin:
             effective_text = self._custom_text
             # Laid out and scrolled within the columns the lamp shows (a
             # Cube Matrix's Matrix modules: _text_lanes).
-            lanes = self._text_lanes()
-            total_columns = len(lanes) if lanes else self._shown_columns()
+            total_columns = self.text_columns()
             total_text_width = sum(self._char_advance(letter) for letter in self._custom_text) - 1
             current_offset = self.calculate_text_offset(total_text_width, total_columns)
         _LOGGER.debug(
@@ -704,11 +709,12 @@ class MatrixRenderMixin:
         if letter == PANEL_FULL_CHAR:
             return list(range(TOTAL_COLUMNS * TOTAL_ROWS))
         font_map = FONT_MAPS.get(self._font, FONT_MAPS.get("basic", {}))
-        if letter not in font_map:
+        glyph = glyph_for(font_map, letter)
+        if glyph is None:
             # A character the font has no glyph for (a space is one, empty):
             # drawn as nothing, reported once (not at every redraw).
             if (self._font, letter) not in _MISSING_GLYPHS:
                 _MISSING_GLYPHS.add((self._font, letter))
                 _LOGGER.warning("[GET_POSITIONS] No glyph for '%s' in font '%s': not drawn", letter, self._font)
             return []
-        return font_map[letter]
+        return glyph

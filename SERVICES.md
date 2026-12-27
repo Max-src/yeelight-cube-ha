@@ -252,7 +252,7 @@ While the lamp shows its **clock or a native effect**, the text is kept for when
 
 | Field | Required | Description |
 | :-- | :-- | :-- |
-| `text` | Yes | Text to display on the matrix (at most 255 characters) |
+| `text` | Yes | Text to display on the matrix (at most 255 characters). Accented small letters show their accent, capitals (and all of the Fat and Wide fonts) show the plain letter; °, €, £, ¿, ¡ and ß are drawn too. A character no font has is left out |
 | `entity_id` | Yes | Target lamp entity |
 
 ```yaml
@@ -374,7 +374,8 @@ data:
 ```
 
 The light's `text_scrolls` attribute is `true` while its text is wider than the lamp (on a Cube Matrix, its Matrix
-modules), so it scrolls when scrolling is on. Its `text_scrolling` attribute is `true` while the text is scrolling.
+modules), so it scrolls when scrolling is on. Its `text_columns` attribute is that width in columns, and its
+`text_scrolling` attribute is `true` while the text is scrolling.
 
 ---
 
@@ -1724,7 +1725,8 @@ Cube Lite's physical button.
   delivers Yeelight's commands (see
   [Optional Matter settings](docs/MATTER.md#optional-matter-settings)). The
   lamp refuses this write over the local network, so without such a server
-  the call fails with `button_effects_refused`.
+  it is not changed: the reason is logged and shown in `last_command_error`.
+  A Cube Matrix's list is set in the Yeelight app (the call is refused).
 - **Not with Buttons: Right as Remote on.** That switch keeps the list black
   and puts your list back when it is turned off: the call is refused until
   then.
@@ -1732,7 +1734,7 @@ Cube Lite's physical button.
 
 | Field | Required | Description |
 | :-- | :-- | :-- |
-| `effects` | Yes | 1–8 entries: official native effect names (the 18 listed under `set_native_effect`) or `Clock: <style>` with any clock style name. The call waits for the lamp and fails if it refuses a slot |
+| `effects` | Yes | 1–8 entries: official native effect names (the 18 listed under `set_native_effect`) or `Clock: <style>` with any clock style name. A slot the lamp refuses is logged and named on its cards (`last_command_error`), and `button_effects` stays the list it has |
 | `entity_id` | Yes | Target lamp entity |
 
 ```yaml
@@ -1894,9 +1896,9 @@ slow or unreachable lamp never holds up the others or the call.
 - A lamp **not reached** keeps the requested settings (its card shows it
   unavailable) and shows them once it is back: the integration redraws its whole
   requested state on reconnecting. This holds for every service that updates
-  the display, including `set_native_effect`. `set_brightness`,
-  `set_device_orientation`, `set_button_effects` and `set_favourites` wait
-  for the lamp and return its error.
+  the display, including `set_native_effect` and `set_brightness`. A
+  button list (`set_button_effects`) is not sent again: call it once the lamp
+  is back.
 - A lamp that **refuses** a change (the lamp answers with an error, such as
   too many commands in a short time) or fails while applying it publishes the
   reason in its `last_command_error` attribute, `{service, message, at}`:
@@ -1905,6 +1907,10 @@ slow or unreachable lamp never holds up the others or the call.
   of the lamp works (or it reconnects). The cards name it: *the last change was
   not applied (…)*. It is also in the log. A native effect the lamp refuses is
   also put back: the lamp publishes the effect it last accepted.
+- **Only `set_matrix_modules` waits** for the lamp and returns its error: what is
+  drawn next needs the new layout. So do the actions that return an answer (the
+  debug ones). To wait for the lamp in an automation, use Home Assistant's own
+  `light.turn_on` / `light.turn_off` or the lamp's controls.
 - The cards with several lamps send to all of them while at least one is
   available, show the first available lamp and name the offline ones.
 

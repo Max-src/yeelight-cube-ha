@@ -3,8 +3,10 @@
 // YeelightCubeColorListEditorCard.
 //
 // The keyboard (keyboard-access.js): in every layout, the part a click on
-// which changes a color (its swatch; a row: the row) is that color's keyboard
-// control too (data-color-key, _colorKey): Tab reaches it, Enter / Space open
+// which changes a color (its swatch) is that color's keyboard control too
+// (data-color-key, _colorKey). A row and a grid swatch hold other controls
+// (Remove, the hex code), which a button may not: there the control is a
+// layer of its own beneath them (_colorLayer). Tab reaches it, Enter / Space open
 // the color picker, the arrows go to the next or previous color and
 // Alt + arrows move it (as a drag does). The card's _onListKeyDown reads the
 // keys.
@@ -14,6 +16,7 @@ import { itemLabel } from "./keyboard-access.js";
 import { handCardsPerRow } from "./color-list-utils.js";
 
 const LAST_COLOR_HINT = "At least one color is needed";
+const PICKER_HINT = "Click to change color";
 
 export const ColorListLayoutsMixin = (Base) => class extends Base {
   _renderItems(textColors, options) {
@@ -43,6 +46,20 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
       label: itemLabel("Color", idx, this._renderedColors.length, rgbToHex(color)),
       shortcuts: this._dragKind() ? "Alt+ArrowLeft Alt+ArrowRight" : nothing,
     };
+  }
+
+  // That control filling an item that holds others too, beneath them: what a
+  // click or a drag on it does is the item's.
+  _colorLayer(idx, color) {
+    const key = this._colorKey(idx, color);
+    return html`<div
+      class="color-key-layer"
+      tabindex="0"
+      role="button"
+      data-color-key=${idx}
+      aria-label=${key.label}
+      aria-keyshortcuts=${key.shortcuts}
+    ></div>`;
   }
 
   _hexInput(idx, hex, className, style) {
@@ -95,7 +112,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
         <div
           class="compact-swatch"
           style="background: ${rgbToCss(color)};"
-          title="Click to change color"
+          title=${options.enableColorPicker ? PICKER_HINT : nothing}
           tabindex="0"
           role="button"
           data-color-key=${idx}
@@ -142,7 +159,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
           ${options.enableColorPicker
             ? html`<div
                 class="chip-color-swatch"
-                title="Click to change color"
+                title=${PICKER_HINT}
                 tabindex="0"
                 role="button"
                 data-color-key=${idx}
@@ -231,7 +248,6 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
     return textColors.map((color, idx) => {
       if (!(Array.isArray(color) && color.length === 3)) return "";
       const hex = rgbToHex(color);
-      const key = this._colorKey(idx, color);
       const contrast = this.getContrastTextColor(color);
       const shade = contrast === "#ffffff" ? "255,255,255" : "0,0,0";
       return html`<div
@@ -244,12 +260,8 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
           -20,
         )} 100%); color: ${contrast};"
         data-color-row="true"
-        tabindex="0"
-        role="button"
-        data-color-key=${idx}
-        aria-label=${key.label}
-        aria-keyshortcuts=${key.shortcuts}
       >
+        ${this._colorLayer(idx, color)}
         <div class="row-content">
           ${options.allowDragDrop
             ? html`<span class="row-drag-indicator" title="Drag to reorder"
@@ -285,7 +297,6 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
     return textColors.map((color, idx) => {
       if (!(Array.isArray(color) && color.length === 3)) return "";
       const hex = rgbToHex(color);
-      const key = this._colorKey(idx, color);
       const info = this.formatColorInfo(color, display);
       return html`<div
         class="color-grid-item"
@@ -295,12 +306,8 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
           class="color-grid-swatch"
           style="background-color: ${rgbToCss(color)};"
           title=${info}
-          tabindex="0"
-          role="button"
-          data-color-key=${idx}
-          aria-label=${key.label}
-          aria-keyshortcuts=${key.shortcuts}
         >
+          ${this._colorLayer(idx, color)}
           ${options.allowDelete
             ? this._removeButton(
                 idx,

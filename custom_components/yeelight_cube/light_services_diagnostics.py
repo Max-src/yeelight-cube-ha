@@ -187,6 +187,12 @@ def async_register_diagnostics_services(hass: HomeAssistant) -> None:
                 target.raw_fx_effect = (
                     None if sent is False else running_after(method, params, running)
                 )
+            if sent is False:
+                # Not reached, or refused: said so, and nothing is shown or
+                # kept as if the lamp had taken it.
+                error = target.connection_diagnostics()["last_connection_error"] or "the lamp did not take the command"
+                _LOGGER.warning("[RAW-SEND] %s -> %s not sent: %s", target.entity_id, method, error)
+                return {"ok": False, "error": str(error), "method": method, "params": params}
             _LOGGER.info(
                 "[RAW-SEND] %s -> %s params=%s", target.entity_id, method, params
             )
@@ -609,11 +615,15 @@ def async_register_diagnostics_services(hass: HomeAssistant) -> None:
         target_entity.note_lamp_on()
         target_entity.forget_direct_mode()
         _LOGGER.debug("[TEST] About to call async_apply_display_mode...")
-        await target_entity.async_apply_display_mode(update_type='color_change')
-        _LOGGER.debug("[TEST] Display mode applied")
-        
-        # Report final connection status
-        _LOGGER.debug("[TEST] After apply - last connection error: %s", target_entity.connection_diagnostics()["last_connection_error"])
+
+        async def _apply_one(target):
+            await target.async_apply_display_mode(update_type='color_change')
+            _LOGGER.debug(
+                "[TEST] Display mode applied - last connection error: %s",
+                target.connection_diagnostics()["last_connection_error"],
+            )
+
+        run_on_lamps("TEST_DISPLAY", [target_entity], _apply_one)
 
     hass.services.async_register(
         DOMAIN,

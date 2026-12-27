@@ -205,6 +205,8 @@ class AttributesMixin:
             "text_colors": self._text_colors,
             # Whether the text is wider than the lamp (light_actions_display).
             "text_scrolls": self.text_scrolls(),
+            # The columns a text has: the cards measure one being typed.
+            "text_columns": self.text_columns(),
             # Whether it scrolls now: the light's state keeps the scroll's
             # first frame in matrix_colors (light_display._publish_frame_now),
             # the cards show the steps from their live previews.

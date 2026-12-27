@@ -643,6 +643,7 @@ class CheckLight(ProfileLight):
 
     _DISPLAY_STATE_ATTRS = DISPLAY_STATE_ATTRS
     locals().update(RESTORE_METHODS)
+    _asked_brightness = Mock()
 
     def __init__(self, options=None):
         super().__init__(options)

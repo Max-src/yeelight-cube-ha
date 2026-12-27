@@ -21,6 +21,13 @@ const ROWS = 5;
 const glyphWidth = (glyph) =>
   glyph.length ? Math.max(...glyph.map((p) => p % 20)) + 1 : 0;
 
+/** A character's glyph; an accented letter the font has none for is drawn
+ * without its accent: layout.glyph_for. */
+export const glyphFor = (fontMap, letter) =>
+  fontMap[letter] ||
+  (/\p{L}/u.test(letter) && fontMap[letter.normalize("NFD")[0]]) ||
+  [];
+
 /** Columns the cursor advances after `letter`: layout.char_advance. */
 export function charAdvance(letter, glyph, metrics) {
   const width = glyphWidth(glyph || []);
@@ -32,7 +39,7 @@ export function charAdvance(letter, glyph, metrics) {
 /** A text's width in columns in a font, as the lamp measures it. */
 export function textWidth(text, fontMap, metrics) {
   let width = 0;
-  for (const letter of text) width += charAdvance(letter, fontMap[letter] || [], metrics);
+  for (const letter of text) width += charAdvance(letter, glyphFor(fontMap, letter), metrics);
   return Math.max(0, width - 1);
 }
 
@@ -73,7 +80,7 @@ export function fontFrame(
   let cursor = offset;
   for (const letter of text) {
     if (cursor >= width) break;
-    const glyph = fontMap[letter] || [];
+    const glyph = glyphFor(fontMap, letter);
     for (const p of glyph) {
       const row = Math.floor(p / 20);
       const col = cursor + (p % 20);

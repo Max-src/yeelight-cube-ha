@@ -109,6 +109,18 @@ module.exports = async (t) => {
     await settle();
     out.lampSays = { alignment: look("alignment").idle, scroll: look("scroll").idle };
 
+    // A text being typed: measured on the columns the lamp gives a text
+    // (text_columns: 15 on a Cube Matrix of 3 blocks, 40 on 8).
+    out.typed = {};
+    for (const columns of [undefined, 15, 20, 40]) {
+      card.hass = lamp({ custom_text: "II", text_scrolls: false, text_columns: columns });
+      card._textDraft = "I".repeat(9); // 17 columns
+      card.requestUpdate();
+      await settle();
+      out.typed[columns ?? "none"] = look("alignment").idle;
+    }
+    card._textDraft = null;
+
     // Compact: the three in one row, icons only.
     card.hass = lamp({ custom_text: "I".repeat(15) });
     card.setConfig({ ...card.config, text_controls_layout: "compact", text_controls_buttons_content_mode: "icon_text" });
@@ -168,6 +180,11 @@ module.exports = async (t) => {
   assert.equal(result.otherSpeed, null, "another interval: no speed chosen");
   assert.deepEqual(result.fitsHidden, ["alignment"], "hide what does not apply: a text that fits, the alignment alone");
   assert.deepEqual(result.earlierHidden, ["alignment"], "an earlier card's \"shown when it scrolls\": the same");
+  assert.deepEqual(
+    result.typed,
+    { none: false, 15: true, 20: false, 40: false },
+    "a text being typed scrolls on the columns the lamp gives a text",
+  );
   assert.deepEqual(result.lampSays, { alignment: true, scroll: false }, "the lamp says its text scrolls: so it does");
   assert.deepEqual(result.compact, { row: true, iconsOnly: 3 }, "compact: one row, icons only");
   assert.equal(result.allHidden, 0, "each hidden by its switch");

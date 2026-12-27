@@ -168,20 +168,8 @@ async function main() {
     "Set DOCS_HA_STORAGE_STATE for your own login, or DOCS_HA_ONBOARD=1 for a fresh disposable localhost HA",
   );
   const fontScript = `
-import ast, json
-from pathlib import Path
-tree = ast.parse(Path('custom_components/yeelight_cube/layout.py').read_text(encoding='utf-8'))
-assignments = []
-for statement in tree.body:
-    if isinstance(statement, ast.AnnAssign):
-        statement = ast.Assign(targets=[statement.target], value=statement.value)
-    if isinstance(statement, ast.Assign):
-        target = statement.targets[0]
-        name = target.value.id if isinstance(target, ast.Subscript) else getattr(target, 'id', '')
-        if name in ('FONT_MAPS', 'FONT_METRICS', '_NATIVE_FONT_OVERRIDES'):
-            assignments.append(statement)
-data = {}
-exec(compile(ast.fix_missing_locations(ast.Module(body=assignments, type_ignores=[])), '<fonts>', 'exec'), data)
+import json, runpy
+data = runpy.run_path('custom_components/yeelight_cube/layout.py')
 print(json.dumps({'font_maps': data['FONT_MAPS'], 'font_metrics': data['FONT_METRICS']}))
 `;
   const fontResult = spawnSync(

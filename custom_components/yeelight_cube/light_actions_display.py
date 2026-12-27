@@ -31,7 +31,7 @@ from .const import (
 from .effect_catalog import NATIVE_CLOCK_APPLY, NATIVE_CLOCK_EFFECT_ID
 from .color_adjustments import ADJUSTMENT_RANGES
 from .errors import invalid
-from .layout import FONT_MAPS, TOTAL_ROWS
+from .layout import FONT_MAPS, TOTAL_ROWS, drawable_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -199,8 +199,7 @@ class DisplayActionsMixin:
         if not text:
             return False
         width = sum(self._char_advance(letter) for letter in text) - 1
-        lanes = self._text_lanes()
-        return width > (len(lanes) if lanes else self._shown_columns())
+        return width > self.text_columns()
 
     def gradient_preview(self, mode: str) -> list:
         """The lamp's frame (device_profile.pixels colors) in ``mode`` from its current text, colors,
@@ -219,7 +218,7 @@ class DisplayActionsMixin:
             width = sum(self._char_advance(letter) for letter in text) - 1
             # A Cube Matrix's Matrix modules only (light_render._text_lanes).
             lanes = self._text_lanes()
-            offset = self.text_offset(width, len(lanes) if lanes else columns) if text else 0
+            offset = self.text_offset(width, self.text_columns()) if text else 0
         if text:
             frame = self._text_mode_frame(
                 mode, text, self._text_colors, self._angle, offset, width, lanes=lanes,
@@ -308,7 +307,7 @@ class DisplayActionsMixin:
         """set_custom_text: the text replaces the drawing (kept for later
         while the lamp shows its clock or an effect)."""
         _LOGGER.debug("[SET_TEXT] Setting custom text to: '%s' for entity %s", text, self.entity_id)
-        self._custom_text = text
+        self._custom_text = drawable_text(text)
         self._custom_pixels = None
         self._enter_mode(custom_draw=False)
         self._active_pixel_art_name = None

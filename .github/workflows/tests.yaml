@@ -45,14 +45,23 @@ jobs:
       # Backend: loads the integration's modules without Home Assistant; some
       # tests compare the Python and JS previews through Node.
       - name: Python tests
-        run: python -m unittest discover -s tests -p "test_*.py"
+        env:
+          PYTHON: python
+        run: node scripts/python-tests.mjs --coverage
 
-      # The config flow inside Home Assistant (tests/ha), its coverage
-      # enforced (quality scale: config-flow-test-coverage).
+      # Inside Home Assistant (tests/ha): the config flow, its coverage enforced
+      # (quality scale: config-flow-test-coverage), and the whole integration
+      # on a simulated lamp.
       - name: Home Assistant tests
         run: |
           python -m pip install -r tests/ha/requirements.txt
           bash scripts/ha-tests.sh
+
+      # Both together (quality scale: test-coverage).
+      - name: Python coverage
+        env:
+          PYTHON: python
+        run: node scripts/coverage.mjs --report
 
       # Frontend: unit tests of the card modules.
       - name: JS tests

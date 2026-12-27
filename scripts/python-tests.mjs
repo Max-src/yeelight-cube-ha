@@ -3,6 +3,9 @@
 //   node scripts/python-tests.mjs              every file (YC_QUICK as set)
 //   node scripts/python-tests.mjs text_modes   only tests/test_text_modes.py
 //                                              (any part of a file name)
+//   node scripts/python-tests.mjs --coverage   and what they cover, each
+//                                              run's data left in
+//                                              node_modules/.cache/coverage
 //
 // The same tests as `python -m unittest discover -s tests -p "test_*.py"`
 // (each file is discovered on its own, with tests/ on the path as discovery
@@ -26,7 +29,19 @@ const venv = path.join(root, ".venv", windows ? "Scripts/python.exe" : "bin/pyth
 const python = process.env.PYTHON || (fs.existsSync(venv) ? venv : windows ? "python" : "python3");
 const cores = os.availableParallelism?.() ?? os.cpus().length;
 const jobs = Number(process.env.PYTHON_JOBS) || (cores >= 8 ? 8 : 1);
-const filters = process.argv.slice(2);
+const coverage = process.argv.includes("--coverage");
+const filters = process.argv.slice(2).filter((arg) => arg !== "--coverage");
+// The data of the Home Assistant tests (scripts/ha-tests.sh) is kept there
+// too: scripts/coverage.mjs adds them up.
+const coverageData = path.join(root, "node_modules", ".cache", "coverage", ".coverage.unit");
+if (coverage) {
+  const folder = path.dirname(coverageData);
+  fs.mkdirSync(folder, { recursive: true });
+  // The last run's.
+  for (const name of fs.readdirSync(folder))
+    if (name.startsWith(path.basename(coverageData))) fs.rmSync(path.join(folder, name));
+}
+const runner = coverage ? ["-m", "coverage", "run", "--parallel-mode", "-m", "unittest"] : ["-m", "unittest"];
 
 const timesFile = path.join(root, "node_modules", ".cache", "yc-python-test-times.json");
 const readTimes = () => {
@@ -48,9 +63,13 @@ const files = fs
 const run = (pattern) =>
   new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn(python, ["-m", "unittest", "discover", "-s", "tests", "-p", pattern], {
+    const child = spawn(python, [...runner, "discover", "-s", "tests", "-p", pattern], {
       cwd: root,
-      env: { ...process.env, PYTHONIOENCODING: "utf-8" },
+      env: {
+        ...process.env,
+        PYTHONIOENCODING: "utf-8",
+        ...(coverage ? { COVERAGE_FILE: coverageData } : {}),
+      },
     });
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));

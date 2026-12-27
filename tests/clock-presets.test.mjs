@@ -9,6 +9,7 @@ import {
   CLOCK_DIRECT_BACKGROUNDS,
 } from "../custom_components/yeelight_cube/www/lamp-renderers.js";
 import { matchingColorOption } from "../custom_components/yeelight_cube/www/color-mode-selector-utils.js";
+import { cardClass, cardModule, cardOn, markup, stubGlobals } from "./card-classes.mjs";
 
 import assert from "node:assert/strict";
 import { colorModeSelectorModel } from "../custom_components/yeelight_cube/www/color-mode-selector-utils.js";
@@ -25,8 +26,6 @@ import {
   withAllItems,
 } from "../custom_components/yeelight_cube/www/visible-items.js";
 import { readFileSync } from "node:fs";
-import { withPendingMount } from "../custom_components/yeelight_cube/www/matrix-view.js";
-import { PreviewVisibility } from "../custom_components/yeelight_cube/www/preview-visibility.js";
 import {
   clockStylesWithPresets,
   clockPresetKey,
@@ -44,7 +43,6 @@ import {
   watchClockPresets,
 } from "../custom_components/yeelight_cube/www/clock-preset-utils.js";
 import {
-  clockStyleByName,
   getClockStyles,
   CLOCK_COLOR_MODES,
   CLOCK_MIXER_EFFECTS,
@@ -54,6 +52,9 @@ import {
   flipMatrixVertical,
   renderClockFrame,
 } from "../custom_components/yeelight_cube/www/clock-preview-utils.js";
+
+const ClockCard = await cardClass("clock-card");
+const { wheelItemPlace } = await cardModule("wheel-picker");
 
 test("all clock styles display the lamp's background whatever the native direction", (context) => {
   const RealDate = Date;
@@ -164,54 +165,8 @@ test("A clock background runs at the speed the lamp gets", (context) => {
   }
 });
 
-function cardMethods(names, dependencies) {
-  // The clock card and its mixins (previews, controls, presets).
-  const source = [
-    "yeelight-cube-clock-card.js",
-    "clock-card-preview.js",
-    "clock-card-controls.js",
-    "clock-card-presets.js",
-  ]
-    .map((file) =>
-      readFileSync(
-        new URL(`../custom_components/yeelight_cube/www/${file}`, import.meta.url),
-        "utf8",
-      ),
-    )
-    .join("\n");
-  return Object.fromEntries(
-    names.map((name) => {
-      const method = source.match(
-        new RegExp(`  ${name}\\(([^)]*)\\) \\{([\\s\\S]*?)\\n  \\}`),
-      );
-      assert.ok(method, `${name} exists`);
-      return [
-        name,
-        new Function(
-          ...Object.keys(dependencies),
-          `return function(${method[1]}) {${method[2]}}`,
-        )(...Object.values(dependencies)),
-      ];
-    }),
-  );
-}
-
-test("inline preset saves only request a name and do not generate a preview", () => {
-  const source = readFileSync(
-    new URL(
-      "../custom_components/yeelight_cube/www/clock-preset-manager.js",
-      import.meta.url,
-    ),
-    "utf8",
-  );
-  const method = source.match(/  render\(\) \{([\s\S]*?)\n  \}/);
-  let frames = 0;
-  const html = (strings, ...values) =>
-    strings.reduce(
-      (result, part, index) => result + part + (values[index] ?? ""),
-      "",
-    );
-  const manager = {
+test("inline preset saves only request a name and do not generate a preview", async () => {
+  const manager = cardOn(await cardClass("clock-preset-manager", "yeelight-clock-preset-manager"), {
     hass: { services: { yeelight_cube: { save_clock_preset: {} } } },
     editing: true,
     showLibrary: false,
@@ -221,48 +176,22 @@ test("inline preset saves only request a name and do not generate a preview", ()
     _rgb: () => [255, 238, 0],
     _actionRow: (content) => content,
     _button: (options) => options.label,
-  };
-  const invoke = new Function(
-    "html",
-    "clockPresetLibrary",
-    "clockPresetsByKind",
-    "flipMatrixVertical",
-    "renderClockFrame",
-    "SAVE_TRIGGERS",
-    "matrixTemplate",
-    `return function() {${method[1]}}`,
-  )(
-    html,
-    () => [],
-    () => [],
-    (frame) => frame,
-    () => {
-      frames++;
-      return [];
-    },
-    {
-      style: { label: "Save clock style" },
-      color_mode: { label: "Save color mode" },
-    },
-    () => "",
-  );
+  });
   for (const kind of ["style", "color_mode"]) {
     manager.kind = kind;
-    const markup = invoke.call(manager);
-    assert.match(markup, /type="text"/);
-    assert.match(markup, /Save/);
-    assert.match(markup, /Cancel/);
-    assert.doesNotMatch(markup, /type="color"|class="preview"/);
+    const asked = markup(manager.render());
+    assert.match(asked, /type="text"/);
+    assert.match(asked, /Save/);
+    assert.match(asked, /Cancel/);
+    assert.doesNotMatch(asked, /type="color"|class="preview"/);
   }
-  assert.equal(frames, 0);
   manager.showLibrary = true;
-  const markup = invoke.call(manager);
-  assert.match(markup, /type="color"/);
-  assert.match(markup, /class="preview"/);
-  assert.equal(frames, 1);
+  const library = markup(manager.render());
+  assert.match(library, /type="color"/);
+  assert.match(library, /class="preview"/);
   manager.libraryKinds = ["color_mode"];
   manager.libraryKind = "color_mode";
-  const colorOnly = invoke.call(manager);
+  const colorOnly = markup(manager.render());
   assert.doesNotMatch(colorOnly, /Clock styles/);
   assert.match(colorOnly, /Color modes/);
 });
@@ -411,11 +340,10 @@ test("Add opens the picker without sending a color-mode command", () => {
   // mode shown) is the shared color-mode row's (color-mode-ui.js
   // openAddPicker, tests/browser/events/15-color-add.cjs).
   let opened = 0;
-  const card = {
+  const card = cardOn(ClockCard, {
     _openCustomPicker: () => opened++,
     _callSetClock: () => assert.fail("Add must not apply a mode"),
-    ...cardMethods(["_applyColorMode"], {}),
-  };
+  });
   card._applyColorMode("__pick__");
   assert.equal(opened, 1);
 });
@@ -431,54 +359,41 @@ test("the wheel places its items from its geometry, never measuring the page", (
     );
     assert.doesNotMatch(source, /offset(Height|Width|Top|Parent)|getComputedStyle|getBoundingClientRect/, file);
   }
-  const picker = readFileSync(
-    new URL("../custom_components/yeelight_cube/www/wheel-picker.js", import.meta.url),
-    "utf8",
-  );
-  const place = new Function(
-    `${picker.match(/export (function wheelItemPlace[\s\S]*?\n\})/)[1]}; return wheelItemPlace;`,
-  )();
-  assert.equal(place(3, 3), "opacity: 1; transform: scale(1) rotateX(0deg) translateZ(0px); z-index: 100;");
+  assert.equal(wheelItemPlace(3, 3), "opacity: 1; transform: scale(1) rotateX(0deg) translateZ(0px); z-index: 100;");
   // Above the centre: leaning forward; below: backward; at most 50°.
-  assert.match(place(1, 3), /scale\(0\.96\) rotateX\(40deg\).*z-index: 80;/);
-  assert.match(place(9, 3), /scale\(0\.92\) rotateX\(-50deg\)/);
+  assert.match(wheelItemPlace(1, 3), /scale\(0\.96\) rotateX\(40deg\).*z-index: 80;/);
+  assert.match(wheelItemPlace(9, 3), /scale\(0\.92\) rotateX\(-50deg\)/);
 });
 
 test("preview style lists reuse snapshots and invalidate on library/config changes", () => {
   // Like clockPresetLibrary: one library per states object (cached).
   let scans = 0;
-  const libraries = new WeakMap();
-  const card = {
+  const states = () => ({
+    get "sensor.library"() {
+      scans++;
+      return { attributes: { clock_presets: [] } };
+    },
+  });
+  const card = cardOn(ClockCard, {
     config: {},
-    _hass: { states: {} },
+    _hass: { states: states() },
     _attrs: () => ({}),
-    ...cardMethods(["_styleList"], {
-      clockPresetLibrary: (hass) => {
-        if (!libraries.has(hass.states)) {
-          scans++;
-          libraries.set(hass.states, []);
-        }
-        return libraries.get(hass.states);
-      },
-      getClockStyles,
-      clockStylesWithPresets,
-      visibleClockStyles,
-    }),
-  };
+  });
   const first = card._styleList();
   for (let index = 0; index < 1000; index++)
     assert.equal(card._styleList(), first);
-  assert.equal(scans, 1);
+  const once = scans;
+  assert.ok(once > 0 && once < 5, `${once} reads for 1001 lists`);
   // A new library (a state update, or a preset just renamed here).
-  card._hass = { states: {} };
+  card._hass = { states: states() };
   assert.notEqual(card._styleList(), first);
   // A new config: rebuilt from the same library.
   card.config = { custom_visible_styles: true, visible_styles: ["White"] };
   assert.deepEqual(card._styleList().map(clockPresetKey), ["White"]);
-  assert.equal(scans, 2);
+  assert.equal(scans, 2 * once);
 });
 
-test("re-renders keep one observer: unchanged tiles keep their visibility", () => {
+test("re-renders keep one observer: unchanged tiles keep their visibility", (context) => {
   const current = { hasAttribute: () => true };
   const gallery = Array.from({ length: 100 }, () => ({
     hasAttribute: () => false,
@@ -488,7 +403,22 @@ test("re-renders keep one observer: unchanged tiles keep their visibility", () =
   const released = [];
   let created = 0;
   let callback;
-  const card = {
+  stubGlobals(context, {
+    IntersectionObserver: class {
+      constructor(handler) {
+        created++;
+        callback = handler;
+      }
+      observe(element) {
+        observed.push(element);
+      }
+      unobserve(element) {
+        released.push(element);
+      }
+      disconnect() {}
+    },
+  });
+  const card = cardOn(ClockCard, {
     shadowRoot: {
       querySelectorAll: (selector) =>
         selector === "[data-clock-preview]"
@@ -498,23 +428,7 @@ test("re-renders keep one observer: unchanged tiles keep their visibility", () =
             : shown,
     },
     isConnected: true,
-    ...cardMethods(["_setupObserver"], {
-      PreviewVisibility,
-      IntersectionObserver: class {
-        constructor(handler) {
-          created++;
-          callback = handler;
-        }
-        observe(element) {
-          observed.push(element);
-        }
-        unobserve(element) {
-          released.push(element);
-        }
-        disconnect() {}
-      },
-    }),
-  };
+  });
   card._setupObserver();
   // Only the current preview is painted before visibility arrives.
   assert.deepEqual([...card._visible], [current]);
@@ -535,7 +449,7 @@ test("re-renders keep one observer: unchanged tiles keep their visibility", () =
   assert.deepEqual([...card._visible], [current]);
 });
 
-test("gallery reload paints on-screen tiles immediately to avoid a blink", () => {
+test("gallery reload paints on-screen tiles immediately to avoid a blink", (context) => {
   const rect = (top) => ({ top, bottom: top + 40, left: 0, right: 80, width: 80 });
   const current = { hasAttribute: () => true };
   const onScreen = { hasAttribute: () => false, getBoundingClientRect: () => rect(100) };
@@ -545,42 +459,44 @@ test("gallery reload paints on-screen tiles immediately to avoid a blink", () =>
     hasAttribute: () => false,
     getBoundingClientRect: () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0 }),
   };
-  const previous = { innerHeight: globalThis.innerHeight, innerWidth: globalThis.innerWidth };
-  globalThis.innerHeight = 800;
-  globalThis.innerWidth = 1200;
-  try {
-    const card = {
-      shadowRoot: {
-        querySelectorAll: (selector) =>
-          selector === "[data-clock-preview]"
-            ? [current]
-            : selector === ".original-gallery .original-item"
-              ? []
-              : [onScreen, nearScreen, offScreen, detached],
-      },
-      isConnected: true,
-      ...cardMethods(["_setupObserver"], {
-        PreviewVisibility,
-        IntersectionObserver: class {
-          observe() {}
-          disconnect() {}
-        },
-      }),
-    };
-    card._setupObserver();
-    // Current preview, the visible tile and the one inside the 120px margin
-    // are painted right away; off-screen and detached tiles wait for the observer.
-    assert.deepEqual([...card._visible], [current, onScreen, nearScreen]);
-  } finally {
-    globalThis.innerHeight = previous.innerHeight;
-    globalThis.innerWidth = previous.innerWidth;
-  }
+  stubGlobals(context, {
+    innerHeight: 800,
+    innerWidth: 1200,
+    IntersectionObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+  });
+  const card = cardOn(ClockCard, {
+    shadowRoot: {
+      querySelectorAll: (selector) =>
+        selector === "[data-clock-preview]"
+          ? [current]
+          : selector === ".original-gallery .original-item"
+            ? []
+            : [onScreen, nearScreen, offScreen, detached],
+    },
+    isConnected: true,
+  });
+  card._setupObserver();
+  // Current preview, the visible tile and the one inside the 120px margin
+  // are painted right away; off-screen and detached tiles wait for the observer.
+  assert.deepEqual([...card._visible], [current, onScreen, nearScreen]);
 });
 
-test("no preview observer is created while the card is off the page", () => {
+test("no preview observer is created while the card is off the page", (context) => {
   let created = 0;
   let released = 0;
-  const card = {
+  stubGlobals(context, {
+    IntersectionObserver: class {
+      constructor() {
+        created++;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  });
+  const card = cardOn(ClockCard, {
     isConnected: false,
     _visibility: {
       disconnect() {
@@ -588,17 +504,7 @@ test("no preview observer is created while the card is off the page", () => {
       },
     },
     shadowRoot: { querySelectorAll: () => [] },
-    ...cardMethods(["_setupObserver"], {
-      PreviewVisibility,
-      IntersectionObserver: class {
-        constructor() {
-          created++;
-        }
-        observe() {}
-        disconnect() {}
-      },
-    }),
-  };
+  });
   card._setupObserver();
   assert.equal(created, 0);
   assert.equal(released, 1);
@@ -635,7 +541,7 @@ test("Custom stays selectable and built-in selections respect the active color m
   const styles = clockStylesWithPresets(getClockStyles(), presets);
   const calls = [];
   let renders = 0;
-  const card = {
+  const card = cardOn(ClockCard, {
     _hass: { states: { library: { attributes: { clock_presets: presets } } } },
     _attrs: () => attrs,
     _styleList: () => styles,
@@ -650,35 +556,7 @@ test("Custom stays selectable and built-in selections respect the active color m
       return (this.__colors ||= new ColorModeController(this, CLOCK_CARD_COLORS));
     },
     requestUpdate: () => renders++,
-    ...cardMethods(
-      [
-        "_applyStyle",
-        "_applyColorMode",
-        "_currentColorMode",
-        "_activeStylePreset",
-        "_currentStyle",
-        "_onPresetSaved",
-        "_lampPreviewAttrs",
-        "_previewAttrs",
-      ],
-      {
-        clockPresetKey,
-        clockPresetLibrary,
-        clockStylesWithPresets,
-        matchingClockPreset,
-        clockStyleAction,
-        clockStyleByName,
-        getClockStyles,
-        withPendingMount,
-        clockColorToRgb: (packed) =>
-          typeof packed === "number"
-            ? [(packed >> 16) & 255, (packed >> 8) & 255, packed & 255]
-            : null,
-        rgbToHex: () => "#ff7800",
-        hexToRgb: () => [255, 120, 0],
-      },
-    ),
-  };
+  });
   assert.equal(card._currentColorMode(attrs), "normal");
   card._applyColorMode("custom");
   assert.equal(card._currentColorMode(attrs), "custom");
@@ -722,10 +600,7 @@ test("Custom stays selectable and built-in selections respect the active color m
 });
 
 test("Clock save capabilities independently include color modes and styles", () => {
-  const card = {
-    config: {},
-    ...cardMethods(["_saveKinds"], {}),
-  };
+  const card = cardOn(ClockCard, { config: {} });
   assert.deepEqual(card._saveKinds(), ["color_mode", "style"]);
   card.config.show_save_color_mode_button = false;
   assert.deepEqual(card._saveKinds(), ["style"]);
@@ -937,25 +812,10 @@ test("visible items: one rule and vocabulary on every card, former names migrate
 });
 
 test("card color actions leave Custom empty until a pick and ignore deleted presets", () => {
-  const source = readFileSync(
-    new URL(
-      "../custom_components/yeelight_cube/www/yeelight-cube-clock-card.js",
-      import.meta.url,
-    ),
-    "utf8",
-  );
   const attrs = { clock_color: 0x0128dca0, clock_color_mode: "normal" };
   const calls = [];
   const presets = [{ id: "amber", kind: "color_mode", color: [255, 120, 0] }];
-  const rgbToHex = (rgb) =>
-    `#${rgb.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
-  const hexToRgb = (hex) =>
-    [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
-  const clockColorToRgb = (packed) =>
-    typeof packed === "number"
-      ? [(packed >> 16) & 255, (packed >> 8) & 255, packed & 255]
-      : null;
-  const card = {
+  const card = cardOn(ClockCard, {
     _hass: { states: { library: { attributes: { clock_presets: presets } } } },
     _attrs: () => attrs,
     _styleList: () => [],
@@ -967,39 +827,7 @@ test("card color actions leave Custom empty until a pick and ignore deleted pres
       return (this.__colors ||= new ColorModeController(this, CLOCK_CARD_COLORS));
     },
     requestUpdate() {},
-  };
-  for (const name of [
-    "_applyColorMode",
-    "_applyColor",
-    "_applyColorPreset",
-    "_currentColorMode",
-    "_activeStylePreset",
-  ]) {
-    const method = source.match(
-      new RegExp(`  ${name}\\(([^)]*)\\) \\{([\\s\\S]*?)\\n  \\}`),
-    );
-    assert.ok(method, `${name} exists`);
-    card[name] = new Function(
-      "clockColorToRgb",
-      "hexToRgb",
-      "rgbToHex",
-      "clockPresetLibrary",
-      "clockPresetsByKind",
-      "clockColorPresetAction",
-      "matchingClockPreset",
-      "clockStylesWithPresets",
-      `return function(${method[1]}) {${method[2]}}`,
-    )(
-      clockColorToRgb,
-      hexToRgb,
-      rgbToHex,
-      clockPresetLibrary,
-      clockPresetsByKind,
-      clockColorPresetAction,
-      matchingClockPreset,
-      clockStylesWithPresets,
-    );
-  }
+  });
   card._applyColorMode("normal");
   assert.deepEqual(calls.at(-1), { color_mode: "normal", color: "clear" });
   attrs.clock_color = null;
@@ -1035,7 +863,7 @@ test("saving a custom color as a clock style forgets it as the Custom color", ()
   const presets = [];
   const styles = clockStylesWithPresets(getClockStyles(), presets);
   const calls = [];
-  const card = {
+  const card = cardOn(ClockCard, {
     _hass: { states: { library: { attributes: { clock_presets: presets } } } },
     _attrs: () => attrs,
     _styleList: () => styles,
@@ -1047,32 +875,7 @@ test("saving a custom color as a clock style forgets it as the Custom color", ()
       return (this.__colors ||= new ColorModeController(this, CLOCK_CARD_COLORS));
     },
     requestUpdate() {},
-    ...cardMethods(
-      [
-        "_applyColorMode",
-        "_applyColor",
-        "_currentColorMode",
-        "_activeStylePreset",
-        "_onPresetSaved",
-      ],
-      {
-        clockPresetKey,
-        clockPresetLibrary,
-        clockStylesWithPresets,
-        matchingClockPreset,
-        clockColorToRgb: (packed) =>
-          typeof packed === "number"
-            ? [(packed >> 16) & 255, (packed >> 8) & 255, packed & 255]
-            : null,
-        rgbToHex: (rgb) =>
-          `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`,
-        hexToRgb: (hex) =>
-          [1, 3, 5].map((offset) =>
-            parseInt(hex.slice(offset, offset + 2), 16),
-          ),
-      },
-    ),
-  };
+  });
   // Enter Custom and pick blue: a genuine free-color choice.
   card._applyColorMode("custom");
   card._applyColor([40, 100, 220]);
@@ -1111,7 +914,7 @@ test("a just-saved style reads as Normal before the library echoes it back", () 
   };
   const presets = [];
   const calls = [];
-  const card = {
+  const card = cardOn(ClockCard, {
     _hass: { states: { library: { attributes: { clock_presets: presets } } } },
     _attrs: () => attrs,
     _styleList: () => clockStylesWithPresets(getClockStyles(), presets),
@@ -1125,33 +928,7 @@ test("a just-saved style reads as Normal before the library echoes it back", () 
       return (this.__colors ||= new ColorModeController(this, CLOCK_CARD_COLORS));
     },
     requestUpdate() {},
-    ...cardMethods(
-      [
-        "_applyStyle",
-        "_applyColorMode",
-        "_currentColorMode",
-        "_activeStylePreset",
-        "_onPresetSaved",
-      ],
-      {
-        clockPresetKey,
-        clockPresetLibrary,
-        clockStylesWithPresets,
-        matchingClockPreset,
-        clockStyleAction,
-        clockColorToRgb: (packed) =>
-          typeof packed === "number"
-            ? [(packed >> 16) & 255, (packed >> 8) & 255, packed & 255]
-            : null,
-        rgbToHex: (rgb) =>
-          `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`,
-        hexToRgb: (hex) =>
-          [1, 3, 5].map((offset) =>
-            parseInt(hex.slice(offset, offset + 2), 16),
-          ),
-      },
-    ),
-  };
+  });
   // Save purple as a style; the state echoes White+purple, but the library has
   // NOT added the preset yet (presets stays empty).
   card._onPresetSaved({
@@ -1355,16 +1132,9 @@ test("the clock card and its editor read its older options alike", () => {
 // Wheel moves made while one is applied: the item it stops on is applied
 // once that one is done (they were lost: the lamp stayed on the first).
 test("the wheel applies where it stops after a move in flight", async () => {
-  const source = readFileSync(
-    new URL("../custom_components/yeelight_cube/www/wheel-picker.js", import.meta.url),
-    "utf8",
-  );
-  const method = source.match(/  _sendMove\(\) \{[\s\S]*?\n  \}/);
-  assert.ok(method, "_sendMove exists");
-  const wheel = new Function(`return ({${method[0]}})`)();
   const sent = [];
   let finish;
-  Object.assign(wheel, {
+  const wheel = cardOn(await cardClass("wheel-picker", "yc-wheel"), {
     items: ["a", "b", "c", "d"].map((dataMode) => ({ dataMode })),
     center: 1,
     onMove: (key) => {

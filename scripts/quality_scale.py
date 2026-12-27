@@ -166,10 +166,24 @@ def check_config_flow_test_coverage(root):
     problems = []
     if not (ROOT / "tests" / "ha" / "test_config_flow.py").exists():
         problems.append("no tests/ha/test_config_flow.py")
-    if "--cov=custom_components.yeelight_cube.config_flow" not in script or "--cov-fail-under=100" not in script:
+    if "--include='custom_components/yeelight_cube/config_flow.py'" not in script or "--fail-under=100" not in script:
         problems.append("scripts/ha-tests.sh does not require 100% of config_flow.py")
     if "scripts/ha-tests.sh" not in (ROOT / ".github" / "workflows" / "tests.yaml").read_text(encoding="utf-8"):
         problems.append("CI does not run scripts/ha-tests.sh")
+    return problems
+
+
+def check_test_coverage(root):
+    """The Python tests cover more than 95% (scripts/coverage.mjs, run by npm
+    run check and CI)."""
+    script = (ROOT / "scripts" / "coverage.mjs").read_text(encoding="utf-8")
+    minimum = re.search(r"const MINIMUM = ([\d.]+);", script)
+    problems = []
+    if minimum is None or float(minimum.group(1)) <= 95:
+        problems.append("scripts/coverage.mjs does not require more than 95%")
+    workflow = (ROOT / ".github" / "workflows" / "tests.yaml").read_text(encoding="utf-8")
+    if "scripts/coverage.mjs" not in workflow:
+        problems.append("CI does not run scripts/coverage.mjs")
     return problems
 
 
@@ -457,6 +471,7 @@ CHECKS = {
     "reconfiguration-flow": check_reconfiguration_flow,
     "runtime-data": check_runtime_data,
     "test-before-configure": check_test_before_configure,
+    "test-coverage": check_test_coverage,
     "test-before-setup": check_test_before_setup,
     "unique-config-entry": check_unique_config_entry,
 }

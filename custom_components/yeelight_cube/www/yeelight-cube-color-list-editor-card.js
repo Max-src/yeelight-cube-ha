@@ -25,7 +25,7 @@ import { normalizeCardOptions } from "./card-config.js";
 import { notifyUnreported } from "./notify-utils.js";
 import { ColorListDragMixin } from "./color-list-drag.js";
 import { ColorInfoMixin } from "./color-list-color-info.js";
-import { hexToRgb, rgbToHex } from "./color-utils.js";
+import { hexToRgb, MAX_TEXT_COLORS, MAX_TEXT_COLORS_HINT, rgbToHex } from "./color-utils.js";
 import { COLOR_LIST_EDITOR_STYLES } from "./color-list-editor-styles.js";
 import { focusAfterUpdate, handleListKey, moveItem } from "./keyboard-access.js";
 
@@ -251,7 +251,9 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
       <div
         id="color-list"
         class="layout-${config.list_layout ||
-        "compact"}${this._dragKind() ? " can-drag" : ""} item-card-border surface-${config.card_surface_effect ||
+        "compact"}${this._dragKind() ? " can-drag" : ""}${config.enable_color_picker === false
+          ? " no-picker"
+          : ""} item-card-border surface-${config.card_surface_effect ||
         "none"} shadow-${config.card_shadow_style ||
         "soft"} hover-${config.card_hover_effect || "lift"}"
         style="--card-size-multiplier: ${(config.preview_size || 70) / 100};"
@@ -266,6 +268,7 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
 
   _renderActionRow(showAdd, showRandomize, showSave) {
     const config = this.config;
+    const full = this._renderedColors.length >= MAX_TEXT_COLORS;
     const contentMode =
       config.buttons_style === "icon"
         ? "icon"
@@ -280,7 +283,8 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
       ${showAdd
         ? html`<button
             id="add-color"
-            title="Add Color"
+            title=${full ? MAX_TEXT_COLORS_HINT : "Add Color"}
+            ?disabled=${full}
             class=${this._getButtonClasses("add")}
             @click=${this._onAddColor}
           >
@@ -322,6 +326,7 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
 
   _onAddColor() {
     const currentColors = this._getCurrentColors();
+    if (currentColors.length >= MAX_TEXT_COLORS) return;
     currentColors.push([255, 255, 255]);
     this.saveColors(currentColors);
   }
@@ -347,6 +352,7 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
       return;
     }
     const commands = this._commands;
+    const context = commands.context;
     try {
       if (
         !(await commands.call(this._hass, "yeelight_cube", "save_palette", {
@@ -357,6 +363,9 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
         return;
     } catch (err) {
       console.error("Error saving palette:", err);
+      // Home Assistant shows its own refusals; not a call it never answered.
+      if (context === commands.context)
+        notifyUnreported(this, err, commands.error || "The palette could not be saved.");
       return;
     }
     await commands.refreshSensor(this._hass, this.config?.palette_sensor);
@@ -441,6 +450,7 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
       index: idx,
       count: colors.length,
       move: (next) => this._colorKeyControl(next)?.focus(),
+      boxes: () => colors.map((_, at) => this._colorKeyControl(at).getBoundingClientRect()),
       activate:
         this.config.enable_color_picker === false
           ? undefined

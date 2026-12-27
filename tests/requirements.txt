@@ -1,7 +1,8 @@
 # The packages of the Python tests and lint in CI (.github/workflows/tests.yaml).
 # ruff pinned so lint does not change under us (Dependabot proposes updates:
 # .github/dependabot.yml). Pillow renders the camera previews; PyYAML reads
-# services.yaml in the tests.
+# services.yaml in the tests; coverage measures them (scripts/coverage.mjs).
+coverage
 pillow
 pyyaml
 ruff==0.17.8

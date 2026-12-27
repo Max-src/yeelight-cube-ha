@@ -156,16 +156,12 @@ async def test_font_alignment_and_orientation_reach_every_lamp_of_an_area(hass, 
 
 async def test_set_brightness_reaches_every_lamp_of_an_area(hass, lamps):
     a, b = lamps["a"], lamps["b"]
-    calls = []
-
-    async def turn_on(call):
-        calls.append(call.data)
-
-    hass.services.async_register("light", "turn_on", turn_on)
+    a.async_turn_on, b.async_turn_on = AsyncMock(), AsyncMock()
     await hass.services.async_call(
         DOMAIN, "set_brightness", {"brightness": 100}, target={"area_id": lamps["living"]}, blocking=True
     )
-    assert calls == [{"entity_id": [a.entity_id, b.entity_id], "brightness": 255}]
+    for lamp in (a, b):
+        lamp.async_turn_on.assert_awaited_once_with(brightness=255)
 
 
 @pytest.mark.parametrize("given", ["false", "off", "0", False])

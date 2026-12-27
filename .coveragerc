@@ -1,0 +1,16 @@
+# What the Python tests cover (`npm run test:coverage`, CI; quality scale:
+# test-coverage). Paths are kept relative, so the runs on Windows, in WSL and
+# in CI add up.
+[run]
+source = custom_components/yeelight_cube
+relative_files = true
+
+# The same files, whichever system measured them.
+[paths]
+source =
+    custom_components/yeelight_cube
+    custom_components\yeelight_cube
+
+# 94.96 is not 95 (scripts/coverage.mjs MINIMUM).
+[report]
+precision = 1

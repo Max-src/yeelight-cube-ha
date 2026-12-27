@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { cardClass, cardOn } from "./card-classes.mjs";
 import {
   CardCommandController,
   SUPERSEDED,
@@ -227,34 +227,12 @@ import {
   ACTION_BUTTON_KEYS,
 } from "../custom_components/yeelight_cube/www/mode-controls-controller.js";
 
-test("favourites preview frames render at current time, not phase 0", () => {
-  const source = readFileSync(
-    new URL(
-      "../custom_components/yeelight_cube/www/mode-controls-ui.js",
-      import.meta.url,
-    ),
-    "utf8",
-  );
-  const match = source.match(/  _preview\(favourite\) \{([\s\S]*?)\n  \}/);
-  assert.ok(match, "_preview method not found");
+const ModeControls = await cardClass("mode-controls-ui", "yeelight-mode-controls");
+
+test("favourites preview frames render at current time, not phase 0", (context) => {
+  context.mock.method(performance, "now", () => 12345);
   const phases = [];
-  const preview = new Function(
-    "html",
-    "unsafeHTML",
-    "renderMatrixPreview",
-    "performance",
-    "isVerticalMount",
-    "previewContext",
-    `return function(favourite) {${match[1]}}`,
-  )(
-    (strings, ...values) => ({ strings, values }),
-    (value) => value,
-    () => "",
-    { now: () => 12345 },
-    () => false,
-    () => null,
-  );
-  const view = {
+  const view = cardOn(ModeControls, {
     _seconds: (now) => now / 1000,
     model: {
       config: {},
@@ -262,12 +240,12 @@ test("favourites preview frames render at current time, not phase 0", () => {
       adapter: {
         frame: (key, phase, colorMode, color) => {
           phases.push([phase, colorMode, color]);
-          return [[1, 2, 3]];
+          return Array.from({ length: 100 }, () => [1, 2, 3]);
         },
       },
     },
-  };
-  preview.call(view, {
+  });
+  view._preview({
     key: "Rainbow",
     colorMode: "red_blue",
     color: [1, 2, 3],
@@ -1064,31 +1042,19 @@ test("frozen resets to idle when the displayed mode changes", async () => {
 // frames): one painting the current render must not make the next due frame
 // skip the other tiles.
 test("a smooth tile's in-between paint never costs the other tiles their due frame", () => {
-  const source = readFileSync(
-    new URL("../custom_components/yeelight_cube/www/mode-controls-ui.js", import.meta.url),
-    "utf8",
-  );
-  const match = source.match(/  _paintPreviews\(now, due = true\) \{([\s\S]*?)\n  \}/);
-  assert.ok(match, "_paintPreviews method not found");
-  const paint = new Function(
-    "RENDER_SECONDS",
-    "paintCellBackground",
-    "paintModuleCells",
-    `return function(now, due = true) {${match[1]}}`,
-  )(0.04, () => {}, () => {});
   const frames = [];
-  const view = {
+  const view = cardOn(ModeControls, {
     shadowRoot: {},
     _seconds: (now) => now / 1000,
     _previewTargets: [
       { key: "smooth", smooth: true, cells: [], faces: [] },
       { key: "other", smooth: false, cells: [], faces: [] },
     ],
-    model: { config: {}, adapter: { frame: (key) => frames.push(key) } },
-  };
-  paint.call(view, 0, true);
-  paint.call(view, 96, false); // render 2, between due frames
-  paint.call(view, 100, true); // render 2 again, due
-  paint.call(view, 104, false); // the same render, not due: nothing
+    model: { config: {}, adapter: { frame: (key) => (frames.push(key), []) } },
+  });
+  view._paintPreviews(0, true);
+  view._paintPreviews(96, false); // render 2, between due frames
+  view._paintPreviews(100, true); // render 2 again, due
+  view._paintPreviews(104, false); // the same render, not due: nothing
   assert.deepEqual(frames, ["smooth", "other", "smooth", "smooth", "other"]);
 });

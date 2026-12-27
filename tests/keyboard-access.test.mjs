@@ -14,6 +14,7 @@ import {
   listStep,
   moveItem,
   reorderStep,
+  rowStep,
 } from "../custom_components/yeelight_cube/www/keyboard-access.js";
 import {
   matrixCursor,
@@ -238,4 +239,62 @@ test("Draw grid: Enter uses the eraser, and the fill tools as a click", () => {
   const fill = drawCard("fill");
   paintAt(fill, 3);
   assert.deepEqual([fill.hovered, fill.clicked, fill.history], [[3], [3], 0]);
+});
+
+// Boxes of `width` x `height` at [column, top].
+const boxesAt = (places, width = 100, height = 40) =>
+  places.map(([column, top, tall = height]) => ({
+    left: column * (width + 10),
+    right: column * (width + 10) + width,
+    top,
+    bottom: top + tall,
+  }));
+
+test("rowStep: the item over or under, the nearest in a shorter row", () => {
+  // 0 1 2 / 3 4 5 / 6
+  const grid = boxesAt([[0, 0], [1, 0], [2, 0], [0, 50], [1, 50], [2, 50], [0, 100]]);
+  assert.equal(rowStep(grid, 1, 1), 4);
+  assert.equal(rowStep(grid, 4, -1), 1);
+  assert.equal(rowStep(grid, 3, 1), 6);
+  assert.equal(rowStep(grid, 5, 1), 6);
+  assert.equal(rowStep(grid, 6, -1), 3);
+  // The first and last rows stay.
+  assert.equal(rowStep(grid, 2, -1), 2);
+  assert.equal(rowStep(grid, 6, 1), 6);
+  // One row: no answer (up / down then go to the previous / next item).
+  assert.equal(rowStep(grid.slice(0, 3), 1, 1), null);
+  assert.equal(rowStep(grid.slice(0, 1), 0, -1), null);
+});
+
+test("rowStep: tiles of different heights, one grown under the pointer", () => {
+  // A tall tile (0) beside two stacked ones (1 over 2), 3 under the tall one.
+  const packed = boxesAt([[0, 0, 90], [1, 0], [1, 50], [0, 100]]);
+  assert.equal(rowStep(packed, 1, 1), 2);
+  assert.equal(rowStep(packed, 0, 1), 3);
+  assert.equal(rowStep(packed, 3, -1), 0);
+  assert.equal(rowStep(packed, 2, -1), 1);
+  // Grown 6 px each way, over its neighbour's edge: still the next row.
+  const grown = boxesAt([[0, 0], [0, 42]]);
+  grown[0] = { left: -6, right: 106, top: -6, bottom: 46 };
+  assert.equal(rowStep(grown, 0, 1), 1);
+});
+
+test("handleListKey: up / down by rows with boxes, the rest unchanged", () => {
+  const boxes = () => boxesAt([[0, 0], [1, 0], [0, 50], [1, 50]]);
+  const press = (event, index, more = {}) => {
+    let moved = null;
+    handleListKey(event, { index, count: 4, move: (next) => (moved = next), boxes, ...more });
+    return moved;
+  };
+  assert.equal(press(key("ArrowDown"), 1), 3);
+  assert.equal(press(key("ArrowUp"), 2), 0);
+  assert.equal(press(key("ArrowRight"), 1), 2);
+  assert.equal(press(key("End"), 0), 3);
+  assert.equal(press(key("ArrowDown"), 1, { boxes: undefined }), 2);
+  // A held modifier is the browser's.
+  assert.equal(press(key("ArrowDown", { ctrlKey: true }), 1), null);
+  // On the last row: used, nowhere to go.
+  const down = key("ArrowDown");
+  assert.equal(press(down, 3), null);
+  assert.ok(down.prevented);
 });

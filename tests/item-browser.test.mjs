@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
+import { cardClass, cardOn } from "./card-classes.mjs";
 import { paginate } from "../custom_components/yeelight_cube/www/pagination-utils.js";
 import {
   getClockStyles,
@@ -8,6 +9,8 @@ import {
   clockStyleRespondsToCustomColor,
 } from "../custom_components/yeelight_cube/www/clock-preview-utils.js";
 import { clockStylesWithPresets } from "../custom_components/yeelight_cube/www/clock-preset-utils.js";
+
+const ClockCard = await cardClass("clock-card");
 
 const styles = clockStylesWithPresets(getClockStyles(), [
   { id: "amber", name: "Amber", color: [255, 120, 0] },
@@ -22,24 +25,13 @@ test("clock responding-only filtering is always on", () => {
     ),
     "utf8",
   );
-  const method = source.match(/  _availableStyles\(\) \{([\s\S]*?)\n  \}/)[1];
-  const shownStyles = new Function(
-    "clockStyleColorModeState",
-    "clockStyleRespondsToCustomColor",
-    "clockColorToRgb",
-    `return function () {${method}}`,
-  )(
-    clockStyleColorModeState,
-    clockStyleRespondsToCustomColor,
-    () => card._attrs().clock_color ?? null,
-  );
   const items = Object.freeze([
     style("Red"),
     style("Spectrum"),
     style("Rainbow"),
     style("White"),
   ]);
-  const card = {
+  const card = cardOn(ClockCard, {
     config: {
       style_filter: "all",
       style_sort: "name",
@@ -53,23 +45,23 @@ test("clock responding-only filtering is always on", () => {
       if (mode !== "normal") return mode;
       return a.clock_color ? "custom" : "normal";
     },
-  };
+  });
   assert.deepEqual(
-    shownStyles.call(card).map((item) => item.name),
+    card._availableStyles().map((item) => item.name),
     ["Spectrum", "Rainbow"],
   );
   // Always filters: a legacy show_only_responding_styles=false config is ignored.
   card.config.show_only_responding_styles = false;
   assert.deepEqual(
-    shownStyles.call(card).map((item) => item.name),
+    card._availableStyles().map((item) => item.name),
     ["Spectrum", "Rainbow"],
   );
   card._attrs = () => ({ clock_color_mode: "normal" });
-  assert.deepEqual(shownStyles.call(card), items);
+  assert.deepEqual(card._availableStyles(), items);
   // Custom color behaves like a mode: only color-reacting styles remain.
   card._attrs = () => ({ clock_color_mode: "normal", clock_color: 0x01ffee00 });
   assert.deepEqual(
-    shownStyles.call(card).map((item) => item.name),
+    card._availableStyles().map((item) => item.name),
     ["Red", "Spectrum", "Rainbow", "White"],
   );
   assert.doesNotMatch(

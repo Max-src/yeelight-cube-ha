@@ -144,7 +144,6 @@ class LifecycleMixin:
         if self._lamp_power_unsub is not None:
             self._lamp_power_unsub()
             self._lamp_power_unsub = None
-        self._cancel_power_publish()
 
         # Stop any server-side rotation loop owned by this entity. Its saved
         # state is kept: a restart or reload resumes it.
@@ -173,6 +172,10 @@ class LifecycleMixin:
             # timeout, it never raises it).
             await asyncio.wait(self._background_tasks, timeout=1.0)
             self._background_tasks.clear()
+
+        # Last: stopping the rotation and the tasks above write the state, which
+        # may start this timer again (light_power._publish_power).
+        self._cancel_power_publish()
 
         # Every socket to the lamp, the UDP session's too.
         self._lamp_client.close()

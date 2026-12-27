@@ -707,6 +707,8 @@ class NativeFeatureTests(unittest.TestCase):
             _rotation_resume_pending=False,
             _is_on=True,
             _brightness=255,
+            _brightness_asked=None,
+            _asked_brightness=lambda: None,
             _rgb_color=(255, 255, 255),
             hass=None,
         )
@@ -759,6 +761,8 @@ class NativeFeatureTests(unittest.TestCase):
             _rotation_resume_pending=False,
             _is_on=True,
             _brightness=255,
+            _brightness_asked=None,
+            _asked_brightness=lambda: None,
             _rgb_color=(255, 255, 255),
             hass=None,
         )
