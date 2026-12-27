@@ -6,7 +6,7 @@ import {
   paintCellBackground,
   paintCellBoxShadow,
 } from "./matrix-animator.js";
-import { AnimatedPreview, PreviewClock } from "./preview-animation.js";
+import { AnimatedPreview, PreviewClock, previewsPaused } from "./preview-animation.js";
 import { RENDER_SECONDS } from "./lamp-timing.js";
 import {
   clockPhase,
@@ -59,7 +59,7 @@ export const ClockPreviewMixin = (Base) => class extends Base {
   }
 
   // The animation's seconds (preview-animation.js PreviewClock, on the wall
-  // clock): held while the lamp's display is frozen.
+  // clock): held while the lamp's display is frozen or the previews paused.
   _previewTime() {
     return (this.__previewTime ||= new PreviewClock({ now: () => Date.now() }));
   }
@@ -184,7 +184,7 @@ export const ClockPreviewMixin = (Base) => class extends Base {
       if (this._clockKey !== undefined) this._previewTime().reset();
       this._clockKey = clockKey;
     }
-    this._advanceElapsed(!!this._controls?.frozen);
+    this._advanceElapsed(!!this._controls?.frozen || previewsPaused(this.config));
     const phase = this._phase();
     const moment = `${Math.floor(this._elapsed / RENDER_SECONDS)}:${Math.floor(Date.now() / 1000)}`;
     this._visible.forEach((el) => {

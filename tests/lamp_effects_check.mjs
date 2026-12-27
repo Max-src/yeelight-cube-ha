@@ -123,33 +123,34 @@ const historySlot = (pauseMs = 0) => ({
 });
 const seen = (frame) => (frame[0] << 16) | (frame[1] << 8) | frame[2];
 
+// Exact (`true`): the time limit of a replay is checked on its own below.
 {
   // Seek back, in the ring and out of it.
   const config = tide.default;
   const timeline = timelineOf(config);
   for (let render = 0; render < RENDERS; render += 1)
-    expect(crc(timeline.frameAt(render)) === config.crc[render], `forward ${render}`);
+    expect(crc(timeline.frameAt(render, true)) === config.crc[render], `forward ${render}`);
   for (const render of [5, 239, 0, 120])
-    expect(crc(timeline.frameAt(render)) === config.crc[render], `ring ${render}`);
-  for (let render = RENDERS; render < 700; render += 1) timeline.frameAt(render);
+    expect(crc(timeline.frameAt(render, true)) === config.crc[render], `ring ${render}`);
+  for (let render = RENDERS; render < 700; render += 1) timeline.frameAt(render, true);
   for (const render of [239, 10, 200])
-    expect(crc(timeline.frameAt(render)) === config.crc[render], `rebuilt ${render}`);
+    expect(crc(timeline.frameAt(render, true)) === config.crc[render], `rebuilt ${render}`);
 }
 {
   // A warmup stays out of the ring.
   const config = tide.default;
   const timeline = timelineOf(config);
-  timeline.frameAt(230);
+  timeline.frameAt(230, true);
   expect(timeline.frames.size === 1, "warmup in the ring");
   for (const render of [231, 229, 100, 60])
-    expect(crc(timeline.frameAt(render)) === config.crc[render], `after a warmup ${render}`);
+    expect(crc(timeline.frameAt(render, true)) === config.crc[render], `after a warmup ${render}`);
 }
 for (const name of ["Rainbow", "Tide", "Magic"]) {
   // Far ahead.
   const config = fixture.effects[name].configs.late;
   const timeline = timelineOf(config);
   for (let k = 0; k < RENDERS; k += 1)
-    expect(crc(timeline.frameAt(config.firstRender + k)) === config.crc[k], `late ${name} ${k}`);
+    expect(crc(timeline.frameAt(config.firstRender + k, true)) === config.crc[k], `late ${name} ${k}`);
 }
 {
   // Two clocks: no replay.
@@ -157,8 +158,8 @@ for (const name of ["Rainbow", "Tide", "Magic"]) {
   const count = counted(tideSlot);
   const timeline = timelineOf(config, count.slot);
   for (let render = 20; render < 220; render += 1) {
-    expect(crc(timeline.frameAt(render + 19)) === config.crc[render + 19], `ahead ${render}`);
-    expect(crc(timeline.frameAt(render)) === config.crc[render], `behind ${render}`);
+    expect(crc(timeline.frameAt(render + 19, true)) === config.crc[render + 19], `ahead ${render}`);
+    expect(crc(timeline.frameAt(render, true)) === config.crc[render], `behind ${render}`);
   }
   expect(count.calls <= 239, `two clocks: ${count.calls} renders`);
 }
@@ -171,7 +172,7 @@ for (const name of ["Rainbow", "Tide", "Magic"]) {
   const timeline = timelineOf(tide.default, count.slot);
   for (let offset = 0; offset < 60; offset += 1)
     starts.forEach((start, index) =>
-      expect(crc(timeline.frameAt(start + offset)) === wanted[index][offset], `clock ${start} ${offset}`),
+      expect(crc(timeline.frameAt(start + offset, true)) === wanted[index][offset], `clock ${start} ${offset}`),
     );
   expect(timeline.cursors.length === 3, `three clocks: ${timeline.cursors.length} cursors`);
   expect(count.calls <= 3 * (60 + tideSlot.warmup), `three clocks: ${count.calls} renders`);
@@ -180,11 +181,11 @@ for (const name of ["Rainbow", "Tide", "Magic"]) {
   // Bounds.
   const timeline = timelineOf(tide.default);
   for (let jump = 0; jump < 40; jump += 1) {
-    timeline.frameAt(jump * 1000);
+    timeline.frameAt(jump * 1000, true);
     expect(timeline.cursors.length <= 6, "cursors");
     expect(timeline.frames.size <= 256, "ring");
   }
-  for (let render = 40000; render < 40600; render += 1) timeline.frameAt(render);
+  for (let render = 40000; render < 40600; render += 1) timeline.frameAt(render, true);
   expect(timeline.frames.size === 256, "ring full");
 }
 {

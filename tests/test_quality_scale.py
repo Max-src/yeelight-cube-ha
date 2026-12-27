@@ -85,8 +85,7 @@ class QualityScaleTests(unittest.TestCase):
         self.assertIn("entity-translations: button.py: translation key force_refresh_gone has no name", joined)
 
     def test_the_error_icon_repair_and_reconfigure_rules_are_checked(self):
-        # Checked as if done (still to do: the setup's errors).
-        rules = {**QS["load_rules"](RULE_FILE), "exception-translations": ("done", "")}
+        rules = QS["load_rules"](RULE_FILE)
         with tempfile.TemporaryDirectory() as folder:
             copy = pathlib.Path(folder) / "yeelight_cube"
             shutil.copytree(QS["INTEGRATION"], copy, ignore=shutil.ignore_patterns("www", "__pycache__"))
@@ -101,6 +100,9 @@ class QualityScaleTests(unittest.TestCase):
             # an issue without its text, a reconfigure step that skips the lamp.
             edit("light_actions_display.py", 'raise invalid("lamp_off")', 'raise HomeAssistantError("Off")')
             edit("light_services_native.py", 'raise invalid("rotation_too_few")', 'raise invalid("no_such_message")')
+            # The setup's: a plain text, a key without its message.
+            edit("__init__.py", 'raise not_ready("lamp_unreachable", ip=ip_address)', 'raise ConfigEntryNotReady("Gone")')
+            edit("storage.py", 'raise not_ready("storage_load_failed"', 'raise not_ready("no_such_setup_message"')
             edit("button.py", 'self._attr_translation_key = "force_refresh"',
                  'self._attr_translation_key = "force_refresh"\n        self._attr_icon = "mdi:refresh"')
             edit("issues.py", 'ISSUES = ("lamp_unreachable", "lamp_not_responding", "udp_blocked",', 'ISSUES = ("lamp_unreachable", "lamp_not_responding", "udp_gone",')
@@ -112,8 +114,8 @@ class QualityScaleTests(unittest.TestCase):
         self.assertIn("icon-translations: button.py sets an icon in the code", joined)
         self.assertIn("repair-issues: issue udp_gone has no title and description", joined)
         self.assertIn("reconfiguration-flow: the config flow has no async_step_reconfigure that tries the lamp", joined)
-        # The setup's errors, raised with plain text today.
         self.assertIn("exception-translations: __init__.py: an untranslated error", joined)
+        self.assertIn("exception-translations: storage.py: error no_such_setup_message has no message", joined)
 
     def test_every_platform_is_checked(self):
         """The platforms come from the integration's own list."""

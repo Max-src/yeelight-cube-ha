@@ -7,10 +7,11 @@ import gzip
 import json
 import runpy
 import shutil
-import subprocess
 import unittest
 import zlib
 from pathlib import Path
+
+from fakes import full_replays, node_json
 
 ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "yeelight_cube"
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "lamp_fireworks_frames.json.gz"
@@ -18,6 +19,10 @@ APPEARANCE = Path(__file__).resolve().parent / "fixtures" / "lamp_led_appearance
 MAGIC = Path(__file__).resolve().parent / "fixtures" / "lamp_magic_frames.json"
 LAMP = runpy.run_path(str(ROOT / "lamp_renderers.py"))
 PREVIEW = runpy.run_path(str(ROOT / "native_effect_preview.py"))
+
+
+def setUpModule():
+    unittest.enterModuleContext(full_replays())
 
 
 def _runs():
@@ -176,11 +181,7 @@ class FireworksLampTests(unittest.TestCase):
             "const bad = data.cases.filter((k) => m.magicCells(k.render, k.rate).map(hex).join('') !== k.cells);"
             "process.stdout.write(JSON.stringify({ bad: bad.length }));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        out = json.loads(result.stdout)
+        out = node_json(script)
         self.assertEqual(0, out["bad"])
 
     @unittest.skipUnless(shutil.which("node"), "Node is required for the JS port")
@@ -192,15 +193,11 @@ class FireworksLampTests(unittest.TestCase):
             f"process.stdout.write(JSON.stringify({json.dumps(cases)}.map("
             "([phase, d]) => p.renderNativeEffect('Tide', phase, d))));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
         expected = [
             [list(pixel) for pixel in PREVIEW["render_native_effect"]("Tide", phase, d)]
             for phase, d in cases
         ]
-        self.assertEqual(expected, json.loads(result.stdout))
+        self.assertEqual(expected, node_json(script))
 
     def test_led_drive_is_shown_as_the_reference_page_shows_it(self):
         for drive, shown in json.loads(APPEARANCE.read_text())["cases"]:
@@ -235,11 +232,7 @@ class FireworksLampTests(unittest.TestCase):
             " wantedOther: raw('77').flat(),"
             " }));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        out = json.loads(result.stdout)
+        out = node_json(script)
         self.assertEqual(0, out["bad"])
         self.assertEqual([[173, 0, 0], [0, 0, 0]], out["fireworks"])
         self.assertEqual([[64, 0, 0], [0, 0, 0]], out["other"])
@@ -287,11 +280,7 @@ class FireworksLampTests(unittest.TestCase):
             "other.start(); for (let i = 1; i <= 600; i += 1) callback(i * 1000 / 60);"
             "process.stdout.write(JSON.stringify({ out, plain }));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        data = json.loads(result.stdout)
+        data = node_json(script)
         self.assertEqual(42, len(data["out"]))
         for run in data["out"]:
             self.assertLessEqual(run["most"], 1, run)
@@ -329,11 +318,7 @@ class FireworksLampTests(unittest.TestCase):
             f"const frames2 = {json.dumps(cases)}.map(([rate, d, t]) => m.renderFireworks(t, rate, d));"
             "process.stdout.write(JSON.stringify({frames, bad: bad.slice(0, 5), previews: frames2}));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        out = json.loads(result.stdout)
+        out = node_json(script)
         self.assertEqual(2656, out["frames"])
         self.assertEqual([], out["bad"])
         expected = [[list(p) for p in LAMP["render_fireworks"](t, rate, d)] for rate, d, t in cases]
@@ -416,11 +401,7 @@ class DimmedTrailTests(unittest.TestCase):
             " t('Rainbow', 255) === t('Rainbow', 51), t('Rainbow', 128) === t('Rainbow', 51),"
             " t('Particle path', 255) === t('Particle path', 51), t('Particle path', 51) === t('Particle path', 51)]));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        self.assertEqual([True, True, False, True], json.loads(result.stdout))
+        self.assertEqual([True, True, False, True], node_json(script))
 
     @unittest.skipUnless(shutil.which("node"), "Node is required for the JS port")
     def test_the_js_port_dims_the_same(self):
@@ -440,11 +421,7 @@ class DimmedTrailTests(unittest.TestCase):
             "}"
             "process.stdout.write(JSON.stringify(out));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        out = json.loads(result.stdout)
+        out = node_json(script)
         self.assertEqual([LAMP["writer_level"](b) for b in levels], out["levels"])
         for effect in self.EFFECTS:
             for brightness in (255, 51, 128):

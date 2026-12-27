@@ -300,16 +300,10 @@ class YeelightCubePaletteCard extends YeelightCardMixin(LitElement) {
             return;
           }
           this._importStatus.set("success", 2000);
-          // Force sensor update to get fresh data immediately
-          const paletteSensor = this.config?.palette_sensor;
-          if (paletteSensor) {
-            await this._commands.call(
-              this._hass,
-              "homeassistant",
-              "update_entity",
-              { entity_id: paletteSensor },
-            );
-          }
+          await this._commands.refreshSensor(
+            this._hass,
+            this.config?.palette_sensor,
+          );
         })
         .catch((error) => this._notifyUnreported(error));
     });

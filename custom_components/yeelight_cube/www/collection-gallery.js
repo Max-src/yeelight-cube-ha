@@ -97,8 +97,11 @@
  *   carousel, whose only visible item is always the active one;
  * - "No matching items" only follows a search: no items yet (previews
  *   still loading) shows emptyLabel, or nothing;
- * - every item is a keyboard button (focusable, Enter / Space, named for
- *   screen readers), whatever markup its layout generates.
+ * - every item is a keyboard button (Enter / Space, named for screen
+ *   readers), whatever markup its layout generates; the items are one Tab
+ *   stop (the item last focused, else the active one, else the first; then
+ *   its own rename / delete), the arrows and Home / End go from one to the
+ *   next.
  *
  * Pass the same `items` array (and config) while nothing changed: the
  * gallery then does not re-render at all. Cards whose own updates are
@@ -139,7 +142,7 @@ import {
   selectorItemRadius,
   selectorShapeToCarouselButtonShape,
 } from "./selector-shared-styles.js";
-import { activateOnKey, isActivationKey } from "./keyboard-access.js";
+import { activateOnKey, handleListKey, isActivationKey } from "./keyboard-access.js";
 import { defineOnce } from "./card-registration.js";
 import { isDarkTheme } from "./color-utils.js";
 import { actionButtonStyles } from "./action-button-utils.js";
@@ -152,6 +155,10 @@ const ALBUM = "collection";
 // The items that are keyboard buttons (role="button" divs: gallery-layouts.js).
 const ITEM_NODES =
   ".gallery-item[data-mode], .wheel-item[data-mode], .collection-album-entry[data-mode]";
+
+// The layouts whose arrow keys are their own (they turn to the next item), or
+// the browser's (the dropdown).
+const OWN_KEYS = ["dropdown", "preview-carousel", "preview-wheel", "preview-album"];
 
 /** Everything the gallery's markup needs (the filled text layout renders
  * shared action buttons); cards include it once. */
@@ -407,18 +414,34 @@ class YcCollectionGallery extends LitElement {
     this.page = 0;
     this.index = null;
     this.navigateSelects = true;
-    // Enter / Space activate the role="button" items; native
-    // buttons and the item controls handle their own keys.
+    // Enter / Space activate the role="button" items (native buttons and the
+    // item controls handle their own), the arrows go to the next item.
     this.addEventListener("keydown", (event) => {
       const target = event.target;
       if (
-        !isActivationKey(event) ||
-        target?.getAttribute?.("role") !== "button" ||
-        !target.matches?.(ITEM_NODES)
-      )
+        isActivationKey(event) &&
+        target?.getAttribute?.("role") === "button" &&
+        target.matches?.(ITEM_NODES)
+      ) {
+        event.preventDefault();
+        target.click();
         return;
-      event.preventDefault();
-      target.click();
+      }
+      const nodes = this._itemStops();
+      const index = nodes.indexOf(target);
+      if (index >= 0)
+        handleListKey(event, {
+          index,
+          count: nodes.length,
+          move: (next) => nodes[next].focus(),
+        });
+    });
+    // The item focused (or one of its controls) is the one Tab comes back to.
+    this.addEventListener("focusin", (event) => {
+      const item = this._itemStops().find((node) => node.contains(event.target));
+      if (!item || item.dataset.mode === this._focusedKey) return;
+      this._focusedKey = item.dataset.mode;
+      this.requestUpdate();
     });
   }
 
@@ -463,6 +486,19 @@ class YcCollectionGallery extends LitElement {
           ),
       );
     return sortGalleryItems(this.config, shown, (item) => item.name, this.sort?.value);
+  }
+
+  // The items shown, in order, where the arrows go from one to the next.
+  _itemStops() {
+    return OWN_KEYS.includes(this.selectorStyle)
+      ? []
+      : [...this.querySelectorAll("[data-mode][tabindex]")];
+  }
+
+  /** The key of the item the Tab key reaches among those shown. */
+  _tabStop(items) {
+    const shown = (key) => items.some((item) => item.dataMode === key);
+    return [this._focusedKey, this.activeKey].find(shown) ?? items[0]?.dataMode;
   }
 
   get activeKey() {
@@ -669,6 +705,10 @@ class YcCollectionGallery extends LitElement {
     const actions = this._itemActions;
     const model = this.model;
     const appearance = browserPreviewAppearance(this.config);
+    // The text layouts show every item, the others a page of them.
+    const stop = this._tabStop(
+      style.startsWith("preview-") || style === "original" ? pagination.items : items,
+    );
     return {
       config: this.config,
       items,
@@ -694,11 +734,13 @@ class YcCollectionGallery extends LitElement {
         Math.max(0, items.findIndex((item) => item.dataMode === this.activeKey)),
       matrix: { ...appearance, forceAspectRatio: true },
       matrixWidth: appearance.width,
+      stop,
       select: (key) => this._select(key),
       navigate: (delta) => this._navigate(delta),
       setIndex: (index) => this._navigate(0, index),
       setPage: (value) => this._changePage(value),
-      itemControls: (item) => this._itemControls(item, actions),
+      itemControls: (item, reachable = item.dataMode === stop) =>
+        this._itemControls(item, actions, reachable),
     };
   }
 
@@ -771,13 +813,14 @@ class YcCollectionGallery extends LitElement {
   // The delete / rename controls of an editable item in the card layouts
   // (list, grid, strip, carousel, album, Original; not the wheel, whose
   // items move, nor the text layouts, whose items are buttons).
-  _itemControls(item, { button, remove, rename }) {
+  _itemControls(item, { button, remove, rename }, reachable) {
     if (!item.editable || !(remove || rename)) return nothing;
     return html`${remove
       ? this._actionControl(
           `${button.classes} ${button.posClass} ${button.sideClass} yc-item-delete`,
           `Delete ${item.name}`,
           "",
+          reachable,
           () => this._openManage("delete", item),
         )
       : nothing}${rename
@@ -786,6 +829,7 @@ class YcCollectionGallery extends LitElement {
           `yc-item-rename${button.left ? " yc-right" : ""}`,
           `Rename ${item.name}`,
           "✎",
+          reachable,
           () => this._openManage("rename", item),
         )
       : nothing}`;
@@ -793,8 +837,9 @@ class YcCollectionGallery extends LitElement {
 
   // A control inside an item: a focusable span (an item can itself be a
   // button), whose activation never reaches the item (which would select it).
-  // Swipes and drags on it never move a carousel or an album.
-  _actionControl(className, label, text, activate) {
+  // Swipes and drags on it never move a carousel or an album. In the Tab
+  // order with its item (`reachable`).
+  _actionControl(className, label, text, reachable, activate) {
     const run = (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -804,7 +849,7 @@ class YcCollectionGallery extends LitElement {
     return html`<span
       class="${className} yc-item-action"
       role="button"
-      tabindex="0"
+      tabindex=${reachable ? "0" : "-1"}
       title=${label}
       aria-label=${label}
       @click=${run}

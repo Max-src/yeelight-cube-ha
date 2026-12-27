@@ -77,6 +77,8 @@ DISCOVERY_STEPS = {
     "async_step_usb", "async_step_zeroconf",
 }
 SETUP_EXCEPTIONS = {"ConfigEntryNotReady", "ConfigEntryAuthFailed", "ConfigEntryError"}
+# What raises them with a translated message (errors.py).
+SETUP_ERRORS = {"not_ready", "setup_failed"}
 # Home Assistant's errors, whose message can be translated (translation_key).
 TRANSLATABLE_ERRORS = ("HomeAssistantError", "ServiceValidationError", *sorted(SETUP_EXCEPTIONS))
 
@@ -355,13 +357,12 @@ def check_repair_issues(root):
 
 
 def check_exception_translations(root):
-    """Errors are raised through errors.py (invalid / failed, with a message
-    in strings.json), never as plain HomeAssistantError or
-    ServiceValidationError texts; the setup's errors (ConfigEntryNotReady...)
-    name their message too; every key used has its message."""
+    """Errors are raised through errors.py (invalid, failed, and the setup's
+    not_ready and setup_failed, with a message in strings.json), never as
+    plain texts; every key used has its message."""
     messages = json.loads((root / "strings.json").read_text(encoding="utf-8")).get("exceptions", {})
     problems = []
-    used = re.compile(r'\b(?:invalid|failed|InputError)\(\s*"(\w+)"')
+    used = re.compile(r'\b(?:invalid|failed|not_ready|setup_failed|InputError)\(\s*"(\w+)"')
     untranslated = re.compile(rf"raise (?:{'|'.join(TRANSLATABLE_ERRORS)})\((?!\s*translation_domain)")
     for path in sorted(root.glob("*.py")):
         if path.name == "errors.py":
@@ -421,7 +422,7 @@ def check_test_before_setup(root):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Raise) and node.exc is not None:
                 exc = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
-                if getattr(exc, "id", None) in SETUP_EXCEPTIONS:
+                if getattr(exc, "id", None) in SETUP_EXCEPTIONS | SETUP_ERRORS:
                     return []
     return [f"nothing raises one of {sorted(SETUP_EXCEPTIONS)}"]
 

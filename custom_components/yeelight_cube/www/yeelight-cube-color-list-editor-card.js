@@ -359,16 +359,7 @@ class YeelightCubeColorListEditorCard extends ColorInfoMixin(
       console.error("Error saving palette:", err);
       return;
     }
-    // Force sensor update to get fresh data immediately
-    if (this.config?.palette_sensor) {
-      try {
-        await commands.call(this._hass, "homeassistant", "update_entity", {
-          entity_id: this.config.palette_sensor,
-        });
-      } catch (err) {
-        console.error("Error refreshing palette sensor:", err);
-      }
-    }
+    await commands.refreshSensor(this._hass, this.config?.palette_sensor);
   }
 
   // ----- Hex inputs -----------------------------------------------------

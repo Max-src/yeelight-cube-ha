@@ -124,6 +124,10 @@ class ConfigEntryNotReady(HomeAssistantError):
     pass
 
 
+class ConfigEntryError(HomeAssistantError):
+    pass
+
+
 class BulbException(Exception):
     """python-yeelight's BulbException."""
 
@@ -223,7 +227,7 @@ def install_stubs() -> None:
             setattr(sys.modules[parent], child, sys.modules[name])
     sys.modules["homeassistant.core"].__dict__.setdefault("callback", lambda function: function)
     exceptions = sys.modules["homeassistant.exceptions"].__dict__
-    for error in (HomeAssistantError, ServiceValidationError, ConfigEntryNotReady):
+    for error in (HomeAssistantError, ServiceValidationError, ConfigEntryNotReady, ConfigEntryError):
         exceptions.setdefault(error.__name__, error)
     for name in ("Unauthorized", "UnknownUser"):
         exceptions.setdefault(name, type(name, (HomeAssistantError,), {}))
@@ -617,16 +621,44 @@ class QuietLogger:
         return False
 
 
+# The cards stop replaying an effect's history after 20 ms and show an
+# earlier frame (lamp-renderers.js REPLAY_MS): on a clock that stands still
+# they never do, so what they draw doesn't depend on the machine's speed.
+_STILL_CLOCK = "performance.now = () => 0;"
+
+
+@contextlib.contextmanager
+def full_replays():
+    """The same in Python: every effect drawn in this thread replays its
+    history in full (lamp_core.full_replay) rather than for 100 ms. For a
+    test file that compares frames:
+
+        def setUpModule():
+            unittest.enterModuleContext(full_replays())
+    """
+    with contextlib.ExitStack() as replays:
+        for name, loaded in list(sys.modules.items()):
+            if name.rpartition(".")[2] == "lamp_core":
+                replays.enter_context(loaded.full_replay())
+        yield
+
+
+def node_json(script, data=None):
+    """What a JS module script prints, as JSON (`data`: its stdin, JSON)."""
+    return NodeRun(script, data).result()
+
+
 class NodeRun:
     """A Node script started now and read later (`result()`: its stdout as
-    JSON), so the Python side of a comparison is computed while it runs."""
+    JSON), so the Python side of a comparison is computed while it runs.
+    A module script (not a file) runs on a still clock (_STILL_CLOCK)."""
 
     def __init__(self, script, data=None, module_type=True, cwd=None):
         import shutil
         import subprocess
 
         command = [shutil.which("node")]
-        command += ["--input-type=module", "-e", script] if module_type else [script]
+        command += ["--input-type=module", "-e", _STILL_CLOCK + script] if module_type else [script]
         self._process = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8", cwd=cwd,

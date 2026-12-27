@@ -29,11 +29,13 @@ import time
 import unittest
 import zlib
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS))
-from fakes import slow  # noqa: E402
+from fakes import full_replays, node_json, slow  # noqa: E402
+
 ROOT = TESTS.parent / "custom_components" / "yeelight_cube"
 FIXTURE = TESTS / "fixtures" / "lamp_effects.json.gz"
 # Slot 51 (Music noise equalizer) is stored placed through the flags the lamp
@@ -63,6 +65,10 @@ _JS_MEDIAN_MS = 3.0
 _PYTHON_COLD_MS = 150.0
 _JS_COLD_MS = 30.0
 _IMPORT_MS = 50.0
+
+def setUpModule():
+    unittest.enterModuleContext(full_replays())
+
 
 _fixture = None
 _node = None
@@ -409,12 +415,15 @@ class TimelineTests(unittest.TestCase):
     def test_a_replay_never_stalls(self):
         config = tide()["default"]
         timeline = self.timeline(config, _history_slot(pause=0.002))
-        began = time.perf_counter()
-        frame = timeline.frame_at(1900)
-        self.assertLess(time.perf_counter() - began, 0.5)
-        reached = _seen(frame)
-        self.assertLess(reached, 1901)
-        self.assertGreater(_seen(timeline.frame_at(1900)), reached)  # it catches up
+        # In a thread of its own: this one replays in full (setUpModule).
+        with ThreadPoolExecutor(1) as preview:
+            began = time.perf_counter()
+            frame = preview.submit(timeline.frame_at, 1900).result()
+            self.assertLess(time.perf_counter() - began, 0.5)
+            reached = _seen(frame)
+            self.assertLess(reached, 1901)
+            again = preview.submit(timeline.frame_at, 1900).result()
+            self.assertGreater(_seen(again), reached)  # it catches up
 
     def test_threads_read_one_timeline(self):
         config = tide()["default"]
@@ -439,6 +448,9 @@ class TimelineTests(unittest.TestCase):
     def test_cold_start(self):
         worst = {}
         seen = set()
+        # In a thread of its own, as a preview: this one replays in full.
+        preview = ThreadPoolExecutor(1)
+        self.addCleanup(preview.shutdown)
         for name, _key, config, _slot in registered():
             if name in seen:
                 continue
@@ -452,7 +464,7 @@ class TimelineTests(unittest.TestCase):
                 for _ in range(3):
                     timeline = self.timeline(config)
                     began = time.perf_counter()
-                    timeline.frame_at(target)
+                    preview.submit(timeline.frame_at, target).result()
                     attempts.append((time.perf_counter() - began) * 1000)
                     if attempts[-1] < 2 * _PYTHON_COLD_MS:
                         break
@@ -715,8 +727,6 @@ class WhatTheLampRunsTests(unittest.TestCase):
                 for render in sorted(config["frames"], key=int):
                     if int(render) < first:
                         continue
-                    # Computed ahead: a replay's time limit is the timeline's test.
-                    timelines["timeline_for"](settings).frame_at(int(render), True)
                     phase = (int(render) - first + 0.5) * 0.04 * (0.25 + speed / 55.0)
                     frame = preview(name, phase, label, override, mode, speed)
                     with self.subTest(effect=name, config=key, render=render):
@@ -859,11 +869,7 @@ class WhatTheLampRunsTests(unittest.TestCase):
             f"const m = await import({json.dumps((ROOT / 'www' / 'lamp-renderers.js').as_uri())});"
             "process.stdout.write(JSON.stringify([...m.CLOCK_DIRECT_BACKGROUNDS].sort((a, b) => a - b)));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        self.assertEqual(sorted(CONST["CLOCK_DIRECT_BACKGROUNDS"]), json.loads(result.stdout))
+        self.assertEqual(sorted(CONST["CLOCK_DIRECT_BACKGROUNDS"]), node_json(script))
 
     def test_mirrored_comets_has_no_mirror_behind_the_clock(self):
         # On its own, its first render sets the mirror (each comet drawn twice,
@@ -885,11 +891,7 @@ class WhatTheLampRunsTests(unittest.TestCase):
             "const s = m.lampClockSettings('Mirrored comets', 128);"
             "process.stdout.write(JSON.stringify([...m.exactFrames(s, 0, 400)].map((f) => Array.from(f))));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        self.assertEqual([list(frame) for frame in clock], json.loads(result.stdout))
+        self.assertEqual([list(frame) for frame in clock], node_json(script))
 
     def test_the_noise_equalizer_is_mirrored_behind_the_clock(self):
         # Its first render adds 0x42 to its flags; behind the clock that
@@ -911,11 +913,7 @@ class WhatTheLampRunsTests(unittest.TestCase):
             f"const s = m.lampClockSettings({json.dumps(SLOT_NAME[51])}, 128);"
             "process.stdout.write(JSON.stringify([...m.exactFrames(s, 0, 300)].map((f) => Array.from(f))));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        self.assertEqual([list(frame) for frame in mirrored], json.loads(result.stdout))
+        self.assertEqual([list(frame) for frame in mirrored], node_json(script))
 
     def test_a_background_started_directly_moves_the_digits(self):
         # The clock's digits go through the same writer as the background:
@@ -944,11 +942,7 @@ class WhatTheLampRunsTests(unittest.TestCase):
             "for (const f of [0x05, 0x0f, 0x47]) out[f] = Array.from({ length: 100 }, (_, i) => m.clockDigitTargets(i, f));"
             "process.stdout.write(JSON.stringify(out));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        js = json.loads(result.stdout)
+        js = node_json(script)
         for value in (0x05, 0x0F, 0x47):
             self.assertEqual([targets(i, value) for i in range(100)], js[str(value)])
 

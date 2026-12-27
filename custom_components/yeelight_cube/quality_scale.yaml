@@ -184,11 +184,10 @@ rules:
     status: done
     comment: Every entity is named by its translation key (strings.json).
   exception-translations:
-    status: todo
+    status: done
     comment: >-
-      The actions' and controls' errors are raised through errors.py with
-      their message in strings.json; the setup's ConfigEntryNotReady and
-      ConfigEntryError (__init__.py, storage.py) still raise English text.
+      The actions', the controls' and the setup's errors are raised through
+      errors.py, with their message in strings.json.
   icon-translations:
     status: done
     comment: Every entity's icon is in icons.json (by translation key).

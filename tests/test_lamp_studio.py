@@ -11,7 +11,6 @@ import random
 from datetime import datetime
 import runpy
 import shutil
-import subprocess
 import time
 import unittest
 from types import SimpleNamespace
@@ -22,7 +21,9 @@ from tests.test_native_features import (
     CONSTANTS, LAMP_RENDERERS, NATIVE_PREVIEW, ROOT, _load_standalone_functions,
     import_pure_module,
 )
-from fakes import FakeHass, instant_sleeps, light_state, make_light, module, run
+from fakes import (
+    FakeHass, full_replays, instant_sleeps, light_state, make_light, module, node_json, run,
+)
 from virtual_clock import VirtualClockTestCase
 
 # The stream draws its frames inside lamp_core.full_replay (the real one).
@@ -42,6 +43,10 @@ ANIMATIONS = {name for name, spec in EFFECTS.items() if spec.get("animation")}
 LISTED = {name for name, spec in EFFECTS.items() if not spec.get("hidden")}
 RED, GREEN, BLUE, YELLOW = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0)
 PALETTE = [RED, GREEN, BLUE]
+
+
+def setUpModule():
+    unittest.enterModuleContext(full_replays())
 
 
 def nearest_entry(pixel, palette):
@@ -241,11 +246,7 @@ class StudioRuleTests(unittest.TestCase):
             " start: [0, 1, 40, 15003, 30001].map((r) => s.studioFrameAt('Building Blocks', r, 'Right', 128, null, null, palettes[1], true)),"
             " looks: s.STUDIO_LOOKS }));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        out = json.loads(result.stdout)
+        out = node_json(script)
         expected = [
             [list(pixel) for pixel in studio_frame(e, t, d, v, o, i, palettes[p])]
             for e, t, d, v, o, i, p in cases
@@ -302,11 +303,7 @@ class PaletteRuleParityTests(unittest.TestCase):
             " clock: [0, 7, 90].map((at) => s.studioClockBackgroundAt('Fire', at, 128, 128, palettes[1], false)),"
             "}));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        out = json.loads(result.stdout)
+        out = node_json(script)
         self.assertEqual([NATIVE_PREVIEW["effect_offers_color_mode"](n, "palette") for n in names], out["offers"])
         self.assertEqual(
             [[STUDIO["studio_runs"](n, "palette", p) for p in palettes] for n in names], out["runs"],
@@ -335,17 +332,13 @@ class AnimationTests(unittest.TestCase):
             "process.stdout.write(JSON.stringify(keys.map((k) => [null, 'app'].map((layout) =>"
             " [0.3, 2.7, 5.1].map((t) => a.animationFrame(k, t, 'left', layout, 150, null, palette))))));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
         frame = ANIMATION_MODULE["animation_frame"]
         expected = [
             [[[list(pixel) for pixel in frame(key, t, "left", layout, 150, None, PALETTE)]
               for t in (0.3, 2.7, 5.1)] for layout in (None, "app")]
             for key in keys
         ]
-        self.assertEqual(expected, json.loads(result.stdout))
+        self.assertEqual(expected, node_json(script))
 
     def test_the_gif_is_recolored_and_fits_256_colors(self):
         many = [((index * 37) % 256, (index * 91) % 256, (index * 53) % 256) for index in range(16)]

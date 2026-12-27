@@ -550,6 +550,21 @@
         },
         "yeelight_not_ignored": {
             "message": "Could not ignore the Yeelight device at {ip}: {error}"
+        },
+        "lamp_moved": {
+            "message": "The Yeelight Cube moved from {old_ip} to {new_ip}: trying again there."
+        },
+        "lamp_unreachable": {
+            "message": "The Yeelight Cube at {ip} is not reachable: Home Assistant tries again automatically."
+        },
+        "light_setup_failed": {
+            "message": "The light of the Yeelight Cube at {ip} could not be set up: {error}"
+        },
+        "light_setup_timeout": {
+            "message": "The light of the Yeelight Cube at {ip} took too long to set up: Home Assistant tries again automatically."
+        },
+        "storage_load_failed": {
+            "message": "The saved palettes, pixel arts and presets could not be loaded: {error}"
         }
     },
     "services": {

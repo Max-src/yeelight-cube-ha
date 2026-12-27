@@ -49,7 +49,7 @@ module.exports = async (t) => {
       clean[`lamp ${from}->${to}`] = await nextFrames(frame(".lamp-preview-css", ".lamp-dot"));
     }
     for (const [from, to] of [["right", "down"], ["down", "right"]]) {
-      localStorage.removeItem("yeelight_cube_matrix_view");
+      localStorage.removeItem("yeelight_cube_matrix_view:light.a");
       setOrientation(from);
       await mount("yeelight-cube-draw-card", { entity: "light.a", show_pixelart_gallery: false });
       card.matrix = Array.from({ length: 100 }, (_, i) =>

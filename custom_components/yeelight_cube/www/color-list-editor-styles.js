@@ -21,11 +21,6 @@ export const COLOR_LIST_EDITOR_STYLES = css`
         * {
           box-sizing: border-box;
         }
-        /* Block ALL native color inputs from receiving clicks.
-           Color picking is handled by wrapper click handlers that call _openColorPickerAt(). */
-        input[type="color"] {
-          pointer-events: none !important;
-        }
         > div {
           max-width: 100%;
           overflow: hidden;
@@ -75,7 +70,6 @@ export const COLOR_LIST_EDITOR_STYLES = css`
         }
         .color-grid-swatch { position: relative; width: calc(114.29px * var(--card-size-multiplier, 0.7)); height: calc(114.29px * var(--card-size-multiplier, 0.7)); border-radius: calc(17.14px * var(--card-size-multiplier, 0.7)); box-shadow: 0 2px 8px rgba(0,0,0,0.15); cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
         .color-grid-swatch:hover { transform: translateY(-4px); box-shadow: 0 4px 16px rgba(0,0,0,0.25); }
-        .grid-color-picker { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: calc(85.71px * var(--card-size-multiplier, 0.7)); height: calc(85.71px * var(--card-size-multiplier, 0.7)); opacity: 0; cursor: pointer; pointer-events: none; }
         .grid-remove-btn { 
           /* Positioning only - styles come from deleteButtonStyles */
           position: absolute; 
@@ -144,13 +138,6 @@ export const COLOR_LIST_EDITOR_STYLES = css`
           position: relative;
           flex-shrink: 0;
         }
-        .compact-color-input {
-          position: absolute;
-          inset: 0;
-          opacity: 0;
-          cursor: pointer;
-          pointer-events: none;
-        }
         .compact-color-name {
           font-size: calc(0.75em * var(--card-size-multiplier, 0.7));
           color: var(--secondary-text-color, #6c757d);
@@ -213,16 +200,6 @@ export const COLOR_LIST_EDITOR_STYLES = css`
         .chip-color-swatch:hover {
           transform: scale(1.1);
           border-color: rgba(255, 255, 255, 0.8);
-        }
-        .chip-color-input {
-          position: absolute;
-          inset: 0;
-          opacity: 0;
-          cursor: pointer;
-          pointer-events: none;
-          border-radius: 50%;
-          width: 100%;
-          height: 100%;
         }
         .chip-content {
           font-family: monospace;
@@ -323,13 +300,6 @@ export const COLOR_LIST_EDITOR_STYLES = css`
           position: relative;
           cursor: pointer;
           flex-shrink: 0;
-        }
-        .tile-color-input {
-          position: absolute;
-          inset: 0;
-          opacity: 0;
-          cursor: pointer;
-          pointer-events: none;
         }
         .tile-info {
           flex: 1;
@@ -439,13 +409,6 @@ export const COLOR_LIST_EDITOR_STYLES = css`
         .row-item:active {
           cursor: grabbing;
         }
-        .row-color-input {
-          position: absolute;
-          inset: 0;
-          opacity: 0;
-          cursor: pointer;
-          pointer-events: none;
-        }
         .row-content {
           display: flex;
           align-items: center;
@@ -497,9 +460,6 @@ export const COLOR_LIST_EDITOR_STYLES = css`
            to avoid interfering with HTML5 drag. Re-enable on hover.
            On touch devices (no hover), leave pointer-events enabled. */
         @media (hover: hover) {
-          .row-color-input {
-            pointer-events: none;
-          }
           .row-content {
             pointer-events: none;
           }
@@ -758,16 +718,6 @@ export const COLOR_LIST_EDITOR_STYLES = css`
           min-height: 0;
           position: relative;
         }
-        .card-color-picker {
-          position: absolute;
-          inset: 0;
-          opacity: 0;
-          cursor: pointer;
-          width: 100%;
-          height: 100%;
-          border: none;
-          pointer-events: none;
-        }
         .card-color-bar.clickable {
           cursor: pointer;
         }
@@ -919,13 +869,6 @@ export const COLOR_LIST_EDITOR_STYLES = css`
 
         /* Shared Delete Button Styles */
         ${unsafeCSS(deleteButtonStyles)}
-        /* The last color's Remove (disabled: a lamp keeps one color). */
-        .delete-btn-cross:disabled {
-          opacity: 0.35;
-          filter: grayscale(1);
-          cursor: not-allowed;
-          transform: none !important;
-        }
         /* The colors' keyboard controls (data-color-key, keyboard-access.js):
            an outline from the keyboard only; inside a card's face, drawn in. */
         ${unsafeCSS(focusRing("#color-list [data-color-key]", 2))}

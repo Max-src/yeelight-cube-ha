@@ -129,6 +129,7 @@ class YeelightCubeClockCardEditor extends YeelightEditorMixin(LitElement) {
             ${this._cardFrameSettings({
               placeholder: "Clock",
               lamps: "multiple",
+              previews: true,
             })}
             <!-- The active label: in Global Settings on every card. -->
             ${createToggleRow(

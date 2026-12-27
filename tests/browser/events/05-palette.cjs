@@ -113,7 +113,8 @@ module.exports = async (t) => {
     /linear-gradient/,
     "palette chips: the palette's colors",
   );
-  // Items are keyboard buttons: Enter applies the palette.
+  // Items are keyboard buttons: Enter applies the palette (one Tab stop, the
+  // first here: 40-keyboard-access.cjs).
   await paletteCard({ style_selector_style: "preview-list" });
   const sea =
     'yeelight-cube-palette-card yc-collection-gallery .gallery-item[data-mode="palette:1"]';
@@ -125,7 +126,7 @@ module.exports = async (t) => {
         node.tabIndex,
         node.getAttribute("aria-label"),
       ]),
-    ["button", 0, "Sea: Apply to the lamps"],
+    ["button", -1, "Sea: Apply to the lamps"],
   );
   await page.locator(sea).focus();
   await page.keyboard.press("Enter");

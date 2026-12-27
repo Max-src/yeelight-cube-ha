@@ -8,7 +8,6 @@ import runpy
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import threading
 import types
@@ -24,7 +23,7 @@ ORIENTATIONS = ("right", "down", "left", "up")
 
 sys.path.insert(0, str(Path(__file__).parent))
 from ha_stubs import import_pure_module, load_camera_module  # noqa: E402
-from tests.fakes import light_state
+from tests.fakes import light_state, node_json
 
 VIEW = import_pure_module("matrix_view")
 STORAGE = import_pure_module("pixel_art_storage")
@@ -95,11 +94,7 @@ class ViewerFrameTests(unittest.TestCase):
             " return { cols: view.cols, source: view.source }; }),"
             "}));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        js = json.loads(result.stdout)
+        js = node_json(script)
         for orientation in ORIENTATIONS:
             self.assertEqual(js["frames"][orientation], VIEW.viewer_frame(list(range(100)), orientation))
         for vertical, view in zip((False, True), js["views"]):

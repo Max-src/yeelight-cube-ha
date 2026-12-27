@@ -179,7 +179,7 @@ export function renderModeControlSettings(
       ? renderSettingsBox(
           "Favourite Controls",
           html`
-            ${toggle("Animated Previews", "favourites_show_previews")}
+            ${toggle("Show Previews", "favourites_show_previews")}
             ${toggle(`Show ${noun === "effect" ? "effect" : "style"} family icon`, "favourites_show_family_icons")}
             <div class="hint">Each favourite's family (🔥 Glow, 🎵 Music...), named when you hover it.</div>
             ${config.favourites_show_previews === false

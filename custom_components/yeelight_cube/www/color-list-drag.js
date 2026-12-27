@@ -6,7 +6,7 @@ import { ITEM_DRAG_SELECTORS, handCardsPerRow, isRgb } from "./color-list-utils.
 import { startReorderDrag } from "./reorder-drag.js";
 
 // Controls inside an item that never start a drag.
-const NO_DRAG = "input, button, select, textarea, .chip-remove, .compact-remove, .tile-remove, .row-remove, .grid-remove-btn, .grid-color-picker";
+const NO_DRAG = "input, button, select, textarea, .chip-remove, .compact-remove, .tile-remove, .row-remove, .grid-remove-btn";
 
 export const ColorListDragMixin = (Base) => class extends Base {
   // ----- Drag and drop reordering -------------------------------------

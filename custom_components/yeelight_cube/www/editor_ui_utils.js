@@ -31,6 +31,7 @@ import {
 import { withItemLabel } from "./card-config.js";
 import { normalizeButtonShape } from "./carousel-utils.js";
 import { cubeLampEntities } from "./card-base.js";
+import { activateOnKey } from "./keyboard-access.js";
 
 // A folded list (YeelightEditorMixin._foldedList), opened, scrolls past this
 // height (px).
@@ -197,12 +198,7 @@ export function renderEditorSection(id, title, open, onToggle, content) {
         aria-expanded=${String(open)}
         aria-controls=${`section-${id}`}
         @click=${onToggle}
-        @keydown=${(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            onToggle();
-          }
-        }}
+        @keydown=${activateOnKey(() => onToggle())}
       >
         ${title}
         <ha-icon
@@ -494,15 +490,18 @@ export const YeelightEditorMixin = (Base) =>
     /**
      * The settings of the shared card frame (card-shell.js), first in every
      * card editor's Global Settings and in this order: title, lamps, card
-     * background, lamp status (offered when the card controls lamps).
+     * background, lamp status (offered when the card controls lamps),
+     * animated previews (offered when the card has some).
      *
      * @param {Object} options
      * @param {string} options.placeholder - the title field's placeholder
      * @param {"multiple"|"single"} [options.lamps] - the lamp picker's mode;
      *   omitted for a card without lamps
      * @param {string} [options.lampsHint] - what the chosen lamps are for
+     * @param {boolean} [options.previews] - whether the card's previews are
+     *   animated (preview-animation.js previewsPaused)
      */
-    _cardFrameSettings({ placeholder, lamps, lampsHint = "" }) {
+    _cardFrameSettings({ placeholder, lamps, lampsHint = "", previews = false }) {
       const config = this._config || {};
       return html`
         <div class="form-row">
@@ -545,6 +544,19 @@ export const YeelightEditorMixin = (Base) =>
               (event) =>
                 this._setOption("show_lamp_status", event.target.checked),
             )
+          : ""}
+        ${previews
+          ? html`${createToggleRow(
+                "Animate Previews",
+                "animate_previews",
+                config.animate_previews !== false,
+                (event) =>
+                  this._setOption("animate_previews", event.target.checked),
+              )}
+              <div class="hint">
+                Off: every preview of this card holds its first picture (a
+                clock still shows the time). The lamp itself is not changed.
+              </div>`
           : ""}
       `;
     }

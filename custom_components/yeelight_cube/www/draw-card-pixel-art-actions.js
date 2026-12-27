@@ -95,7 +95,7 @@ export const PixelArtActionsMixin = (Base) => class extends Base {
     );
     if (!saved) return false;
     const context = store.context;
-    await this._refreshEntity(sensor);
+    await this._commands.refreshSensor(this.hass, sensor);
     if (context !== store.context) return true;
     // A state update can carry the content hash before the array: wait for
     // the array that holds the new name.
@@ -252,7 +252,7 @@ export const PixelArtActionsMixin = (Base) => class extends Base {
       )
         throw new Error("The pixel-art collection changed. Please retry.");
 
-      await this._refreshEntity(pixelartSensor);
+      await this._commands.refreshSensor(this.hass, pixelartSensor);
 
       this._showImportStatus("success");
     } catch (err) {

@@ -318,7 +318,7 @@ class DeviceLifecycleTests(unittest.IsolatedAsyncioTestCase):
         hass = SimpleNamespace(async_add_executor_job=AsyncMock(return_value=bulbs), data={},
             config_entries=SimpleNamespace(async_update_entry=Mock()))
         dismiss = Mock()
-        helpers = self.init_helpers({"_async_try_rediscover", "_is_cubelite_model"},
+        helpers = self.init_helpers({"_async_try_rediscover"},
                                     discover_bulbs=Mock(), _async_dismiss_own_discovery_flows=dismiss,
                                     rediscovery=import_pure_module("rediscovery"))
         rediscover = helpers["_async_try_rediscover"]
@@ -340,7 +340,7 @@ class DeviceLifecycleTests(unittest.IsolatedAsyncioTestCase):
         hass = SimpleNamespace(async_add_executor_job=AsyncMock(return_value=[]), data={},
             config_entries=SimpleNamespace(async_update_entry=Mock()))
         backoff = import_pure_module("rediscovery")
-        helpers = self.init_helpers({"_async_try_rediscover", "_is_cubelite_model"},
+        helpers = self.init_helpers({"_async_try_rediscover"},
                                     discover_bulbs=Mock(), _async_dismiss_own_discovery_flows=Mock(),
                                     rediscovery=backoff)
         entry = SimpleNamespace(entry_id="off-at-night", data={CONSTANTS["CONF_DEVICE_ID"]: "0x1"})

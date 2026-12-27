@@ -6,7 +6,6 @@ import re
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP # type: ignore
 from homeassistant.core import HomeAssistant, callback as ha_callback # type: ignore
 from homeassistant.config_entries import ConfigEntry # type: ignore
-from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady # type: ignore
 from homeassistant.exceptions import HomeAssistantError  # type: ignore
 from yeelight import BulbException  # type: ignore
 from homeassistant.helpers.typing import ConfigType # type: ignore
@@ -17,6 +16,7 @@ from .lamp_protocol import check_tcp
 from .device_profile import is_cube_model
 from . import rediscovery, remote_playlist_backup
 from .discovery_services import async_setup_services
+from .errors import not_ready, setup_failed
 from .issues import clear_problems
 from .runtime_data import CubeConfigEntry, CubeRuntimeData
 from .storage import async_load_storage, async_save_data
@@ -180,13 +180,6 @@ async def _async_register_lovelace_resources(
         return False
 
 
-def _is_cubelite_model(model: str) -> bool:
-    """Whether an SSDP model string is a lamp this integration drives: a
-    Cube Lite or a Cube Matrix (device_profile.is_cube_model, the check every
-    discovery path shares)."""
-    return is_cube_model(model)
-
-
 async def _async_serve_card_files(hass: HomeAssistant) -> None:
     """Serve the cards' files (www/) at FRONTEND_URL_BASE, with their
     caching rules."""
@@ -345,14 +338,14 @@ def _schedule_device_discovery(hass: HomeAssistant) -> None:
     # The scan also re-runs every 10 minutes to detect devices that changed
     # IP via DHCP while HA was running.
     @ha_callback
-    def _discover_cubelite_devices(_hass=None):
+    def _discover_cubes(_hass=None):
         """Once Home Assistant has started (at once when the integration is
         added later: no 10-minute wait for the first scan)."""
-        hass.async_create_task(_async_ssdp_discover_cubelite(hass))
+        hass.async_create_task(_async_ssdp_discover_cubes(hass))
 
     from homeassistant.helpers.start import async_at_started  # type: ignore
 
-    async_at_started(hass, _discover_cubelite_devices)
+    async_at_started(hass, _discover_cubes)
 
     # Periodic SSDP scan (every 10 min) — catches IP changes at runtime.
     # The discovery flow's config_flow logic handles dedup and IP migration.
@@ -360,7 +353,7 @@ def _schedule_device_discovery(hass: HomeAssistant) -> None:
     from datetime import timedelta
 
     async def _periodic_ssdp_scan(_now=None):
-        await _async_ssdp_discover_cubelite(hass)
+        await _async_ssdp_discover_cubes(hass)
 
     # This is component-global discovery: it is intentionally kept alive for the
     # whole HA session (not per-config-entry) so new Cubes are still found even
@@ -560,12 +553,8 @@ async def _async_require_reachable(
         if new_ip:
             # Entry data already updated inside _async_try_rediscover.
             # Raise ConfigEntryNotReady so HA retries immediately with the new IP.
-            raise ConfigEntryNotReady(
-                f"Yeelight Cube moved from {ip_address} to {new_ip} — retrying"
-            ) from err
-        raise ConfigEntryNotReady(
-            f"Yeelight Cube at {ip_address} is not reachable — will retry automatically"
-        ) from err
+            raise not_ready("lamp_moved", old_ip=ip_address, new_ip=new_ip) from err
+        raise not_ready("lamp_unreachable", ip=ip_address) from err
 
 
 async def _async_require_light(hass: HomeAssistant, entry: CubeConfigEntry, ip_address: str) -> None:
@@ -586,9 +575,11 @@ async def _async_require_light(hass: HomeAssistant, entry: CubeConfigEntry, ip_a
     exc = runtime.light_error
     reason = "it did not finish in time" if exc is None else (str(exc) or type(exc).__name__)
     if exc is not None and not isinstance(exc, (OSError, BulbException)):
-        raise ConfigEntryError(f"Light platform setup failed for {ip_address}: {reason}") from exc
+        raise setup_failed("light_setup_failed", ip=ip_address, error=reason) from exc
     _LOGGER.warning("[SETUP] Light platform setup failed for %s — will retry: %s", ip_address, reason)
-    raise ConfigEntryNotReady(f"Light platform setup failed for {ip_address}: {reason}") from exc
+    if exc is None:
+        raise not_ready("light_setup_timeout", ip=ip_address)
+    raise not_ready("light_setup_failed", ip=ip_address, error=reason) from exc
 
 
 async def _async_store_device_id(
@@ -675,7 +666,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CubeConfigEntry) -> bool
     return True
 
 
-async def _async_ssdp_discover_cubelite(hass: HomeAssistant) -> None:
+async def _async_ssdp_discover_cubes(hass: HomeAssistant) -> None:
     """Scan the LAN for Yeelight Cube lamps and create discovery flows.
 
     CubeLite devices do NOT advertise via _miio._udp.local. mDNS, so HA's
@@ -702,7 +693,7 @@ async def _async_ssdp_discover_cubelite(hass: HomeAssistant) -> None:
                 bulb_ip, model, device_id, device_name,
             )
 
-            if not _is_cubelite_model(model):
+            if not is_cube_model(model):
                 continue  # Not a Yeelight Cube
 
             _LOGGER.debug(
@@ -803,11 +794,11 @@ async def _async_try_rediscover(
             device_id = str(capabilities.get("id", ""))
 
             _LOGGER.debug(
-                "[REDISCOVER]   Device: ip=%s model=%s id=%s is_cubelite=%s",
-                bulb_ip, model, device_id, _is_cubelite_model(model),
+                "[REDISCOVER]   Device: ip=%s model=%s id=%s is_cube=%s",
+                bulb_ip, model, device_id, is_cube_model(model),
             )
 
-            if not _is_cubelite_model(model):
+            if not is_cube_model(model):
                 continue
 
             if device_id and (

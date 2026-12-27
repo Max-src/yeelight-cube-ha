@@ -291,7 +291,7 @@ Adding the lamp to Home Assistant's Matter integration also gives you:
 
 This component includes custom Lovelace cards for your dashboards.
 
-Every card comes with a **visual configuration editor** - click the pencil icon to customize without YAML. Each section can be configured independently, and most sections offer **multiple display styles and layout modes**. Every card also accepts `title`, `show_card_background` (off: a transparent card) and `show_lamp_status` (the lamp's state in the header).
+Every card comes with a **visual configuration editor** - click the pencil icon to customize without YAML. Each section can be configured independently, and most sections offer **multiple display styles and layout modes**. Every card also accepts `title`, `show_card_background` (off: a transparent card) and `show_lamp_status` (the lamp's state in the header). The Clock, Native Effects and Preview cards also accept `animate_previews` (off: their previews hold still).
 
 > [!IMPORTANT]
 > After installing or updating, do a hard refresh (`Ctrl+F5`) in your browser if the cards don't appear.
@@ -812,7 +812,7 @@ The pixel art editor: draw, save to your gallery, and send to one or more lamps 
 | **Pixel art gallery** | Your pixel arts as previews (grid, list, carousel…) or buttons, with optional search; a click loads one (and sends it with *Apply to lamp automatically*). Rename, delete and reorder them |
 | **Official pixel arts** | The 68 official drawings beside yours, in groups (as tabs or another layout); choose which ones show, and filter flat / standing |
 | **Import/Export** | Import and export collections as JSON |
-| **Keyboard** | Tab to the drawing, arrow keys move the cursor cell, Enter or Space uses the current tool; in the Wheel and Album galleries, arrow keys turn them and Enter loads |
+| **Keyboard** | Tab to the drawing, arrow keys move the cursor cell, Enter or Space uses the current tool; in the gallery, arrow keys go from one drawing to the next (Tab: its Delete and Rename) and Enter loads it |
 
 <details>
 <summary>View editor sections</summary>

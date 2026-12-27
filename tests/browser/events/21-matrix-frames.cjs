@@ -31,12 +31,12 @@ module.exports = async (t) => {
     }
     hass.states["light.a"] = { ...hass.states["light.a"], attributes: { ...attributes, device_orientation: previous } };
     for (const vertical of [false, true]) {
-      localStorage.setItem("yeelight_cube_matrix_view", JSON.stringify(vertical));
+      localStorage.setItem("yeelight_cube_matrix_view:light.a", JSON.stringify(vertical));
       await mount("yeelight-cube-draw-card", { entity: "light.a", show_pixelart_gallery: false });
       await new Promise((resolve) => setTimeout(resolve, 100));
       results[`draw ${vertical ? "vertical" : "landscape"}`] = ratios(card.shadowRoot.querySelector(".matrix"));
     }
-    localStorage.removeItem("yeelight_cube_matrix_view");
+    localStorage.removeItem("yeelight_cube_matrix_view:light.a");
     return results;
   });
   const same = (a, b, label) => {

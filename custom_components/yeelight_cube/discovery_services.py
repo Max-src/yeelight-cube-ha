@@ -106,7 +106,7 @@ def async_setup_services(hass: HomeAssistant):
     async def create_cube_discovery(call: ServiceCall):
         """Offer the lamp at this address as discovered (Settings → Devices &
         services), through the config flow's discovery step, as the network
-        scan does (__init__._async_ssdp_discover_cubelite)."""
+        scan does (__init__._async_ssdp_discover_cubes)."""
         raw = call.data[ATTR_IP_ADDRESS]
         try:
             ip_address = str(ipaddress.ip_address(raw.strip()))

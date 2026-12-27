@@ -11,6 +11,7 @@
  *   show_gallery, style_selector_style, preview_show_titles,
  *   show_brightness and the slider_* appearance of the lamp sliders,
  *   show_lamp_status (the shared card header, card-shell.js),
+ *   animate_previews (off: the previews hold still, preview-animation.js),
  *   item_labels (display names of a gallery's items, see itemLabel).
  *
  * A card's older names are aliases: normalizeCardOptions() moves them to the

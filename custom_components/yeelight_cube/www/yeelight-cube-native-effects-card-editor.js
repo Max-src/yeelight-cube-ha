@@ -131,6 +131,7 @@ class YeelightCubeNativeEffectsCardEditor extends YeelightEditorMixin(LitElement
           ${this._cardFrameSettings({
             placeholder: "Native Effects",
             lamps: "multiple",
+            previews: true,
           })}
         `,
       )}

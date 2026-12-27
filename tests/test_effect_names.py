@@ -6,12 +6,11 @@ cards: www/effect-names.js keeps the same tables)."""
 import asyncio
 import json
 import shutil
-import subprocess
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from tests.fakes import light_state
+from tests.fakes import light_state, node_json
 from tests.test_native_features import (
     CONSTANTS,
     LIGHT_SOURCE,
@@ -105,14 +104,6 @@ FORMER_STYLE_NAMES = {
     "Prism": "Comet stream", "51": "Music flipped equalizer",
 }
 STYLE_ID = {style["name"]: style_id for style_id, style in STYLES.items()}
-
-
-def node_json(script: str):
-    result = subprocess.run(
-        [shutil.which("node"), "--input-type=module", "-e", script],
-        text=True, capture_output=True, check=True,
-    )
-    return json.loads(result.stdout)
 
 
 class EffectNameTableTests(unittest.TestCase):

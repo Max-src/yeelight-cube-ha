@@ -71,6 +71,7 @@ class YeelightCubeLampPreviewCardEditor extends YeelightEditorMixin(LitElement) 
             ${this._cardFrameSettings({
               placeholder: "Lamp",
               lamps: "single",
+              previews: true,
             })}
         `)}
 

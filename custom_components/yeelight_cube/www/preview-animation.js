@@ -9,10 +9,22 @@
 //   • the frames the lamp's stream sends (stream-frames.js), subscribed only
 //     while the card is on screen and its tab shown;
 //   • the paint skipped when nothing changed: the same render of an effect,
-//     the same streamed frame at the same brightness.
+//     the same streamed frame at the same brightness;
+//   • the card's `animate_previews` option (previewsPaused): off, its previews
+//     hold still.
 import { createRafLoop, createVisibilityTracker } from "./matrix-animator.js";
 import { acquireStreamFrames } from "./stream-frames.js";
 import { RENDER_SECONDS } from "./lamp-timing.js";
+
+/** Whether a card's previews hold still, on their first frame (its
+ * `animate_previews` option is off). A clock's digits still follow the time,
+ * and a lamp preview still shows what its lamp changes to. Every animated
+ * preview asks here. */
+export const previewsPaused = (config) => config?.animate_previews === false;
+
+/** How often paused previews are painted: a clock's digits and colon, and the
+ * tiles that come on screen. */
+export const PAUSED_INTERVAL_MS = 500;
 
 /** An animation's seconds, advanced by `advance(frozen)` each frame: held
  * while frozen, and going on from the held moment afterwards (the frozen
@@ -48,15 +60,23 @@ export class PreviewClock {
  * A card's animated previews. `onFrame(due)` paints them: due = false on the
  * frames between the minimum interval's, while `smoothWhen()` says a preview
  * shows every render of the lamp (createRafLoop). `onShown()` is called when
- * the card comes back on screen (repaint what it shows now).
+ * the card comes back on screen (repaint what it shows now). The host's
+ * `config` says whether they are paused (previewsPaused): the loop then only
+ * runs every PAUSED_INTERVAL_MS, and the lamp's stream is not asked for; the
+ * painter holds its clock (PreviewClock advance(paused)).
  */
 export class AnimatedPreview {
   constructor(host, { onFrame, minIntervalMs = 100, smoothWhen, onShown } = {}) {
     this.host = host;
     this.onShown = onShown;
     this._loop = createRafLoop((now, due) => onFrame(due), {
-      minIntervalMs,
-      smoothWhen,
+      minIntervalMs: () =>
+        this.paused
+          ? PAUSED_INTERVAL_MS
+          : typeof minIntervalMs === "function"
+            ? minIntervalMs()
+            : minIntervalMs,
+      smoothWhen: () => !this.paused && !!smoothWhen?.(),
     });
     this._wanted = false;
     this._visibility = null;
@@ -69,6 +89,11 @@ export class AnimatedPreview {
       if (globalThis.document?.hidden) this.releaseStream();
     };
     this._tabWatched = false;
+  }
+
+  /** Whether the card's previews hold still (previewsPaused). */
+  get paused() {
+    return previewsPaused(this.host?.config);
   }
 
   /** Whether the card is on screen (always, before it is observed or
@@ -140,8 +165,13 @@ export class AnimatedPreview {
 
   /** The frame the lamp `entityId`'s stream sent last while it streams (and
    * the card is on screen, its tab shown), else null: the preview draws the
-   * effect itself. `freshMs`: how old it may be (stream-frames.js). */
+   * effect itself. `freshMs`: how old it may be (stream-frames.js). None
+   * while the previews are paused. */
   streamed(connection, entityId, freshMs) {
+    if (this.paused) {
+      this.releaseStream();
+      return null;
+    }
     if (!connection || !entityId || !this.onScreen || globalThis.document?.hidden) return null;
     const current = this._stream;
     if (!current || current.entityId !== entityId || current.connection !== connection) {

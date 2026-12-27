@@ -28,6 +28,7 @@ while direct service calls use `entity_id`.
 | `entity` | Both | Primary light entity for a single-lamp card |
 | `target_entities` | Both | List of target light entities for multi-lamp commands (an empty list falls back to `entity`) |
 | `title`, `show_card_background` | Both | Card title and `ha-card` background |
+| `animate_previews` | Both, and the Lamp Preview card | `false`: every preview of the card holds its first picture (a clock still shows the time); the lamp itself is not changed. On by default |
 | `show_current_preview` | Clock | Show the current clock preview |
 | `show_preview`, `lamp_preview_size`, `preview_brightness` | Native Effects | Show the current animation preview, its size (30–100 %) and whether the gallery also follows lamp brightness (the current preview always does) |
 | `show_actions`, `action_buttons`, `actions_buttons_style`, `actions_buttons_content_mode` | Both | Actions row (Previous, Next, Random, Freeze display, Refresh, Power), its order and button styling |

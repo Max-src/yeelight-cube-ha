@@ -20,19 +20,22 @@ import json
 from pathlib import Path
 import runpy
 import shutil
-import subprocess
 import types
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 from fakes import (  # noqa: E402
-    FakeCube, FakeHass, HomeAssistantError, NodeRun, functions, instant_asyncio, instant_sleeps, make_light, module, parsed,
-    run as run_on_loop, slow,
+    FakeCube, FakeHass, HomeAssistantError, NodeRun, full_replays, functions, instant_asyncio, instant_sleeps, make_light,
+    module, node_json, parsed, run as run_on_loop, slow,
 )
 
 # The lamp's pacing waits (0.1 s around an activation) do not wait in the tests.
 INSTANT_ASYNCIO = instant_asyncio()
+
+
+def setUpModule():
+    unittest.enterModuleContext(full_replays())
 
 
 ROOT = Path(__file__).parents[1] / "custom_components" / "yeelight_cube"
@@ -311,11 +314,7 @@ class NativeFeatureTests(unittest.TestCase):
             f"import {{nativePreviewCatalogue}} from {json.dumps(module_uri)};"
             "process.stdout.write(JSON.stringify(nativePreviewCatalogue));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        actual = {item["name"]: item for item in json.loads(result.stdout)}
+        actual = {item["name"]: item for item in node_json(script)}
         expected = {
             name: {
                 "name": name,
@@ -369,11 +368,7 @@ class NativeFeatureTests(unittest.TestCase):
             "const cases = JSON.parse(readFileSync(0, 'utf8'));"
             "process.stdout.write(JSON.stringify(cases.map(args => renderNativeEffect(...args))));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            input=json.dumps(cases), text=True, capture_output=True, check=True,
-        )
-        for case, actual in zip(cases, json.loads(result.stdout), strict=True):
+        for case, actual in zip(cases, node_json(script, cases), strict=True):
             expected = [list(pixel) for pixel in NATIVE_PREVIEW["render_native_effect"](*case)]
             with self.subTest(case=case):
                 self.assertEqual(expected, actual)
@@ -412,53 +407,24 @@ class NativeFeatureTests(unittest.TestCase):
         ]
         module_uri = (ROOT / "www" / "native-effect-preview.js").as_uri()
         timelines = NATIVE_PREVIEW["lamp_settings"].__globals__  # its own timelines
-        lamp_uri = (ROOT / "www" / "lamp-renderers.js").as_uri()
-        # A replay gives up at a time limit that differs between the languages:
-        # the frames are computed ahead, in full.
         script = (
             f"import {{renderNativeEffect}} from {json.dumps(module_uri)};"
-            f"import {{lampSettings, hasRenderer, isLampRendered, timelineFor}} from {json.dumps(lamp_uri)};"
             "import {readFileSync} from 'node:fs';"
             "const cases = JSON.parse(readFileSync(0, 'utf8'));"
-            "const ahead = ([effect, phase, direction, override, mode]) => {"
-            " if (!isLampRendered(effect)) return;"
-            " const settings = lampSettings(effect, direction, 50, override, mode);"
-            " if (hasRenderer(settings.mode))"
-            "  timelineFor(settings).frameAt("
-            "   timelineFor(settings).firstShown() + phase / (0.25 + 50 / 55) / 0.04, true); };"
-            "process.stdout.write(JSON.stringify(cases.map(args => {"
-            " ahead(args); return renderNativeEffect(...args); })));"
+            "process.stdout.write(JSON.stringify(cases.map(args => renderNativeEffect(...args))));"
         )
         # The cards draw theirs meanwhile.
         node = NodeRun(script, cases)
         render = NATIVE_PREVIEW["render_native_effect"]
-        # Both sides start from no timeline and replay in full: the timelines
-        # other tests left (replayed within the time limit, so as far as the
-        # host's speed let them) would otherwise lead here to a frame another
-        # way than the cards' fresh ones, and a slow host can tell them apart.
+        # Both sides start from no timeline: those other tests left would lead
+        # here to a frame another way than the cards' fresh ones.
         timelines["_EFFECT_TIMELINES"].clear()
-        full_replay = timelines["replays_in_full"].__globals__["full_replay"]
-        expected_frames = []
-        with full_replay():
-            self._render_expected(cases, timelines, render, expected_frames)
+        expected_frames = [[list(pixel) for pixel in render(*case)] for case in cases]
         mismatched = [
             case for case, expected, actual in zip(cases, expected_frames, node.result(), strict=True)
             if expected != actual
         ]
         self.assertEqual([], mismatched[:20], f"{len(mismatched)} of {len(cases)} frames differ")
-
-    @staticmethod
-    def _render_expected(cases, timelines, render, expected_frames):
-        for case in cases:
-            effect, phase, direction, override, mode = case
-            if effect in timelines["LAMP_RENDERED_EFFECTS"]:
-                settings = timelines["lamp_settings"](effect, direction, 50, override, mode)
-                if timelines["has_renderer"](settings["mode"]):
-                    timeline = timelines["timeline_for"](settings)
-                    timeline.frame_at(
-                        timeline.first_shown() + int(phase / (0.25 + 50 / 55.0) / 0.04), True
-                    )
-            expected_frames.append([list(pixel) for pixel in render(*case)])
 
     def test_clock_uses_lamp_clock_apply_mode(self):
         self.assertEqual(40, CONSTANTS["NATIVE_CLOCK_EFFECT_ID"])

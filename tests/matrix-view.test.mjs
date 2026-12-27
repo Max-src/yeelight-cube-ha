@@ -288,7 +288,8 @@ test("the lamp's clock as it draws it: turned by its mount profile", () => {
   );
 });
 
-test("native effect previews do not turn with the lamp's profile (compensated)", async () => {
+test("native effect previews do not turn with the lamp's profile (compensated)", async (t) => {
+  t.mock.method(performance, "now", () => 0); // no replay cut short on a slow machine
   const { nativeEffectFrame } = await import(
     `${www}native-effect-card-utils.js`
   );

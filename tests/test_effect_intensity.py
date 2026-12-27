@@ -4,6 +4,7 @@ the renderers draw. Sending it: tests/test_live_effect.py."""
 import unittest
 from types import SimpleNamespace
 
+from tests.fakes import full_replays
 from tests.test_control_entities import NATIVE_HELPERS, NUMBER, make_light
 from tests.test_lamp_effects import CONST, LAMP
 
@@ -12,6 +13,10 @@ SLOTS = CONST["LAMP_INTENSITY_SLOTS"]
 # They read it as a switch, not an amount (below 128 another colour source):
 # no slider for them.
 SWITCH_SLOTS = {1, 3}
+
+
+def setUpModule():
+    unittest.enterModuleContext(full_replays())
 
 
 def frames(name, intensity):

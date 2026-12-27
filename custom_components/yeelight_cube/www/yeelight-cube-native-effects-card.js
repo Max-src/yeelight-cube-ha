@@ -122,8 +122,8 @@ class YeelightCubeNativeEffectsCard extends NativeEffectColorsMixin(
   constructor() {
     super();
     this.config = {};
-    // The previews' seconds: held while the lamp's display is frozen; a
-    // frame adds at most 200 ms (the tab hidden, the card scrolled away).
+    // The previews' seconds: held while the lamp's display is frozen or the
+    // previews paused; a frame adds at most 200 ms (the tab hidden, the card scrolled away).
     this._clock = new PreviewClock({ maxStep: 200 });
     this._frames = [];
     // The gallery shows the favourites' stars (it follows _controls).
@@ -199,8 +199,11 @@ class YeelightCubeNativeEffectsCard extends NativeEffectColorsMixin(
       this._paintedShown = shown;
       this._paint();
     }
-    // A frozen display holds its current frame, mirroring the lamp.
-    const seconds = this._clock.advance(!!this._controls.frozen);
+    // A frozen display holds its current frame, mirroring the lamp; so do
+    // paused previews.
+    const seconds = this._clock.advance(
+      !!this._controls.frozen || this._animation.paused,
+    );
     // The display refreshes faster than the lamp renders: between due
     // frames, a render already painted stays. A due frame always paints (the
     // tiles that are not smooth only paint then).

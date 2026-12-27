@@ -245,7 +245,7 @@ class WiringTests(unittest.TestCase):
 
     def test_discovery_and_setup_know_the_cube_matrix(self):
         # Every discovery path asks the one shared check.
-        self.assertIn("return is_cube_model(model)", self.source("__init__.py"))
+        self.assertIn("if not is_cube_model(model):", self.source("__init__.py"))
         self.assertIn("is_cube_model(device_model) or is_cube_model(device_name)",
                       self.source("discovery.py"))
         self.assertIn("_cube_matrix_layout", self.source("config_flow.py"))

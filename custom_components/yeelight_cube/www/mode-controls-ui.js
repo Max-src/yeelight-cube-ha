@@ -45,6 +45,7 @@ import {
   createVisibilityTracker,
   paintCellBackground,
 } from "./matrix-animator.js";
+import { PAUSED_INTERVAL_MS, previewsPaused } from "./preview-animation.js";
 
 // A favourite is uniquely identified by its key AND color mode: the same style
 // can be saved once per mode. The manage list works on these synthetic ids so
@@ -128,9 +129,9 @@ class YeelightModeControls extends LitElement {
     this._previewLoop ||= createRafLoop(
       (now, due) => this._paintPreviews(now, due),
       {
-        minIntervalMs: 100,
+        minIntervalMs: () => (this._paused ? PAUSED_INTERVAL_MS : 100),
         smoothWhen: () =>
-          !!this._previewTargets?.some((target) => target.smooth),
+          !this._paused && !!this._previewTargets?.some((target) => target.smooth),
       },
     );
     if (!this._visibility) {
@@ -161,15 +162,26 @@ class YeelightModeControls extends LitElement {
     );
   }
 
+  // Whether the card's previews hold still (preview-animation.js).
+  get _paused() {
+    return previewsPaused(this.model?.config);
+  }
+
+  // The animations' seconds at `now` (ms): their first frame while paused.
+  _seconds(now) {
+    return this._paused ? 0 : now / 1000;
+  }
+
   _paintPreviews(now, due = true) {
     const model = this.model;
     if (!model?.adapter || !this.shadowRoot) return;
+    const seconds = this._seconds(now);
     this._previewTargets ||= this._collectPreviewTargets();
     // The display refreshes faster than the lamp renders: between due
     // frames, a render already painted stays (a new target list is painted
     // at once). A due frame always paints: the tiles that are not smooth
     // only paint then.
-    const render = Math.floor(now / 1000 / RENDER_SECONDS);
+    const render = Math.floor(seconds / RENDER_SECONDS);
     if (!due && render === this._paintedRender && this._paintedTargets === this._previewTargets)
       return;
     this._paintedRender = render;
@@ -181,7 +193,7 @@ class YeelightModeControls extends LitElement {
       if (!due && !target.smooth) continue;
       const pixels = model.adapter.frame(
         target.key,
-        now / 1000,
+        seconds,
         target.colorMode,
         target.color,
       );
@@ -275,7 +287,7 @@ class YeelightModeControls extends LitElement {
     // start of the animation until the next RAF tick repaints the cells.
     const pixels = this.model.adapter.frame(
       favourite.key,
-      performance.now() / 1000,
+      this._seconds(performance.now()),
       favourite.colorMode,
       favourite.color,
     );

@@ -171,10 +171,6 @@ export const matrixModulesEditorStyles = `
   .ycm-module .delete-btn-cross::after {
     width: 9px !important;
   }
-  .ycm-module .delete-btn-cross:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
   .ycm-slot {
     box-sizing: border-box;
     aspect-ratio: 1;

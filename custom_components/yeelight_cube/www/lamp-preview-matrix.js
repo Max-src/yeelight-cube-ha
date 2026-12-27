@@ -341,7 +341,7 @@ export const MatrixPreviewMixin = (Base) => class extends Base {
     // the digits/colon (rendered from real time in renderClockFrame) still
     // advance. Resume seamlessly from the held frame.
     const seconds = (this._clockTime ||= new PreviewClock()).advance(
-      st.attributes.display_frozen === true,
+      st.attributes.display_frozen === true || !!this._animation?.paused,
     );
     // A tick between the interval's: the frame already painted stays while
     // the lamp's render is the same (the display refreshes faster).
@@ -405,7 +405,10 @@ export const MatrixPreviewMixin = (Base) => class extends Base {
       clock.reset();
     }
     // While frozen, hold the frame the lamp is holding; resume seamlessly.
-    const seconds = clock.advance(st.attributes.display_frozen === true);
+    // Held as well while the previews are paused.
+    const seconds = clock.advance(
+      st.attributes.display_frozen === true || !!this._animation?.paused,
+    );
     if (this._animation?.sameRender(seconds, due)) return;
     // The frame the Native Effects card draws (nativeEffectLampFrame), in
     // lamp order (row 0 = physical bottom), like every frame painted here:

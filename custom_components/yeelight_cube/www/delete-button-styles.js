@@ -290,6 +290,14 @@ export const deleteButtonStyles = `
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18) !important;
     transform: scale(1.1);
   }
+
+  /* ── Disabled — the last one left (a color, a Cube Matrix module) ── */
+  .delete-btn-cross:disabled {
+    opacity: 0.35;
+    filter: grayscale(1);
+    cursor: not-allowed;
+    transform: none !important;
+  }
 `;
 
 /* ─────────────────────────────────────────────────────────────────────────────

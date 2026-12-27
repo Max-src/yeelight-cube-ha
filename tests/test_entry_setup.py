@@ -11,12 +11,15 @@ from tests.fakes import FakeEntry, FakeHass, module, run
 
 INIT = module("__init__")
 LIGHT = module("light")
+ERRORS = module("errors")
 # The classes the integration imported (one copy, however the tests are run).
-BulbException, ConfigEntryNotReady = INIT.BulbException, INIT.ConfigEntryNotReady
+BulbException = INIT.BulbException
+ConfigEntryError, ConfigEntryNotReady = ERRORS.ConfigEntryError, ERRORS.ConfigEntryNotReady
 
 
-class ConfigEntryError(Exception):
-    """homeassistant.exceptions.ConfigEntryError."""
+def message(error):
+    """The strings.json key an error names, and its values."""
+    return error.translation_key, error.translation_placeholders
 
 
 def setup_entry(light_setup):
@@ -48,8 +51,7 @@ def setup_entry(light_setup):
             patch.object(INIT, "_async_require_reachable", AsyncMock()), \
             patch.object(INIT, "_async_store_device_id", AsyncMock()), \
             patch.object(INIT, "_async_migrate_entity_unique_ids", AsyncMock()), \
-            patch.object(INIT, "_schedule_dismiss_yeelight_discoveries"), \
-            patch.object(INIT, "ConfigEntryError", ConfigEntryError):
+            patch.object(INIT, "_schedule_dismiss_yeelight_discoveries"):
         try:
             outcome = run(INIT.async_setup_entry(hass, entry))
         except Exception as err:  # noqa: BLE001 -- the outcome under test
@@ -65,6 +67,36 @@ def light_fails(error):
     return setup
 
 
+class ReachableTests(unittest.TestCase):
+    def test_an_unreachable_lamp_is_told_where_it_was_looked_for(self):
+        # Not answering, or found at a new address: retried, each told.
+        for new_ip, expected in (
+            (None, ("lamp_unreachable", {"ip": "192.0.2.10"})),
+            ("192.0.2.77", ("lamp_moved", {"old_ip": "192.0.2.10", "new_ip": "192.0.2.77"})),
+        ):
+            with patch.object(INIT, "check_tcp", AsyncMock(side_effect=OSError("refused"))), \
+                    patch.object(INIT, "_async_try_rediscover", AsyncMock(return_value=new_ip)), \
+                    self.assertRaises(ConfigEntryNotReady) as raised:
+                run(INIT._async_require_reachable(FakeHass(), FakeEntry("e1"), "192.0.2.10", 55443))
+            self.assertEqual(expected, message(raised.exception))
+            self.assertIsInstance(raised.exception.__cause__, OSError)
+
+    def test_a_lamp_waiting_for_a_storage_that_failed_to_load_is_retried(self):
+        storage = module("storage")
+
+        async def scenario():
+            ready = storage.asyncio.Event()
+            ready.set()
+            data = {"storage": object(), "storage_ready": ready, "storage_init_error": "disk full"}
+            hass = FakeHass({"yeelight_cube": data})
+            with self.assertRaises(ConfigEntryNotReady) as raised:
+                await storage.async_load_storage(hass)
+            self.assertEqual(("storage_load_failed", {"error": "disk full"}), message(raised.exception))
+            self.assertNotIn("storage", data)  # the retry loads it again
+
+        run(scenario())
+
+
 class EntrySetupTests(unittest.TestCase):
     def test_a_light_set_up_lets_the_other_platforms_follow(self):
         async def light(entry):
@@ -76,9 +108,12 @@ class EntrySetupTests(unittest.TestCase):
         self.assertEqual([], unloaded)
 
     def test_a_network_or_lamp_error_retries_the_entry(self):
-        for error in (OSError("timed out"), TimeoutError(), BulbException("refused")):
+        for error, said in (
+            (OSError("timed out"), "timed out"), (TimeoutError(), "TimeoutError"), (BulbException("refused"), "refused"),
+        ):
             outcome, set_up, unloaded, entry = setup_entry(light_fails(error))
             self.assertIsInstance(outcome, ConfigEntryNotReady, error)
+            self.assertEqual(("light_setup_failed", {"ip": "192.0.2.10", "error": said}), message(outcome))
             self.assertIs(error, outcome.__cause__)
             # Nothing else set up; the light's platform unloaded so the retry
             # can set it up again.
@@ -91,6 +126,7 @@ class EntrySetupTests(unittest.TestCase):
         error = KeyError("model")
         outcome, set_up, unloaded, _ = setup_entry(light_fails(error))
         self.assertIsInstance(outcome, ConfigEntryError)
+        self.assertEqual(("light_setup_failed", {"ip": "192.0.2.10", "error": "'model'"}), message(outcome))
         self.assertIs(error, outcome.__cause__)
         self.assertEqual((["light"], ["light"]), (set_up, unloaded))
 
@@ -104,6 +140,7 @@ class EntrySetupTests(unittest.TestCase):
 
         outcome, set_up, unloaded, _ = setup_entry(slow)
         self.assertIsInstance(outcome, ConfigEntryNotReady)
+        self.assertEqual(("light_setup_timeout", {"ip": "192.0.2.10"}), message(outcome))
         self.assertEqual((["light"], ["light"]), (set_up, unloaded))
         entry = late[0]
         light = SimpleNamespace(_ip="192.0.2.10", _lamp_client=Mock())

@@ -11,7 +11,7 @@ import custom_components.yeelight_cube as integration
 
 async def test_added_while_running_scans_at_once(hass):
     scan = AsyncMock()
-    with patch.object(integration, "_async_ssdp_discover_cubelite", scan):
+    with patch.object(integration, "_async_ssdp_discover_cubes", scan):
         integration._schedule_device_discovery(hass)
         await hass.async_block_till_done()
         scan.assert_awaited_once_with(hass)

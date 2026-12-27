@@ -17,6 +17,8 @@ exact_frames = LAMP_RENDERERS["exact_frames"]
 slot_for = LAMP_RENDERERS["slot_for"]
 
 TARGET = 1500
+# Where the renderers read it (runpy's dictionary is a copy).
+RENDERERS_GLOBALS = timeline_for.__globals__
 
 
 def _history_settings(intensity):
@@ -27,11 +29,11 @@ def _history_settings(intensity):
 
 class FullReplayTests(unittest.TestCase):
     def setUp(self):
-        self._budget = LAMP_RENDERERS["_REPLAY_SECONDS"]
-        LAMP_RENDERERS["_REPLAY_SECONDS"] = 0.0  # a host too slow for any replay
+        self._budget = RENDERERS_GLOBALS["_REPLAY_SECONDS"]
+        RENDERERS_GLOBALS["_REPLAY_SECONDS"] = 0.0  # a host too slow for any replay
 
     def tearDown(self):
-        LAMP_RENDERERS["_REPLAY_SECONDS"] = self._budget
+        RENDERERS_GLOBALS["_REPLAY_SECONDS"] = self._budget
 
     def test_a_stream_frame_is_the_frame_due_at_once(self):
         settings = _history_settings(intensity=77)

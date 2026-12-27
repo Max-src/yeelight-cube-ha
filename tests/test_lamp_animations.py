@@ -7,10 +7,10 @@ import importlib.util
 import io
 import json
 import shutil
-import subprocess
 import unittest
 from types import SimpleNamespace
 
+from fakes import node_json
 from tests import test_live_effect as live
 from tests.test_matter_link import MATTER, FakeLight
 from tests.test_native_features import CONSTANTS, ROOT, TranslatedError, _load_standalone_functions
@@ -417,11 +417,7 @@ class AnimationParityTests(unittest.TestCase):
             f"process.stdout.write(JSON.stringify({{ names: m.ANIMATION_EFFECTS, frames: {json.dumps(cases)}"
             ".map((args) => m.animationFrame(...args)) }));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        out = json.loads(result.stdout)
+        out = node_json(script)
         self.assertEqual({name: spec["animation"] for name, spec in EFFECTS.items()}, out["names"])
         self.assertEqual(
             [[list(pixel) for pixel in ANIMATIONS["animation_frame"](*case)] for case in cases],
@@ -453,14 +449,10 @@ class ColorAdjustmentParityTests(unittest.TestCase):
             "process.stdout.write(JSON.stringify(JSON.parse(text)"
             ".map(([rgb, values]) => m.adjustColor(rgb, m.activeAdjustments(values)))));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            input=json.dumps(cases), text=True, capture_output=True, check=True,
-        )
         adjust, active = ADJUSTMENTS["adjust_color"], ADJUSTMENTS["active_adjustments"]
         self.assertEqual(
             [list(adjust(rgb, active(values))) for rgb, values in cases],
-            json.loads(result.stdout),
+            node_json(script, cases),
         )
 
     def test_only_adjustments_that_change_a_color_count(self):

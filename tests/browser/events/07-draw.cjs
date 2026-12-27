@@ -318,9 +318,11 @@ module.exports = async (t) => {
     "draw: hidden_tools / hidden_actions and their order",
   );
   // Rotate: the drawing area stands up (5 columns, the matrix turned) and
-  // back; the choice is remembered in this browser.
+  // back; the choice is remembered in this browser, for this lamp (the one
+  // all cards shared before is where a lamp without its own starts).
   assert.deepEqual(
     await page.evaluate(async () => {
+      localStorage.removeItem("yeelight_cube_matrix_view:light.a");
       localStorage.setItem("yeelight_cube_matrix_view", "true");
       await mount("yeelight-cube-draw-card", { entity: "light.a", show_pixelart_gallery: false });
       const area = () => {
@@ -331,11 +333,12 @@ module.exports = async (t) => {
       card.shadowRoot.querySelector('.tool-item[data-tool="rotate"] button').click();
       await card.updateComplete;
       const after = area();
-      const stored = localStorage.getItem("yeelight_cube_matrix_view");
-      localStorage.removeItem("yeelight_cube_matrix_view");
+      const keys = ["yeelight_cube_matrix_view", "yeelight_cube_matrix_view:light.a"];
+      const stored = keys.map((key) => localStorage.getItem(key));
+      keys.forEach((key) => localStorage.removeItem(key));
       return { before, after, stored };
     }),
-    { before: ["true", 5], after: ["false", 20], stored: "false" },
+    { before: ["true", 5], after: ["false", 20], stored: ["true", "false"] },
     "draw: Rotate turns the drawing area",
   );
   // Vertical pixel arts in every packed layout (tile-grid.js): half a
@@ -421,7 +424,7 @@ module.exports = async (t) => {
           ? { pixel_arts: [art("Built-in: Vertical 01", "vertical"), art("Built-in: Horizontal 01", "horizontal")] }
           : {},
     };
-    localStorage.removeItem("yeelight_cube_pixel_art_orientation");
+    localStorage.removeItem("yeelight_cube_pixel_art_orientation:light.a");
     await mount("yeelight-cube-draw-card", {
       entity: "light.a", pixelart_sensor: "sensor.pixel", style_selector_style: "preview-grid",
       pixel_art_orientation: "all", show_search: true, show_matrix_section: false,
@@ -449,7 +452,7 @@ module.exports = async (t) => {
       checked: gallery().querySelector('.yc-gallery-tools [aria-checked="true"], .yc-gallery-tools [aria-selected="true"]')?.dataset.value,
       empty: gallery().querySelector(".empty")?.textContent.trim(),
     };
-    result.stored = JSON.parse(localStorage.getItem("yeelight_cube_pixel_art_orientation"));
+    result.stored = JSON.parse(localStorage.getItem("yeelight_cube_pixel_art_orientation:light.a"));
     // Remembered by a new card with the same default; not hidden.
     await mount("yeelight-cube-draw-card", {
       entity: "light.a", pixelart_sensor: "sensor.pixel", style_selector_style: "preview-grid",
@@ -464,7 +467,7 @@ module.exports = async (t) => {
     });
     await wait();
     result.hidden = { toggle: !!gallery().querySelector('.yc-gallery-tools [role="tablist"], .yc-gallery-tools [role="radiogroup"]'), modes: modes() };
-    localStorage.removeItem("yeelight_cube_pixel_art_orientation");
+    localStorage.removeItem("yeelight_cube_pixel_art_orientation:light.a");
     hass = previous;
     return result;
   });

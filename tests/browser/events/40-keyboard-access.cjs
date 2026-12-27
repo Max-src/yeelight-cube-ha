@@ -2,8 +2,9 @@
 // keyboard only (keyboard-access.js). The Draw card: Tab reaches the grid,
 // arrows move its cursor (shown, read out), Enter / Space use the tool there;
 // the tools are pressed or not, Upload opens the file chooser; a mouse click
-// shows no cursor. The galleries' Wheel and Album: one Tab stop, the arrows
-// turn them with the focus, Enter loads. The Colors card in every layout:
+// shows no cursor. The galleries: one Tab stop in every layout, the arrows
+// go from item to item (the Wheel and Album turn), Enter loads; an item's
+// Rename and Delete are reached with it. The Colors card in every layout:
 // each color a named control, arrows between them, Enter opens the picker,
 // Alt + arrows move a color.
 const assert = require("node:assert/strict");
@@ -225,9 +226,92 @@ module.exports = async (t) => {
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
     assert.deepEqual(await page.evaluate(() => loaded), [1], `${style}: Enter loads the item`);
   }
+  // --- The gallery's other layouts ------------------------------------------
+  for (const style of ["preview-list", "preview-grid", "preview-mosaic", "preview-strip", "original", "chips", "filled"]) {
+    await page.evaluate(async (style) => {
+      const arts = Array.from({ length: 7 }, (_, index) => ({
+        name: `Art ${index}`,
+        pixels: [{ position: index, color: [255, 0, 0] }],
+      }));
+      hass = {
+        ...savedHass,
+        states: {
+          ...savedHass.states,
+          "sensor.pixel": { state: "7", attributes: { count: 7, pixel_arts: arts } },
+        },
+      };
+      await mount("yeelight-cube-draw-card", {
+        entity: "light.a",
+        pixelart_sensor: "sensor.pixel",
+        style_selector_style: style,
+        items_per_page: 4,
+        allow_rename: true,
+        show_search: true,
+        show_matrix_section: false,
+        show_colors_section: false,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      window.loaded = [];
+      card._handlePixelArtCanvasClick = async (idx) => loaded.push(idx);
+      card.shadowRoot.querySelector(".yc-gallery-search").focus();
+      window.gallery = card.shadowRoot.querySelector("yc-collection-gallery");
+    }, style);
+    const now = () =>
+      page.evaluate(async () => {
+        await gallery.updateComplete;
+        const node = card.shadowRoot.activeElement;
+        return node?.dataset.mode ?? (node?.classList.contains("yc-item-action") ? node.title : null);
+      });
+    const stops = () =>
+      page.evaluate(() =>
+        [...gallery.querySelectorAll("[data-mode][tabindex], .yc-item-action")]
+          .filter((node) => node.tabIndex === 0)
+          .map((node) => node.dataset.mode ?? node.title),
+      );
+    // From the search field, past the filters beside it when there are some.
+    const enter = async () => {
+      for (let i = 0; i < 6; i += 1) {
+        await page.keyboard.press("Tab");
+        const at = await now();
+        if (at) return at;
+      }
+      return null;
+    };
+    const editable = !["chips", "filled"].includes(style);
+    assert.equal(await enter(), "art:0", `${style}: Tab reaches the first item`);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await now(), "art:2", `${style}: the arrows go from item to item`);
+    const reached = await stops();
+    assert.deepEqual(
+      reached.filter((stop) => stop.startsWith("art:")),
+      ["art:2"],
+      `${style}: one Tab stop`,
+    );
+    assert.deepEqual(
+      reached.slice(1),
+      editable ? ["Delete Art 2", "Rename Art 2"] : [],
+      `${style}: only its own controls with it`,
+    );
+    if (editable) {
+      await page.keyboard.press("Tab");
+      assert.equal(await now(), "Delete Art 2", `${style}: Tab goes on to its controls`);
+      await page.keyboard.press("Shift+Tab");
+    }
+    await page.keyboard.press("End");
+    const last = style.startsWith("preview-strip") || !editable ? "art:6" : "art:3";
+    assert.equal(await now(), last, `${style}: End, the last item shown`);
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    assert.deepEqual(await page.evaluate(() => loaded), [1], `${style}: Enter loads the item`);
+    assert.equal(await now(), "art:1", `${style}: the focus stays on it`);
+  }
   await page.evaluate(() => {
     hass = savedHass;
     delete window.savedHass;
+    delete window.gallery;
   });
 
   // --- The Colors card ------------------------------------------------------
@@ -261,7 +345,7 @@ module.exports = async (t) => {
         keys: keys.map((node) => [node.tabIndex, node.getAttribute("role"), node.getAttribute("aria-label")]),
         shortcuts: keys[0]?.getAttribute("aria-keyshortcuts"),
         removes: [...root.querySelectorAll("button[data-action=remove]")].map((node) => node.getAttribute("aria-label")),
-        colorInputsInTab: [...root.querySelectorAll('#color-list input[type="color"]')].filter((node) => node.tabIndex >= 0).length,
+        colorInputs: root.querySelectorAll('#color-list input[type="color"]').length,
       };
     }, layout);
     assert.deepEqual(
@@ -278,7 +362,7 @@ module.exports = async (t) => {
       shown.removes.length === 0 || shown.removes.join() === "Remove color 1,Remove color 2,Remove color 3",
       `colors ${layout}: remove buttons named (${shown.removes})`,
     );
-    assert.equal(shown.colorInputsInTab, 0, `colors ${layout}: no hidden input in the Tab order`);
+    assert.equal(shown.colorInputs, 0, `colors ${layout}: no hidden color input`);
     // Arrows between the colors, Enter opens the picker on the one focused.
     await page.evaluate(() => {
       window.__pickersShown = [];
@@ -316,6 +400,6 @@ module.exports = async (t) => {
     delete window.savedHass;
   });
   console.log(
-    "PASS keyboard and screen readers: Draw grid (Tab, arrows, Enter / Space with pencil and eraser, cursor shown and read out, none for the mouse), tools pressed, Upload opens the file chooser; Wheel and Album one Tab stop, arrows with the focus, Enter loads; Colors card in 6 layouts: named controls, arrows, Enter opens the picker, Alt + arrows move a color",
+    "PASS keyboard and screen readers: Draw grid (Tab, arrows, Enter / Space with pencil and eraser, cursor shown and read out, none for the mouse), tools pressed, Upload opens the file chooser; every gallery layout one Tab stop, arrows with the focus, an item's controls after it, Enter loads; Colors card in 6 layouts: named controls, arrows, Enter opens the picker, Alt + arrows move a color",
   );
 };

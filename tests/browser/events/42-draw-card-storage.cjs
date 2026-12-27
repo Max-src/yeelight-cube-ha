@@ -11,7 +11,7 @@ module.exports = async (t) => {
     const SHARED = "yeelight_cube_matrix";
     const clearDrawings = () => {
       for (const key of Object.keys(localStorage))
-        if (key === SHARED || key.startsWith(`${SHARED}:`)) localStorage.removeItem(key);
+        if (key.startsWith(SHARED) || key === "yeelight_cube_draw_lamps") localStorage.removeItem(key);
     };
     const wide = {
       state: "on",
@@ -71,6 +71,35 @@ module.exports = async (t) => {
     again.setConfig({ entity: "light.a", show_pixelart_section: false });
     await again.updateComplete;
     out.switchedBack = lit(again.matrix);
+
+    // The view (Rotate) is each lamp's own too.
+    const turned = make("light.wide");
+    const straight = make("light.a");
+    document.querySelector("main").replaceChildren(turned, straight);
+    turned._setDrawingVertical(true);
+    straight._setDrawingVertical(false);
+    turned.setConfig({ entity: "light.a", show_pixelart_section: false });
+    await turned.updateComplete;
+    const other = turned._drawingVertical();
+    turned.setConfig({ entity: "light.wide", show_pixelart_section: false });
+    await turned.updateComplete;
+    out.views = [other, turned._drawingVertical()];
+
+    // The lamp renamed in Home Assistant (another entity id, the same
+    // device): its drawing and view follow, on every card that shows it.
+    const known = hass;
+    const named = (id) => ({ ...known.entities, [id]: { entity_id: id, device_id: "device-wide" } });
+    hass = { ...known, entities: named("light.wide") };
+    const oldName = make("light.wide");
+    document.querySelector("main").replaceChildren(oldName);
+    await oldName.updateComplete;
+    const { "light.wide": lamp, ...others } = known.states;
+    hass = { ...known, states: { ...others, "light.desk": lamp }, entities: named("light.desk") };
+    const renamed = [make("light.desk"), make("light.desk")];
+    document.querySelector("main").replaceChildren(...renamed);
+    await Promise.all(renamed.map((node) => node.updateComplete));
+    out.renamed = renamed.map((node) => [lit(node.matrix), node._drawingVertical()]);
+    hass = known;
 
     // No card of its width: a Cube Matrix's card takes it after a while.
     clearDrawings();
@@ -157,6 +186,20 @@ module.exports = async (t) => {
     await wait(50);
     await card.updateComplete;
     out.failed = [saveButton().disabled, notices.length];
+    // Saved, then the gallery's sensor not refreshed: not a failed save.
+    notices.length = 0;
+    const steps = [];
+    card.config = { ...card.config, pixelart_sensor: "sensor.pixel" };
+    card.hass = {
+      ...hass,
+      callService: async (domain, service) => {
+        steps.push(service);
+        if (service === "update_entity") throw new Error("refused");
+      },
+    };
+    saveButton().click();
+    await wait(50);
+    out.refreshFailed = [steps, notices.length];
     card.hass = hass;
 
     // An image that can't be read: said so; a real one is drawn.
@@ -200,6 +243,12 @@ module.exports = async (t) => {
   assert.deepEqual(result.reloaded, [100, [0, 1]], "draw: a new card reads its lamp's drawing");
   assert.deepEqual(result.switched, [200, [39], 0], "draw: another lamp picked in the editor");
   assert.deepEqual(result.switchedBack, [0, 1], "draw: back to the first lamp's drawing");
+  assert.deepEqual(result.views, [false, true], "draw: each lamp's view is its own");
+  assert.deepEqual(
+    result.renamed,
+    [[[39], true], [[39], true]],
+    "draw: a renamed lamp keeps its drawing and view",
+  );
   assert.deepEqual(
     result.fallback,
     { before: [], after: [200, [0]], sharedLeft: false },
@@ -211,6 +260,11 @@ module.exports = async (t) => {
   assert.deepEqual(result.saving, [1, true, "true"], "draw: Save is busy, a double tap saves once");
   assert.deepEqual(result.saved, [false, "false"], "draw: Save is back once saved");
   assert.deepEqual(result.failed, [false, 1], "draw: Save is back after a failure, which is said");
+  assert.deepEqual(
+    result.refreshFailed,
+    [["save_pixel_art", "update_entity"], 0],
+    "draw: a sensor not refreshed is not a failed save",
+  );
   assert.deepEqual(
     result.unreadable,
     ['The image "broken.png" could not be read.'],

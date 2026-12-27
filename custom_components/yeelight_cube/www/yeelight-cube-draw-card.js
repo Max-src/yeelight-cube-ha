@@ -6,7 +6,6 @@ import { drawCardStyles } from "./draw_card_styles.js";
 
 import { renderExportImportRow } from "./action-button-ui.js";
 
-import { savePalette } from "./draw_card_palette.js";
 import { ToolManager, ActionManager } from "./draw_card_tools.js";
 import { MatrixOperations1D } from "./draw_card_matrix_1d.js";
 
@@ -25,6 +24,7 @@ import {
 } from "./draw_card_events.js";
 import {
   createEmptyMatrix,
+  hexToRgbOrBlack,
   normalizeHex,
   extractDiversePaletteWithWeights,
 } from "./draw_utils.js";
@@ -166,8 +166,9 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     // The lamp's own drawing, read once the config names it (_loadDrawing).
     this.matrix = createEmptyMatrix();
     // The drawing area's view, chosen with Rotate or by loading a pixel art
-    // (null: follows the lamp's orientation, _drawingVertical).
-    this._drawVertical = StorageUtils.loadDrawingView();
+    // (null: follows the lamp's orientation, _drawingVertical): the lamp's,
+    // read with its drawing.
+    this._drawVertical = null;
     this._matrixHistory = [];
     this._renderScheduled = false;
 
@@ -321,17 +322,19 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
 
   willUpdate(changed) {
     super.willUpdate?.(changed);
+    this._followRenamedLamp();
     this._claimSharedDrawing();
     this._fitDrawing();
   }
 
-  /** The lamp whose drawing this card keeps in the browser: its first. */
+  /** The lamp whose drawing, view and gallery filter this card keeps in the
+   * browser: its first. */
   _drawingEntity() {
     return this._targets[0] || "";
   }
 
-  /** Read the lamp's drawing (a new card, or another lamp picked in the
-   * editor). Undo steps belong to the drawing they were made on. */
+  /** Read the lamp's drawing and view (a new card, or another lamp picked in
+   * the editor). Undo steps belong to the drawing they were made on. */
   _loadDrawing() {
     const entity = this._drawingEntity();
     if (this._drawingFor === entity) return;
@@ -341,8 +344,38 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     const stored = StorageUtils.loadMatrix(entity);
     this.matrix = stored || createEmptyMatrix(this._drawWidth());
     this._matrixHistory = [];
+    this._drawVertical = StorageUtils.loadDrawingView(entity);
     // None yet: maybe the one all cards shared before (_claimSharedDrawing).
     this._sharedDrawing = !stored && !!StorageUtils.sharedMatrix();
+  }
+
+  /** The orientation picked in the gallery's filter for this lamp, under the
+   * card's current default. */
+  _loadArtOrientation() {
+    this._pickedArtOrientation = StorageUtils.loadArtOrientation(
+      this._drawingFor,
+      this.config?.pixel_art_orientation,
+    );
+  }
+
+  /** Once per lamp shown, when Home Assistant knows its device: after a
+   * rename (another entity id), what this browser kept for the lamp is moved
+   * to its new id, and read again. */
+  _followRenamedLamp() {
+    const entity = this._drawingFor;
+    const { states = {}, entities = {} } = this._hass || {};
+    const device = entities[entity]?.device_id;
+    if (!device || this._followedLamp === entity) return;
+    this._followedLamp = entity;
+    StorageUtils.followRenamedLamp(
+      device,
+      entity,
+      (id) => id in states || id in entities,
+    );
+    // Also when another card of this lamp moved it since this one read it.
+    this._drawingFor = null;
+    this._loadDrawing();
+    this._loadArtOrientation();
   }
 
   /** Keep the drawing in the browser, as this lamp's. */
@@ -390,7 +423,11 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
 
   _pickPixelArtOrientation(value) {
     this._pickedArtOrientation = value;
-    StorageUtils.saveArtOrientation(value, this.config?.pixel_art_orientation);
+    StorageUtils.saveArtOrientation(
+      this._drawingFor,
+      value,
+      this.config?.pixel_art_orientation,
+    );
     this.requestUpdate();
   }
 
@@ -427,10 +464,11 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     return matrixView(this._drawingVertical(), this._drawWidth());
   }
 
-  /** Show the drawing landscape or vertical (remembered in this browser). */
+  /** Show the drawing landscape or vertical (remembered in this browser, for
+   * this lamp). */
   _setDrawingVertical(vertical) {
     this._drawVertical = !!vertical;
-    StorageUtils.saveDrawingView(this._drawVertical);
+    StorageUtils.saveDrawingView(this._drawingFor, this._drawVertical);
     this.requestUpdate();
   }
 
@@ -482,10 +520,6 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     this._commands?.reset();
     // Create a mutable copy of the config to allow adding new properties
     this.config = { ...config };
-    // The orientation picked in the gallery's filter under this default.
-    this._pickedArtOrientation = StorageUtils.loadArtOrientation(
-      this.config.pixel_art_orientation,
-    );
 
     // Auto-resolve the sensors when not configured explicitly.
     this._autoResolveSensor("pixelart_sensor", "pixel_arts", this._hass);
@@ -498,6 +532,7 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     this.paletteSensor = parsed.paletteSensor;
     // The drawing is kept while the lamp stays the same.
     this._loadDrawing();
+    this._loadArtOrientation();
     // A new config renders now (config is not a reactive property).
     this.requestUpdate();
   }
@@ -509,14 +544,6 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
   // one causes "unknown.unknown" errors).
   callGlobalService(service, data = {}) {
     return this._commands.call(this.hass, "yeelight_cube", service, data);
-  }
-
-  // Ask Home Assistant to refresh a sensor now rather than at its next poll.
-  _refreshEntity(entityId) {
-    if (!entityId) return Promise.resolve(false);
-    return this._commands.call(this.hass, "homeassistant", "update_entity", {
-      entity_id: entityId,
-    });
   }
 
   _pushMatrixHistory() {
@@ -955,15 +982,20 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
     return result;
   }
 
-  _savePalette(colors, name = "Custom Palette") {
-    return savePalette(
-      (domain, service, data) =>
-        this._commands.call(this.hass, domain, service, data),
-      this.paletteSensor,
-      colors,
-      this._primaryEntity(),
-      name,
-    ).catch((err) => this._reportFailure(err, "Failed to save the palette."));
+  async _savePalette(colors, name = "Custom Palette") {
+    if (!this.paletteSensor) return;
+    const lamp = this._primaryEntity();
+    try {
+      await this.callGlobalService("save_palette", {
+        palette: colors.map((color) => hexToRgbOrBlack(color)),
+        name,
+        ...(lamp ? { entity_id: lamp } : {}),
+      });
+    } catch (err) {
+      this._reportFailure(err, "Failed to save the palette.");
+      return;
+    }
+    await this._commands.refreshSensor(this.hass, this.paletteSensor);
   }
 
   // Log a failed action and show one toast, unless HA's callService already
@@ -1003,8 +1035,10 @@ class YeelightCubeDrawCard extends PixelArtActionsMixin(
         orientation: artOrientation(this._drawingVertical()),
         ...drawingWidth(this.matrix),
       });
-      // Update pixel art sensor entity
-      await this._refreshEntity(this.config?.pixelart_sensor);
+      await this._commands.refreshSensor(
+        this.hass,
+        this.config?.pixelart_sensor,
+      );
     } finally {
       this._savingPixelArt = false;
       this.requestUpdate();

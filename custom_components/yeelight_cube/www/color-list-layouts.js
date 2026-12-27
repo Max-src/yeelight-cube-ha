@@ -80,19 +80,6 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
     ></button>`;
   }
 
-  _colorInput(idx, hex, className) {
-    // Shown under the swatch only; the shared picker opens instead
-    // (_onPickerTrigger), so it takes no Tab stop and is not read out.
-    return html`<input
-      type="color"
-      .value=${hex}
-      data-idx=${idx}
-      class=${className}
-      tabindex="-1"
-      aria-hidden="true"
-    />`;
-  }
-
   // COMPACT MODE - Minimal inline design with hover actions
   _renderCompactLayout(textColors, options) {
     const { posClass, sideClass } = options;
@@ -114,11 +101,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
           data-color-key=${idx}
           aria-label=${key.label}
           aria-keyshortcuts=${key.shortcuts}
-        >
-          ${options.enableColorPicker
-            ? this._colorInput(idx, hex, "compact-color-input")
-            : ""}
-        </div>
+        ></div>
         <div class="compact-info">
           ${options.showHexInput
             ? this._hexInput(idx, hex, "compact-hex-input hex-input")
@@ -165,9 +148,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
                 data-color-key=${idx}
                 aria-label=${key.label}
                 aria-keyshortcuts=${key.shortcuts}
-              >
-                ${this._colorInput(idx, hex, "chip-color-input")}
-              </div>`
+              ></div>`
             : ""}
           ${options.showHexInput
             ? this._hexInput(
@@ -223,11 +204,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
           data-color-key=${idx}
           aria-label=${key.label}
           aria-keyshortcuts=${key.shortcuts}
-        >
-          ${options.enableColorPicker
-            ? this._colorInput(idx, hex, "tile-color-input")
-            : ""}
-        </div>
+        ></div>
         <div class="tile-info">
           ${options.showHexInput
             ? this._hexInput(idx, hex, "tile-hex-input hex-input")
@@ -273,9 +250,6 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
         aria-label=${key.label}
         aria-keyshortcuts=${key.shortcuts}
       >
-        ${options.enableColorPicker
-          ? this._colorInput(idx, hex, "row-color-input")
-          : ""}
         <div class="row-content">
           ${options.allowDragDrop
             ? html`<span class="row-drag-indicator" title="Drag to reorder"
@@ -327,9 +301,6 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
           aria-label=${key.label}
           aria-keyshortcuts=${key.shortcuts}
         >
-          ${options.enableColorPicker
-            ? this._colorInput(idx, hex, "grid-color-picker")
-            : ""}
           ${options.allowDelete
             ? this._removeButton(
                 idx,
@@ -471,11 +442,7 @@ export const ColorListLayoutsMixin = (Base) => class extends Base {
             data-color-key=${idx}
             aria-label=${key.label}
             aria-keyshortcuts=${key.shortcuts}
-          >
-            ${options.enableColorPicker
-              ? this._colorInput(idx, hex, "card-color-picker")
-              : ""}
-          </div>
+          ></div>
           <div class="card-info-area">
             ${options.showHexInput
               ? this._hexInput(idx, hex, "hex-input card-hex")

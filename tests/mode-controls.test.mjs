@@ -255,6 +255,7 @@ test("favourites preview frames render at current time, not phase 0", () => {
     () => null,
   );
   const view = {
+    _seconds: (now) => now / 1000,
     model: {
       config: {},
       shownOrientation: () => "right",
@@ -1078,6 +1079,7 @@ test("a smooth tile's in-between paint never costs the other tiles their due fra
   const frames = [];
   const view = {
     shadowRoot: {},
+    _seconds: (now) => now / 1000,
     _previewTargets: [
       { key: "smooth", smooth: true, cells: [], faces: [] },
       { key: "other", smooth: false, cells: [], faces: [] },

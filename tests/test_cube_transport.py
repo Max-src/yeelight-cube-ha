@@ -15,6 +15,7 @@ from unittest.mock import patch
 from tests.test_native_features import ROOT
 from tests.fakes import lamp_client_source
 from tests.test_udp_session import FakeLamp, shorter_waits
+from tests.virtual_clock import VirtualClockTestCase
 
 
 class _BulbException(Exception):
@@ -67,8 +68,8 @@ class CubeTransportTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         _Bulb.sent.clear()
         shorter_waits(self, sys.modules[lamp_client.UdpSession.__module__])
-        # The TCP gate's pace (the lamp's quota, about 1 s), short here; its
-        # own tests below set it.
+        # The TCP gate's pace (the lamp's quota, about 1 s), short here; it has
+        # its own tests (TcpGateTests).
         self.interval = client_tcp.TCP_COMMAND_INTERVAL
         client_tcp.TCP_COMMAND_INTERVAL = 0.0
         self.addCleanup(setattr, client_tcp, "TCP_COMMAND_INTERVAL", self.interval)
@@ -510,6 +511,7 @@ class CubeTransportTests(unittest.IsolatedAsyncioTestCase):
     async def test_the_stream_stats_come_from_the_udp_session(self):
         await self.cube.send_command_fast("update_leds", ["AAAA"])
         self.assertEqual(1, self.cube.stream_stats()["frames"])
+        self.addCleanup(self.cube._udp.close)  # replaced: tearDown closes the new one
         self.cube._udp = lamp_client.MusicChannel("127.0.0.1", 1)
         self.assertEqual({}, self.cube.stream_stats())
 
@@ -696,49 +698,6 @@ class CubeTransportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("set_bright", self.udp_methods()[-1])
         self.assertEqual(1, len(_Bulb.sent))
 
-    async def test_tcp_commands_wait_their_turn_and_only_the_latest_frame_goes(self):
-        # Over TCP the lamp takes about one command a second (watched tests:
-        # faster, it refused them, "client quota exceeded"). A frame still
-        # waiting when a newer one comes is dropped: only the latest is drawn.
-        client_tcp.TCP_COMMAND_INTERVAL = 0.2
-        loop = asyncio.get_running_loop()
-        turns = []
-
-        async def turn(command, label):
-            ok = await self.cube._tcp_turn(command)
-            turns.append((label, ok, round(loop.time() - started, 1)))
-
-        started = loop.time()
-        await asyncio.gather(
-            turn("set_bright", "brightness"),
-            turn("update_leds", "frame 1"),
-            turn("update_leds", "frame 2"),
-            turn("update_leds", "frame 3"),
-            turn("set_fx_effect", "effect"),
-        )
-        self.assertEqual([
-            ("brightness", True, 0.0),
-            ("frame 1", False, 0.2),  # replaced while waiting
-            ("frame 2", False, 0.2),
-            ("frame 3", True, 0.2),   # the latest
-            ("effect", True, 0.4),
-        ], turns)
-
-    async def test_a_quota_refusal_pauses_the_tcp_commands(self):
-        client_tcp.TCP_COMMAND_INTERVAL = 0.0
-        original = client_tcp.TCP_QUOTA_PAUSE
-        client_tcp.TCP_QUOTA_PAUSE = 0.3
-        self.addCleanup(setattr, client_tcp, "TCP_QUOTA_PAUSE", original)
-        loop = asyncio.get_running_loop()
-        self.cube._note_quota_refusal({"code": -1, "message": "client quota exceeded"})
-        self.cube._note_quota_refusal({"code": 6, "message": "illegal request"})  # not the quota
-        started = loop.time()
-        self.assertTrue(await self.cube._tcp_turn("set_bright"))
-        self.assertAlmostEqual(0.3, loop.time() - started, delta=0.1)
-        started = loop.time()
-        self.assertTrue(await self.cube._tcp_turn("set_bright"))
-        self.assertLess(loop.time() - started, 0.1)  # once
-
     async def test_every_tcp_send_goes_through_the_gate(self):
         import ast
 
@@ -833,6 +792,60 @@ class CubeTransportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("udp", self.cube.transport)
         self.assertTrue(tcp.closed)
         self.assertIsNone(self.cube._fast_socket)
+
+
+class TcpGateTests(VirtualClockTestCase):
+    """The TCP commands' pace (_tcp_turn), which only waits on timers."""
+
+    def setUp(self):
+        self.cube = lamp_client.LampClient("192.0.2.1", 55443)
+        self.addCleanup(self.cube.close)
+
+    def set_pace(self, **timings):
+        for name, seconds in timings.items():
+            patcher = patch.object(client_tcp, name, seconds)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    async def test_tcp_commands_wait_their_turn_and_only_the_latest_frame_goes(self):
+        # Over TCP the lamp takes about one command a second (watched tests:
+        # faster, it refused them, "client quota exceeded"). A frame still
+        # waiting when a newer one comes is dropped: only the latest is drawn.
+        self.set_pace(TCP_COMMAND_INTERVAL=0.2)
+        loop = asyncio.get_running_loop()
+        turns = []
+
+        async def turn(command, label):
+            ok = await self.cube._tcp_turn(command)
+            turns.append((label, ok, round(loop.time() - started, 1)))
+
+        started = loop.time()
+        await asyncio.gather(
+            turn("set_bright", "brightness"),
+            turn("update_leds", "frame 1"),
+            turn("update_leds", "frame 2"),
+            turn("update_leds", "frame 3"),
+            turn("set_fx_effect", "effect"),
+        )
+        self.assertEqual([
+            ("brightness", True, 0.0),
+            ("frame 1", False, 0.2),  # replaced while waiting
+            ("frame 2", False, 0.2),
+            ("frame 3", True, 0.2),   # the latest
+            ("effect", True, 0.4),
+        ], turns)
+
+    async def test_a_quota_refusal_pauses_the_tcp_commands(self):
+        self.set_pace(TCP_COMMAND_INTERVAL=0.0, TCP_QUOTA_PAUSE=0.3)
+        loop = asyncio.get_running_loop()
+        self.cube._note_quota_refusal({"code": -1, "message": "client quota exceeded"})
+        self.cube._note_quota_refusal({"code": 6, "message": "illegal request"})  # not the quota
+        started = loop.time()
+        self.assertTrue(await self.cube._tcp_turn("set_bright"))
+        self.assertAlmostEqual(0.3, loop.time() - started)
+        started = loop.time()
+        self.assertTrue(await self.cube._tcp_turn("set_bright"))
+        self.assertEqual(started, loop.time())  # once
 
 
 class _HeldSocket:

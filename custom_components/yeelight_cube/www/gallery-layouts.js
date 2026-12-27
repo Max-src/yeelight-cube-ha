@@ -11,7 +11,10 @@
 //   active item), pending (key), favourites (Set of keys, or null),
 //   actionLabel, navigateSelects, page/pagination, index,
 //   select(key), navigate(delta), setIndex(index), setPage(value),
-//   itemControls(item) (rename / delete of editable items, or nothing).
+//   stop (the key of the item the Tab key reaches: the arrows go to the
+//   others; the carousel, wheel and album have their own),
+//   itemControls(item, reachable) (rename / delete of editable items, or
+//   nothing; in the Tab order when reachable, by default at the stop).
 import { html, nothing, unsafeHTML } from "./lib/lit-all.js";
 import { matrixCellModule, matrixCellStyle, matrixPreviewLayout } from "./gallery-display-utils.js";
 import { renderActionButton } from "./action-button-ui.js";
@@ -105,6 +108,7 @@ function itemState(g, item) {
     favourite: g.favourites?.has(item.dataMode) ? "true" : nothing,
     pending: item.dataMode === g.pending ? " gc-pending" : "",
     label: itemName(g, item),
+    tabIndex: item.dataMode === g.stop ? 0 : -1,
     title: g.actionLabel ? itemName(g, item) : item.title || nothing,
   };
 }
@@ -215,6 +219,7 @@ export function textLayout(g, style) {
           data-favourite=${state.favourite}
           role="radio"
           aria-checked=${String(selected)}
+          tabindex=${state.tabIndex}
           title=${item.name}
           @click=${() => g.select(item.dataMode)}
         >
@@ -245,6 +250,7 @@ export function textLayout(g, style) {
         role: "radio",
         value: item.dataMode,
         dataMode: item.dataMode,
+        tabIndex: state.tabIndex,
         extraClass: state.pending.trim(),
         activeMode: state.active === "true",
         favourite: state.favourite === "true",
@@ -284,7 +290,7 @@ function previewItem(g, item, look, strip = false) {
         data-favourite=${state.favourite}
         data-bg-transparent=${look.bgColor === "transparent" ? "true" : nothing}
         role="button"
-        tabindex="0"
+        tabindex=${state.tabIndex}
         aria-label=${state.label}
         title=${state.title}
         style=${`cursor: pointer; border-radius: 6px; background: ${background};`}
@@ -297,7 +303,7 @@ function previewItem(g, item, look, strip = false) {
         data-favourite=${state.favourite}
         data-bg-transparent=${look.bgColor === "transparent" ? "true" : nothing}
         role="button"
-        tabindex="0"
+        tabindex=${state.tabIndex}
         aria-label=${state.label}
         title=${state.title}
         style=${`cursor: pointer; background: ${background}; ${tileSpan(item)}`}
@@ -366,7 +372,7 @@ export function previewLayout(g, style) {
 // The carousel's one item (the active one: no outline in the carousel).
 function carouselItem(g, item, look) {
   const state = itemState(g, item);
-  const controls = g.itemControls(item);
+  const controls = g.itemControls(item, true);
   // A vertical item's card hugs its picture (at the landscape pixel size)
   // and title instead of spanning the carousel.
   const preview = item.vertical
@@ -549,7 +555,7 @@ export function albumLayout(g, prefix, { width, radius, buttonShape }) {
       .onPick=${(item) => g.select(item.dataMode)}
       .renderItem=${(item, index, full, current) => {
         const state = itemState(g, item);
-        const controls = g.itemControls(item);
+        const controls = g.itemControls(item, current);
         return html`<div
           class="${prefix}-album-entry${controls === nothing ? "" : " yc-editable"}${state.pending}"
           data-mode=${item.dataMode}
@@ -596,6 +602,7 @@ export function originalLayout(g) {
           aria-pressed=${selected ? "true" : "false"}
           data-active-mode=${highlight && selected ? "true" : nothing}
           data-favourite=${state.favourite}
+          tabindex=${state.tabIndex}
           title=${item.title}
           style=${tileSpan(item)}
           @click=${() => g.select(item.dataMode)}

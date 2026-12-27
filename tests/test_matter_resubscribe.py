@@ -7,6 +7,7 @@ drawing Home Assistant keeps the lamp in never stops it."""
 import asyncio
 import types
 import unittest
+from unittest.mock import patch
 
 import fakes
 from fakes import FakeEntry, FakeHass, make_light, module
@@ -128,6 +129,40 @@ class StreamThroughResubscribeTests(unittest.TestCase):
             await stop(light)
 
         run_on_virtual_clock(scenario())
+
+
+class SameTickTests(unittest.TestCase):
+    """A clock can give two reports the same time (15 ms apart on Windows):
+    their order alone decides whether a report ends the check for another
+    app's content."""
+
+    def drawing_taken_over(self, *reports):
+        """Whether an app's drawing is recognised after `reports`, all in
+        one tick of a clock that stands still."""
+        async def scenario():
+            light = streaming_light()
+            light._matter.values.update(effect=36, effect_sub=12345)
+            await light._activate_native_effect()
+            light._lamp_command_at -= 2 * MATTER.MATTER_ECHO_WINDOW
+            light._fx_restore_at -= 2 * MATTER.MATTER_ECHO_WINDOW
+            now = MATTER.time.monotonic()
+            with patch.object(MATTER.time, "monotonic", lambda: now), \
+                    patch.object(MATTER, "EXTERNAL_DRAWING_WAIT", 0):
+                for name, value in reports:
+                    light._on_matter_report(name, value, False)
+                await light._lamp_content_check
+            taken = light._external_display
+            await stop(light)
+            return taken
+
+        return run_on_virtual_clock(scenario())
+
+    def test_the_app_s_drawing_right_after_an_echo_is_recognised(self):
+        # 50: the drawing Home Assistant keeps the lamp in, reported again.
+        self.assertTrue(self.drawing_taken_over(("effect", 50), ("effect", 36)))
+
+    def test_an_echo_right_after_ends_the_check(self):
+        self.assertFalse(self.drawing_taken_over(("effect", 36), ("effect", 50)))
 
 
 class LampStartTests(unittest.TestCase):

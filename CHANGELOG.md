@@ -10,8 +10,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   Draw card, Tab reaches the drawing, the arrow keys move a cursor cell (read out as "Column 3, row 2, red") and Enter
   or Space uses the current tool there; the tools say which one is on, and Upload opens with Enter. On the Colors
   card, every color is a named control: the arrow keys go from one to the next, Enter or Space opens the color picker,
-  Alt + arrow moves the color one place, and the remove buttons are named. The Wheel and the Album are one Tab stop
-  each: the arrow keys turn them and Enter loads the item. Mouse and touch work as before.
+  Alt + arrow moves the color one place, and the remove buttons are named. Every gallery layout is one Tab stop
+  instead of one per item: the arrow keys, Home and End go from item to item (they turn the Wheel and the Album),
+  Enter picks the item, and Tab goes on to its own Delete and Rename. Mouse and touch work as before.
+- **Animate Previews** (Global Settings of the Clock, Native Effects and Lamp Preview cards; `animate_previews`): turn
+  it off and every preview of the card holds its first picture, for a calmer dashboard or a slow tablet. A clock still
+  shows the time, and the lamp itself does not change.
 
 ### Fixed
 - **Column Gradient follows the text:** centred or right-aligned text shows the whole gradient (it was almost all
@@ -35,6 +39,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   marking it frozen; a freeze the lamp did not take is no longer shown as frozen.
 - **`start_effect_rotation` refuses a misspelled effect or clock style at once**, before anything starts. An animation
   or a deleted clock preset in a favourites list is still skipped as before; one effect in two colors counts twice.
+- **Setup errors are clear and translatable:** a lamp that can't be reached, that moved to another address, or whose
+  saved drawings and palettes can't be read says so in the entry's message.
 - **Errors from the Power-on behavior and the Cube Matrix settings** reach the caller as a clear message instead of
   a generic failure or nothing at all.
 - **Values restored after a restart** (color adjustments, gradient angle, scroll speed) stay in the ranges their
@@ -51,7 +57,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   still hold the page while you drag them.
 - **A collection sensor that can't be found is no longer searched for on every state update.**
 - **Each lamp keeps its own unsaved drawing in the Draw card**, so drawing on a Cube Lite card no longer crops or
-  replaces the drawing of a Cube Matrix card. A drawing kept by an older version moves to the lamp it fits.
+  replaces the drawing of a Cube Matrix card. A drawing kept by an older version moves to the lamp it fits. The
+  Rotate view and the gallery's orientation filter are each lamp's own too, and all three follow a lamp whose entity
+  ID is renamed.
+- **Saving a drawing or a palette no longer says it failed when it was saved** and only the refresh of the list
+  afterwards went wrong.
+- **A drawing sent from the Yeelight app right after another change is no longer missed** on a lamp over Matter.
 - **Draw card:** Area Fill fills the area you tap on a touch screen (it filled the one touched before), an image that
   can't be read shows a message, and Save shows it is busy, so a double tap saves once. Clear saves the empty
   drawing once instead of twice.

@@ -15,10 +15,11 @@ tests/test_segment_length.py's; here the stride, the reach and the rest.
 import json
 import runpy
 import shutil
-import subprocess
 import sys
 import unittest
 from pathlib import Path
+
+from fakes import node_json
 
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parent / "custom_components" / "yeelight_cube"
@@ -45,15 +46,6 @@ def lit_columns(frame, width) -> set:
     if isinstance(frame, (bytes, bytearray)):
         frame = list(zip(frame[0::3], frame[1::3], frame[2::3]))
     return {index % width for index, pixel in enumerate(frame) if any(pixel)}
-
-
-def node(script: str):
-    """What a JS module script prints, as JSON."""
-    result = subprocess.run(
-        [shutil.which("node"), "--input-type=module", "-e", script],
-        text=True, capture_output=True, check=True, cwd=TESTS.parent,
-    )
-    return json.loads(result.stdout)
 
 
 def module(name: str) -> str:
@@ -97,7 +89,7 @@ class GeometryTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_js_core_is_the_same(self):
         panels = {columns: list(range(15 * columns)) for columns in WIDE}
-        out = node(
+        out = node_json(
             f"const c = await import({module('lamp-core.js')});"
             f"const panels = {json.dumps(panels)};"
             "process.stdout.write(JSON.stringify({"
@@ -200,7 +192,7 @@ class ClockDigitTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_js_targets_are_the_same(self):
-        out = node(
+        out = node_json(
             f"const c = await import({module('lamp-core.js')});"
             f"const flags = {json.dumps(self.FLAGS)}; const wide = {json.dumps(WIDE)};"
             "process.stdout.write(JSON.stringify(wide.map((w) => flags.map((f) =>"
@@ -244,7 +236,7 @@ class AnimationTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_js_frames_are_the_same(self):
         keys = list(ANIMATIONS["animation_names"]())
-        out = node(
+        out = node_json(
             f"const a = await import({module('lamp-animation-frames.js')});"
             f"const keys = {json.dumps(keys)}; const wide = {json.dumps([None, 15, *WIDE])};"
             "process.stdout.write(JSON.stringify(keys.map((k) => [null, 'app'].map((layout) =>"
@@ -288,7 +280,7 @@ class PreviewTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_js_previews_are_the_same(self):
         studio = ("Starry Sky", "Waves", "Rainbow", "Hacking")
-        out = node(
+        out = node_json(
             f"const p = await import({module('native-effect-preview.js')});"
             f"const s = await import({module('lamp-studio.js')});"
             f"const names = {json.dumps(self.NAMES)}; const studio = {json.dumps(studio)};"

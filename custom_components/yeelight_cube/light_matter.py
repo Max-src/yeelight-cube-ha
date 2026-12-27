@@ -153,9 +153,10 @@ class MatterMixin:
         # id is trusted only when it came with it, _app_content_command).
         self._effect_reported_at = 0.0
         self._effect_sub_reported_at = 0.0
-        # When a press, or the echo of a command, was last reported: a
-        # content check scheduled before it is moot (_check_lamp_content).
-        self._content_reports_ignored_at = -1.0
+        # The presses and echoes of commands reported so far: a content check
+        # scheduled before one is moot (_check_lamp_content). A count, not a
+        # time: two reports can share one tick of the clock.
+        self._content_reports_ignored = 0
         self._lamp_content_check = None
         # The Music Flow shown was started on the lamp (a button, an app), on
         # top of the integration's content, not by the integration.
@@ -581,7 +582,7 @@ class MatterMixin:
                     self._effect_echo(value) or self._shows_own_drawing_report(value)
                     or self._reports_start_up_state()
                 ):
-                    self._content_reports_ignored_at = time.monotonic()
+                    self._content_reports_ignored += 1
                 elif value in APP_CONTENT_EFFECTS:
                     # The app's colour, drawing, clock or animation: told by
                     # its colour or id.
@@ -594,14 +595,14 @@ class MatterMixin:
                 # The app's next clock style or picture: only the id changes.
                 values = self._matter.values if self._matter else {}
                 if self._matter_echo():
-                    self._content_reports_ignored_at = time.monotonic()
+                    self._content_reports_ignored += 1
                 elif values.get("effect") in APP_CONTENT_EFFECTS:
                     self._check_lamp_content()
             elif name in ("hue", "saturation"):
                 # The app's next colour: only the colour changes.
                 values = self._matter.values if self._matter else {}
                 if self._matter_echo():
-                    self._content_reports_ignored_at = time.monotonic()
+                    self._content_reports_ignored += 1
                 elif values.get("effect") == APP_COLOUR_EFFECT:
                     self._check_lamp_content()
             elif name == "effect_sub":
@@ -613,7 +614,7 @@ class MatterMixin:
                     # effect=36 report may arrive later, or not change at all.
                     self._direct_mode_lost()
                     self._remote_press_at = time.monotonic()
-                    self._content_reports_ignored_at = self._remote_press_at
+                    self._content_reports_ignored += 1
                     self._lamp_event("right_button", {"slot": value - REMOTE_SLOT_BASE})
                     self._wake_for_press()
                     self._restore_after_lamp_change(music=self._take_back_display())
@@ -663,12 +664,12 @@ class MatterMixin:
         """
         if self._lamp_content_check is not None:
             return
-        scheduled_at = time.monotonic()
+        ignored_before = self._content_reports_ignored
 
         async def check() -> None:
             try:
                 await asyncio.sleep(EXTERNAL_DRAWING_WAIT)
-                if self._content_reports_ignored_at >= scheduled_at or self._reports_start_up_state():
+                if self._content_reports_ignored != ignored_before or self._reports_start_up_state():
                     return
                 values = self._matter.values if self._matter else {}
                 effect = values.get("effect")

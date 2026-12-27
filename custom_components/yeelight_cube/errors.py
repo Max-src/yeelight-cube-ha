@@ -1,10 +1,13 @@
-"""The errors the integration's actions and controls raise, their messages
-translated (strings.json "exceptions"), so each message exists once:
+"""The errors the integration raises (its actions, controls and setup), their
+messages translated (strings.json "exceptions"), so each message exists once:
 
 - invalid(): the request cannot be done as asked (ServiceValidationError:
   the request must change: another value, turn the lamp on first...);
 - failed(): the lamp or Home Assistant could not complete it
-  (HomeAssistantError).
+  (HomeAssistantError);
+- not_ready(): a lamp's setup to try again later (ConfigEntryNotReady);
+- setup_failed(): a lamp's setup that trying again won't fix
+  (ConfigEntryError).
 
 Every module raises through these; a helper that does not import Home
 Assistant raises input_error.InputError instead, raised again here
@@ -14,7 +17,12 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError  # type: ignore
+from homeassistant.exceptions import (  # type: ignore
+    ConfigEntryError,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+    ServiceValidationError,
+)
 
 from .const import DOMAIN
 from .input_error import InputError
@@ -22,26 +30,33 @@ from .lamp_protocol import LAMP_ERRORS
 from .matter_commands import MatterCommandsUnavailable
 
 
-def _placeholders(values: dict) -> dict[str, str]:
-    return {key: str(value) for key, value in values.items()}
+def _translated(kind: type[HomeAssistantError], key: str, placeholders: dict):
+    """An error of class ``kind`` whose message is strings.json's ``key``."""
+    return kind(
+        translation_domain=DOMAIN,
+        translation_key=key,
+        translation_placeholders={name: str(value) for name, value in placeholders.items()},
+    )
 
 
 def invalid(key: str, **placeholders) -> ServiceValidationError:
     """A request that cannot be done as asked (``key``: its message)."""
-    return ServiceValidationError(
-        translation_domain=DOMAIN,
-        translation_key=key,
-        translation_placeholders=_placeholders(placeholders),
-    )
+    return _translated(ServiceValidationError, key, placeholders)
 
 
 def failed(key: str, **placeholders) -> HomeAssistantError:
     """A request the lamp or Home Assistant could not complete."""
-    return HomeAssistantError(
-        translation_domain=DOMAIN,
-        translation_key=key,
-        translation_placeholders=_placeholders(placeholders),
-    )
+    return _translated(HomeAssistantError, key, placeholders)
+
+
+def not_ready(key: str, **placeholders) -> ConfigEntryNotReady:
+    """A setup Home Assistant tries again later (``key``: its message)."""
+    return _translated(ConfigEntryNotReady, key, placeholders)
+
+
+def setup_failed(key: str, **placeholders) -> ConfigEntryError:
+    """A setup that failed for good (a bug, not an unreachable lamp)."""
+    return _translated(ConfigEntryError, key, placeholders)
 
 
 def invalid_input(err: InputError) -> ServiceValidationError:

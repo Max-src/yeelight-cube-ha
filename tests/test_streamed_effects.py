@@ -14,7 +14,7 @@ from tests.test_native_features import (
 )
 from unittest.mock import patch
 
-from fakes import FakeHass, NodeRun, instant_sleeps, make_light, module, run, slow
+from fakes import FakeHass, NodeRun, full_replays, instant_sleeps, make_light, module, run, slow
 
 STREAMED = runpy.run_path(str(ROOT / "lamp_effects_streamed.py"))
 STUDIO = runpy.run_path(str(ROOT / "lamp_studio.py"))
@@ -730,6 +730,7 @@ def setUpModule():
     """The cards' frames of the three effects, in one Node run started now:
     it draws them while the tests before the comparisons run."""
     global _JS
+    unittest.enterModuleContext(full_replays())
     if shutil.which("node"):
         module = (ROOT / "www" / "lamp-renderers.js").as_uri()
         streamed = (ROOT / "www" / "lamp-effects-streamed.js").as_uri()

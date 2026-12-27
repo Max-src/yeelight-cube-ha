@@ -12,6 +12,7 @@ import {
  * - execute: resolves true/false, for controls that show `busy`/`error`.
  * - request: rejects on failure, for multi-step flows in a try/catch.
  * - call: the same for calls that don't target the card's lamps.
+ * - refreshSensor: a sensor updated now, after a saved change.
  */
 /** Result of a coalesced request that was skipped because a newer one with
  * the same key replaced it. Distinct from success: it was never sent, so
@@ -119,14 +120,42 @@ export class CardCommandController {
    * (homeassistant.update_entity), a collection service that has no target,
    * or a call on one explicit entity_id given in `data`. Same results as
    * request, so it stays ordered after the lamp command it follows.
+   * `quiet`: a failure is neither shown by Home Assistant nor kept in
+   * `error` (it still rejects).
    */
   call(hass, domain, service, data = {}, options = {}) {
     if (!hass) return Promise.resolve(false);
     return this._enqueue(
-      (payload) => hass.callService(domain, service, payload),
+      // Home Assistant shows no toast for a quiet call either.
+      (payload) =>
+        options.quiet
+          ? hass.callService(domain, service, payload, undefined, false)
+          : hass.callService(domain, service, payload),
       data,
       { ...options, label: `${domain}.${service}` },
     );
+  }
+
+  /**
+   * After a saved change: ask Home Assistant to update the sensor that lists
+   * it now, rather than at its next update. The change is saved either way,
+   * so a failure is only logged (never rejects, nor shown as `error`).
+   * Resolves whether the sensor was updated.
+   */
+  async refreshSensor(hass, entityId) {
+    if (!entityId) return false;
+    try {
+      return await this.call(
+        hass,
+        "homeassistant",
+        "update_entity",
+        { entity_id: entityId },
+        { quiet: true },
+      );
+    } catch (error) {
+      console.warn(`[Yeelight Cube] ${entityId} was not refreshed:`, error);
+      return false;
+    }
   }
 
   /** withCallTimeout with this queue's timeoutMs. */
@@ -134,7 +163,11 @@ export class CardCommandController {
     return withCallTimeout(sending, label, this.timeoutMs);
   }
 
-  async _enqueue(send, data, { coalesce, label = "Service call" } = {}) {
+  async _enqueue(
+    send,
+    data,
+    { coalesce, quiet = false, label = "Service call" } = {},
+  ) {
     const context = this.context;
     this._latest ||= {};
     const generation = coalesce
@@ -155,7 +188,8 @@ export class CardCommandController {
       return await job;
     } catch (error) {
       if (context !== this.context) return false;
-      this.error = error?.message || "The lamp could not be updated.";
+      if (!quiet)
+        this.error = error?.message || "The lamp could not be updated.";
       throw error;
     } finally {
       if (context === this.context) {

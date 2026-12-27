@@ -12,11 +12,13 @@ import {
 import { normalizeRecentColors } from "./draw_card_state.js";
 
 const STORAGE_KEYS = {
-  // The drawing: one per lamp ("yeelight_cube_matrix:<entity id>"); this
-  // key alone is the one all cards shared before.
+  // Kept per lamp (lampKey): the drawing, its view and the gallery's filter.
+  // These keys alone are the ones all cards shared before.
   MATRIX: "yeelight_cube_matrix",
   MATRIX_VIEW: "yeelight_cube_matrix_view",
   ART_ORIENTATION: "yeelight_cube_pixel_art_orientation",
+  // {device id: entity id}: the lamps the cards showed, to follow a rename.
+  LAMPS: "yeelight_cube_draw_lamps",
   RECENT_COLORS: "yeelight_cube_recent_colors",
   IMAGE_PALETTE: "yeelight_cube_image_palette",
   TOOL_VISIBILITY: LS_TOOL_VISIBILITY,
@@ -64,6 +66,19 @@ class StorageManager {
       return false;
     }
   }
+
+  /** What is kept under `from`, kept under `to` instead, unless `to` has its
+   * own already. */
+  static move(from, to) {
+    try {
+      const stored = localStorage.getItem(from);
+      if (stored === null || localStorage.getItem(to) !== null) return;
+      localStorage.setItem(to, stored);
+      localStorage.removeItem(from);
+    } catch (e) {
+      console.warn(`[Storage] Failed to move ${from}:`, e);
+    }
+  }
 }
 
 /** Whether stored data is a drawing: GRID_ROWS rows of 20 to 40 colors. */
@@ -77,9 +92,21 @@ export function isDrawing(data) {
   );
 }
 
-// One drawing per lamp (the card's first entity): a Cube Lite's and a Cube
-// Matrix's cards in one browser each keep their own.
-const matrixKey = (entity) => `${STORAGE_KEYS.MATRIX}:${entity || ""}`;
+// One drawing, view and filter per lamp (the card's first entity): a Cube
+// Lite's and a Cube Matrix's cards in one browser each keep their own.
+const lampKey = (key, entity) => `${key}:${entity || ""}`;
+const matrixKey = (entity) => lampKey(STORAGE_KEYS.MATRIX, entity);
+const LAMP_KEYS = [
+  STORAGE_KEYS.MATRIX,
+  STORAGE_KEYS.MATRIX_VIEW,
+  STORAGE_KEYS.ART_ORIENTATION,
+];
+
+/** The lamp's own choice, else the one all cards shared before (still the
+ * starting point of a lamp without its own; no longer written). */
+const loadLampChoice = (key, entity, isValid) =>
+  StorageManager.load(lampKey(key, entity), null, isValid) ??
+  StorageManager.load(key, null, isValid);
 
 const isBlank = (matrix) =>
   matrix.every((color) => color.toLowerCase() === OFF_COLOR.toLowerCase());
@@ -157,30 +184,59 @@ export const StorageUtils = {
     return shared;
   },
 
+  // A card shows the lamp `entity` of the device `device`: when that device
+  // was last shown under another entity id, gone since (`exists(id)`), the
+  // lamp was renamed, and what was kept for it goes to its new id.
+  followRenamedLamp(device, entity, exists) {
+    const lamps = StorageManager.load(
+      STORAGE_KEYS.LAMPS,
+      {},
+      (data) => typeof data === "object" && !Array.isArray(data),
+    );
+    const before = lamps[device];
+    if (before === entity) return;
+    if (before && !exists(before)) {
+      flushMatrix();
+      for (const key of LAMP_KEYS)
+        StorageManager.move(lampKey(key, before), lampKey(key, entity));
+    }
+    StorageManager.save(STORAGE_KEYS.LAMPS, { ...lamps, [device]: entity });
+  },
+
   // The drawing area's view: true vertical, false landscape, null never
   // chosen (it then follows the lamp's orientation).
-  loadDrawingView() {
-    return StorageManager.load(STORAGE_KEYS.MATRIX_VIEW, null, (data) =>
-      typeof data === "boolean",
+  loadDrawingView(entity) {
+    return loadLampChoice(
+      STORAGE_KEYS.MATRIX_VIEW,
+      entity,
+      (data) => typeof data === "boolean",
     );
   },
 
-  saveDrawingView(vertical) {
-    return StorageManager.save(STORAGE_KEYS.MATRIX_VIEW, !!vertical);
+  saveDrawingView(entity, vertical) {
+    return StorageManager.save(
+      lampKey(STORAGE_KEYS.MATRIX_VIEW, entity),
+      !!vertical,
+    );
   },
 
   // The orientation picked in the pixel-art gallery's filter, kept while the
   // card's default (pixel_art_orientation) is the one it was picked under:
   // a new default in the editor shows at once. null: none picked.
-  loadArtOrientation(byDefault) {
-    const saved = StorageManager.load(STORAGE_KEYS.ART_ORIENTATION, null, (data) =>
-      typeof data?.value === "string",
+  loadArtOrientation(entity, byDefault) {
+    const saved = loadLampChoice(
+      STORAGE_KEYS.ART_ORIENTATION,
+      entity,
+      (data) => typeof data?.value === "string",
     );
     return saved && saved.byDefault === byDefault ? saved.value : null;
   },
 
-  saveArtOrientation(value, byDefault) {
-    return StorageManager.save(STORAGE_KEYS.ART_ORIENTATION, { value, byDefault });
+  saveArtOrientation(entity, value, byDefault) {
+    return StorageManager.save(lampKey(STORAGE_KEYS.ART_ORIENTATION, entity), {
+      value,
+      byDefault,
+    });
   },
 
   // Recent colors storage (array of hex strings)

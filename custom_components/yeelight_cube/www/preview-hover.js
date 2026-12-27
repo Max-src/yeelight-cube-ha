@@ -25,6 +25,7 @@
  */
 import { LitElement, css, html, nothing, unsafeCSS } from "./lib/lit-all.js";
 import { defineOnce } from "./card-registration.js";
+import { isActivationKey } from "./keyboard-access.js";
 
 const DURATION = 320;
 const EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
@@ -135,7 +136,7 @@ class YcPreviewHover extends LitElement {
       event.stopPropagation();
       this._setOpen(null);
       this.renderRoot.querySelector(`.preview[data-key="${key}"]`)?.focus();
-    } else if ((event.key === "Enter" || event.key === " ") && event.target.classList.contains("preview")) {
+    } else if (isActivationKey(event) && event.target.classList.contains("preview")) {
       event.preventDefault();
       this._setOpen(this._open === key ? null : key, { focus: true });
     }

@@ -8,13 +8,17 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 from datetime import datetime
 from tests.test_native_features import _load_standalone_functions, ROOT, CONSTANTS, NATIVE_PREVIEW, import_pure_module
-from fakes import light_state, slow
+from fakes import full_replays, light_state, slow
 
 LAMP = runpy.run_path(str(ROOT / "lamp_renderers.py"))
 CLOCK_DIGIT_TARGETS = runpy.run_path(str(ROOT / "lamp_core.py"))["clock_digit_targets"]
 MODULE = vars(import_pure_module("clock_presets"))
 save = MODULE["save_clock_preset"]
 delete = MODULE["delete_clock_preset"]
+
+
+def setUpModule():
+    unittest.enterModuleContext(full_replays())
 
 
 class ClockPreviewTests(unittest.TestCase):
@@ -79,10 +83,6 @@ class ClockPreviewTests(unittest.TestCase):
                         effect, 50, (180, 20, 60) if override else None, mode, None, None,
                         CONSTANTS["clock_style_direct"](style),
                     )
-                    # Computed ahead: a replay's time limit would show a frame earlier.
-                    if LAMP["has_renderer"](settings["mode"]):
-                        timeline = LAMP["timeline_for"](settings)
-                        timeline.frame_at(timeline.first_shown() + int(elapsed / 0.04), True)
                     background = LAMP["lamp_effect_frame"](settings, elapsed)
                     # The digits where the lamp draws them for this style.
                     flags = LAMP["clock_digit_flags"](style["mixer"], CONSTANTS["clock_style_direct"](style))

@@ -67,6 +67,58 @@ test("a lamp with its own drawing leaves the shared one", () => {
   assert.ok(store.has(SHARED));
 });
 
+test("each lamp keeps its own view and gallery filter", () => {
+  // The ones all cards shared before: where a lamp without its own starts.
+  store.set("yeelight_cube_matrix_view", "true");
+  store.set(
+    "yeelight_cube_pixel_art_orientation",
+    JSON.stringify({ value: "vertical", byDefault: "all" }),
+  );
+  StorageUtils.saveDrawingView("light.lite", false);
+  StorageUtils.saveArtOrientation("light.lite", "horizontal", "all");
+  assert.equal(StorageUtils.loadDrawingView("light.lite"), false);
+  assert.equal(StorageUtils.loadDrawingView("light.matrix"), true);
+  assert.equal(StorageUtils.loadArtOrientation("light.lite", "all"), "horizontal");
+  assert.equal(StorageUtils.loadArtOrientation("light.matrix", "all"), "vertical");
+  // Picked under another default: that default shows.
+  assert.equal(StorageUtils.loadArtOrientation("light.lite", "lamp"), null);
+  assert.equal(store.get("yeelight_cube_matrix_view"), "true", "no longer written");
+});
+
+test("what is kept for a lamp follows its rename", () => {
+  const known = new Set(["light.lite", "light.matrix"]);
+  const exists = (id) => known.has(id);
+  const follow = (device, entity) =>
+    StorageUtils.followRenamedLamp(device, entity, exists);
+  follow("dev1", "light.lite");
+  follow("dev2", "light.matrix");
+  StorageUtils.saveMatrix(drawing(20), "light.lite"); // still waiting to be written
+  StorageUtils.saveDrawingView("light.lite", true);
+  StorageUtils.saveArtOrientation("light.lite", "vertical", "all");
+  known.delete("light.lite");
+  known.add("light.desk");
+  follow("dev1", "light.desk");
+  assert.deepEqual(StorageUtils.loadMatrix("light.desk"), drawing(20));
+  assert.equal(StorageUtils.loadDrawingView("light.desk"), true);
+  assert.equal(StorageUtils.loadArtOrientation("light.desk", "all"), "vertical");
+  assert.equal(StorageUtils.loadMatrix("light.lite"), null);
+  assert.equal(StorageUtils.loadMatrix("light.matrix"), null);
+
+  // Another entity of the same device, the first still there: nothing moves.
+  known.add("light.second");
+  follow("dev1", "light.second");
+  assert.equal(StorageUtils.loadMatrix("light.second"), null);
+  assert.deepEqual(StorageUtils.loadMatrix("light.desk"), drawing(20));
+
+  // The new id has a drawing of its own already: both are left as they are.
+  follow("dev1", "light.desk");
+  StorageUtils.saveMatrix(drawing(20, "#0000ff"), "light.lamp");
+  known.delete("light.desk");
+  follow("dev1", "light.lamp");
+  assert.deepEqual(StorageUtils.loadMatrix("light.lamp"), drawing(20, "#0000ff"));
+  assert.deepEqual(StorageUtils.loadMatrix("light.desk"), drawing(20));
+});
+
 test("an empty or unreadable shared drawing is dropped", () => {
   store.set(SHARED, JSON.stringify(Array(100).fill("#000000")));
   assert.equal(StorageUtils.sharedMatrix(), null);

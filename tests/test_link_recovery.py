@@ -12,11 +12,39 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import fakes
 from fakes import FakeEntry, FakeHass, make_light, module, run
+from virtual_clock import run_on_virtual_clock
 
 fakes.install_stubs()
 LINK = module("link_recovery")
 RECOVERY = module("light_link_recovery")
 PROFILE = module("device_profile")
+
+
+class MemoryWriter:
+    """One end of a TCP connection held in memory: what it writes is read by
+    the other end's StreamReader."""
+
+    def __init__(self, other_end):
+        self._other_end = other_end
+        self._closed = False
+        self.transport = self  # for abort()
+
+    def write(self, data):
+        if not self._closed:
+            self._other_end.feed_data(data)
+
+    async def drain(self):
+        await asyncio.sleep(0)
+
+    def close(self):
+        if not self._closed:
+            self._closed = True
+            self._other_end.feed_eof()
+
+    def abort(self):
+        """A reset: the other end's next read fails."""
+        self._closed = True
+        self._other_end.set_exception(ConnectionResetError())
 
 
 class StuckLamp:
@@ -26,10 +54,21 @@ class StuckLamp:
     def __init__(self, offset):
         self.offset = offset
         self.received = []
+        self._connections = []
 
-    async def start(self):
-        self.server = await asyncio.start_server(self._serve, "127.0.0.1", 0)
-        return self.server.sockets[0].getsockname()[1]
+    def realigned(self):
+        """What realign() finds on it, its connections in memory and its
+        waits on a virtual clock: as long as on a lamp, in no time."""
+        async def sweep():
+            with patch.object(LINK.asyncio, "open_connection", self._connect):
+                return await LINK.realign("192.0.2.1", 55443)
+
+        return run_on_virtual_clock(sweep())
+
+    async def _connect(self, ip, port):
+        to_lamp, to_client = asyncio.StreamReader(), asyncio.StreamReader()
+        self._connections.append(asyncio.ensure_future(self._serve(to_lamp, MemoryWriter(to_client))))
+        return to_client, MemoryWriter(to_lamp)
 
     async def _serve(self, reader, writer):
         try:
@@ -48,24 +87,28 @@ class StuckLamp:
                 writer.write(b'{"id":1, "error":{"code":-1, "message":"client quota exceeded"}}\r\n')
             await writer.drain()
 
-    def stop(self):
-        self.server.close()
-
 
 class SweepTests(unittest.TestCase):
     def test_every_measured_offset_is_found(self):
-        async def scenario():
-            for offset in (117, 229, 345, 346, 462):
-                lamp = StuckLamp(offset)
-                port = await lamp.start()
-                try:
-                    found = await LINK.realign("127.0.0.1", port, answer_wait=0.05)
-                finally:
-                    lamp.stop()
-                self.assertEqual(offset, found)
-                self.assertEqual(offset, lamp.received[-1])  # stopped at the answer
+        for offset in (117, 229, 345, 346, 462):
+            lamp = StuckLamp(offset)
+            self.assertEqual(offset, lamp.realigned())
+            self.assertEqual(offset, lamp.received[-1])  # stopped at the answer
 
-        run(scenario())
+    def test_the_sweep_over_a_real_connection(self):
+        # The others hold their connections in memory. The first size: no
+        # wait for an answer that does not come.
+        async def scenario():
+            lamp = StuckLamp(LINK.candidate_sizes()[0])
+            server = await asyncio.start_server(lamp._serve, "127.0.0.1", 0)
+            try:
+                with patch.object(LINK, "ANSWER_COPIES_WAIT", 0):
+                    port = server.sockets[0].getsockname()[1]
+                    return lamp.offset, await LINK.realign("127.0.0.1", port, answer_wait=10)
+            finally:
+                server.close()
+
+        self.assertEqual(*run(scenario()))
 
     def test_the_network_part_s_quota_is_respected(self):
         # 2026-11-16 18:39: past ~30 commands on one connection the network
@@ -85,16 +128,8 @@ class SweepTests(unittest.TestCase):
                         writer.write(json.dumps({"id": command["id"], "result": ["ok"]}).encode() + b"\r\n")
                     await writer.drain()
 
-        async def scenario():
-            last = LINK.candidate_sizes()[-1]
-            lamp = QuotaLamp(last)
-            port = await lamp.start()
-            try:
-                self.assertEqual(last, await LINK.realign("127.0.0.1", port, answer_wait=0.02))
-            finally:
-                lamp.stop()
-
-        run(scenario())
+        last = LINK.candidate_sizes()[-1]
+        self.assertEqual(last, QuotaLamp(last).realigned())
 
     def test_a_dropped_connection_goes_on_with_a_new_one(self):
         # 2026-11-16 18:47: the lamp reset the sweep's connection mid-way;
@@ -115,17 +150,9 @@ class SweepTests(unittest.TestCase):
                         writer.write(json.dumps({"id": command["id"], "result": ["ok"]}).encode() + b"\r\n")
                     await writer.drain()
 
-        async def scenario():
-            target = LINK.candidate_sizes()[20]
-            lamp = DroppingLamp(target)
-            port = await lamp.start()
-            try:
-                self.assertEqual(target, await LINK.realign("127.0.0.1", port, answer_wait=0.05))
-            finally:
-                lamp.stop()
-            self.assertTrue(DroppingLamp.dropped)
-
-        run(scenario())
+        target = LINK.candidate_sizes()[20]
+        self.assertEqual(target, DroppingLamp(target).realigned())
+        self.assertTrue(DroppingLamp.dropped)
 
     def test_the_sweep_s_sizes(self):
         # 28 sizes on one connection, nearest the 115.2-byte steps first;
@@ -154,28 +181,14 @@ class SweepTests(unittest.TestCase):
                     if LINK.link_size(text) == self.offset:
                         held = command["id"]
 
-        async def scenario():
-            lamp = LateLamp(230)
-            port = await lamp.start()
-            try:
-                self.assertEqual(230, await LINK.realign("127.0.0.1", port, answer_wait=0.05))
-            finally:
-                lamp.stop()
-            self.assertNotEqual(230, lamp.received[-1])  # answered one command later
-
-        run(scenario())
+        lamp = LateLamp(230)
+        self.assertEqual(230, lamp.realigned())
+        self.assertNotEqual(230, lamp.received[-1])  # answered one command later
 
     def test_no_answer_and_an_error_are_not_a_hit(self):
-        async def scenario():
-            lamp = StuckLamp(50)  # below any command's size: never answered
-            port = await lamp.start()
-            try:
-                self.assertIsNone(await LINK.realign("127.0.0.1", port, answer_wait=0.02))
-            finally:
-                lamp.stop()
-            self.assertEqual(LINK.candidate_sizes(), lamp.received)
-
-        run(scenario())
+        lamp = StuckLamp(50)  # below any command's size: never answered
+        self.assertIsNone(lamp.realigned())
+        self.assertEqual(LINK.candidate_sizes(), lamp.received)
 
     def test_sizes_are_exact(self):
         for size in LINK.candidate_sizes():

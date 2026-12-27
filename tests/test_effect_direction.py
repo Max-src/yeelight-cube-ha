@@ -3,11 +3,11 @@ the viewer sees, on any mount (effect_catalog.MOUNT_DIRECTION_VALUES). Checked o
 lamp's own pixel placement, in both languages, end to end down to the value
 sent."""
 import json
-import subprocess
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from fakes import node_json
 from ha_stubs import import_pure_module
 
 ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "yeelight_cube"
@@ -228,15 +228,11 @@ class PreviewTests(unittest.TestCase):
             "process.stdout.write(JSON.stringify(cases.map(([name, label, mount]) =>"
             " lampSettings(name, label, 128, null, null, mount).direction)));"
         )
-        run = subprocess.run(
-            ["node", "--input-type=module", "-e", script], input=json.dumps(cases),
-            capture_output=True, text=True, check=True,
-        )
         expected = [
             LAMP.lamp_settings(name, label, 128, None, None, mount)["direction"]
             for name, label, mount in cases
         ]
-        self.assertEqual(expected, json.loads(run.stdout))
+        self.assertEqual(expected, node_json(script, cases))
 
 
 class ColorTests(unittest.TestCase):

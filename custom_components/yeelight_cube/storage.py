@@ -13,12 +13,11 @@ import asyncio
 import logging
 
 from homeassistant.core import HomeAssistant  # type: ignore
-from homeassistant.exceptions import ConfigEntryNotReady  # type: ignore
 from homeassistant.helpers.storage import Store  # type: ignore
 
 from .const import DOMAIN
 from .effect_catalog import clock_style_name_saved_by_1_4
-from .errors import failed
+from .errors import failed, not_ready
 from .name_utils import normalize_display_name
 from .pixel_art_storage import is_grouped, stored_pixel_art
 
@@ -187,10 +186,7 @@ async def async_load_storage(hass: HomeAssistant) -> None:
             # attempt a clean storage load.
             hass.data[DOMAIN].pop("storage", None)
             hass.data[DOMAIN].pop("storage_ready", None)
-            raise ConfigEntryNotReady(
-                "Shared Yeelight Cube storage initialization failed: "
-                f"{storage_error}"
-            )
+            raise not_ready("storage_load_failed", error=storage_error)
 
     if is_storage_initializer:
         _LOGGER.debug("[STORAGE-INIT] First config entry - initializing storage")

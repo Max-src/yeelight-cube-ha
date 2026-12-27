@@ -31,6 +31,7 @@ import {
 } from "../custom_components/yeelight_cube/www/mode-controls-controller.js";
 import { readFileSync } from "node:fs";
 import { YeelightCardMixin } from "../custom_components/yeelight_cube/www/card-base.js";
+import { activateOnKey } from "../custom_components/yeelight_cube/www/keyboard-access.js";
 import { everyAvailable, withTargetEntities } from "../custom_components/yeelight_cube/www/service-call-utils.js";
 import {
   nativeEffectCatalog,
@@ -756,10 +757,12 @@ test("native editor sections follow the card and use shared conditional controls
     "favourites",
     "rotation",
   ]);
-  // Title, lamps, background and lamp status: the shared card-frame settings.
+  // Title, lamps, background, lamp status and animated previews: the shared
+  // card-frame settings.
   assert.deepEqual(records.frame, {
     placeholder: "Native Effects",
     lamps: "multiple",
+    previews: true,
   });
   assert.deepEqual(records.list.items, ["Rainbow"]);
   assert.equal(records.list.noun, "effect");
@@ -834,8 +837,9 @@ test("shared foldable sections preserve content and support keyboard toggling", 
   )[1];
   const render = new Function(
     "html",
+    "activateOnKey",
     `return function(id, title, open, onToggle, content) {${body}}`,
-  )(template);
+  )(template, activateOnKey);
   const content = template`<input>`;
   let toggles = 0;
   const result = render(
@@ -1288,6 +1292,7 @@ test("a smooth tile's in-between paint never costs the other tiles their due fra
   let seconds = 0;
   const card = {
     _controls: {},
+    _animation: { paused: false },
     _clock: { advance: () => seconds },
     _paint: (due) => paints.push(due),
   };

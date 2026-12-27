@@ -3,7 +3,9 @@ import test from "node:test";
 
 const WWW = "../custom_components/yeelight_cube/www";
 const { createRafLoop } = await import(`${WWW}/matrix-animator.js`);
-const { AnimatedPreview, PreviewClock } = await import(`${WWW}/preview-animation.js`);
+const { AnimatedPreview, PreviewClock, previewsPaused } = await import(
+  `${WWW}/preview-animation.js`
+);
 const { acquireStreamFrames, STREAM_RETRY_MS } = await import(`${WWW}/stream-frames.js`);
 const { nativeEffectCatalog, withNativeEffectCatalog } = await import(
   `${WWW}/native-effect-catalog.js`
@@ -155,6 +157,38 @@ test("streamed frames are unpacked when shown, once per frame", async () => {
   }
   await settle();
   assert.equal(connection.unsubscribed, 1);
+});
+
+test("paused previews: a slow loop, no stream, until the option is on again", async () => {
+  assert.equal(previewsPaused({}), false, "animated by default");
+  const frames = fakeFrames();
+  const connection = streamConnection();
+  const host = { config: { animate_previews: false } };
+  const painted = [];
+  const preview = new AnimatedPreview(host, {
+    onFrame: (due) => painted.push(due),
+    minIntervalMs: () => 100,
+    smoothWhen: () => true,
+  });
+  preview.start();
+  for (let t = 1000; t < 2000; t += 20) frames.frame(t);
+  assert.deepEqual(painted, [true, true], "every 500 ms, never smooth");
+  assert.equal(preview.streamed(connection, "light.paused"), null);
+  assert.equal(connection.subscribed, 0);
+  // Switched on in the editor (a new config): at its own rate, the stream too.
+  host.config = {};
+  painted.length = 0;
+  for (let t = 2000; t < 3000; t += 20) frames.frame(t);
+  assert.equal(painted.filter(Boolean).length, 10);
+  assert.ok(painted.length > 40, "smooth");
+  preview.streamed(connection, "light.paused");
+  assert.equal(connection.subscribed, 1);
+  // And off again: the stream is given back.
+  host.config = { animate_previews: false };
+  assert.equal(preview.streamed(connection, "light.paused"), null);
+  await settle();
+  assert.equal(connection.unsubscribed, 1);
+  preview.disconnect();
 });
 
 test("a preview off screen receives no streamed frames", async () => {

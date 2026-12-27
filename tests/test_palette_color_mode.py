@@ -4,13 +4,12 @@ the microphone's music mode with the whole palette."""
 
 import json
 import shutil
-import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
 from tests import test_live_effect as live
 from tests.test_matter_link import FakeLight
-from tests.fakes import light_state
+from tests.fakes import full_replays, light_state, node_json
 from tests.test_native_features import CONSTANTS, LAMP_RENDERERS, NATIVE_PREVIEW, ROOT
 
 palette_words = LAMP_RENDERERS["palette_words"]
@@ -19,6 +18,10 @@ lamp_settings = LAMP_RENDERERS["lamp_settings"]
 supports = NATIVE_PREVIEW["effect_supports_color_mode"]
 EFFECTS = CONSTANTS["ALL_NATIVE_EFFECTS"]
 RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)
+
+
+def setUpModule():
+    unittest.enterModuleContext(full_replays())
 # The asyncio the activation code runs with (its sleeps).
 ASYNCIO = live.FNS["_send_palette_music"].__globals__["asyncio"]
 
@@ -355,11 +358,7 @@ class PaletteParityTests(unittest.TestCase):
             " plain: r.clockPaletteWords(null, palette),"
             "}));"
         )
-        result = subprocess.run(
-            [shutil.which("node"), "--input-type=module", "-e", script],
-            text=True, capture_output=True, check=True,
-        )
-        out = json.loads(result.stdout)
+        out = node_json(script)
         render = NATIVE_PREVIEW["render_native_effect"]
         self.assertEqual(
             [

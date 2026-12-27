@@ -638,6 +638,35 @@ test("card commands keep lamp and non-lamp calls in order, and report failures",
   assert.equal(await commands.request(hass, {}, "set_mode"), false);
 });
 
+test("a sensor refreshed after a saved change fails quietly", async (context) => {
+  const warned = context.mock.method(console, "warn", () => {});
+  const sent = [];
+  let failure = null;
+  const hass = {
+    async callService(...args) {
+      sent.push(args);
+      if (failure) throw failure;
+    },
+  };
+  const commands = new CardCommandController();
+  assert.equal(await commands.refreshSensor(hass, "sensor.art"), true);
+  // The last argument: Home Assistant shows no toast.
+  const refresh = [
+    "homeassistant",
+    "update_entity",
+    { entity_id: "sensor.art" },
+    undefined,
+    false,
+  ];
+  assert.deepEqual(sent, [refresh]);
+  failure = { code: "x", message: "no such sensor" };
+  assert.equal(await commands.refreshSensor(hass, "sensor.art"), false);
+  assert.equal(commands.error, "", "not the change's error");
+  assert.equal(warned.mock.callCount(), 1);
+  assert.equal(await commands.refreshSensor(hass, undefined), false);
+  assert.equal(sent.length, 2, "no sensor: nothing is sent");
+});
+
 test("a refused lamp-preview reset drops the defaults it showed", async (context) => {
   context.mock.method(console, "error", () => {});
   const sendReset = cardMethod("lamp-preview-adjustments", "_sendReset");
