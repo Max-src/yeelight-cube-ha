@@ -27,7 +27,7 @@
   "requirements": [
     "yeelight>=0.7.16,<0.8"
   ],
-  "version": "2.3.0",
+  "version": "2.4.0",
   "zeroconf": [
     {
       "type": "_miio._udp.local.",

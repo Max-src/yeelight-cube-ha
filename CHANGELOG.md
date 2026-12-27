@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.4.0] - 2026-12-27
 
 ### Added
 - **Keyboard and screen reader use** of the Draw card, the Colors card and the galleries' Wheel and Album. On the
@@ -16,7 +16,6 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Animate Previews** (Global Settings of the Clock, Native Effects and Lamp Preview cards; `animate_previews`): turn
   it off and every preview of the card holds its first picture, for a calmer dashboard or a slow tablet. A clock still
   shows the time, and the lamp itself does not change.
-
 - **Accented letters and more signs in every font:** é, è, ê, ë, à, ç, ñ, ö, ü and the like, æ, œ, ø and ß, and
   °, €, £, ¿ and ¡. They used to be left out ("Noël" showed "Nol", "21°" showed "21"). Only small letters show their
   accent: capitals, and all of Fat and Wide, have no room for one and show the plain letter (É as E; Ç and Ø keep
@@ -30,12 +29,35 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   log and in the lamp's `last_command_error`, no longer an error of the action. Only `set_matrix_modules` still waits.
 - **The Text and Colors cards let you add up to 16 colors**, the same limit on both; the add button then says why it is
   off. A longer palette still shows and is edited whole.
+- **Far fewer history rows while a text scrolls:** the light's state keeps the scroll's first picture and is written
+  again when the scroll stops, instead of once a second; the cards follow every step live as before, and the
+  preview cameras and power sensors stay up to date. A new `text_scrolling` attribute says whether the text scrolls
+  now. `text_colors` and `last_command_error` are no longer kept in the history (still shown and usable in
+  automations).
+- **Cube Lite and Cube Matrix are recognized by one shared rule** everywhere (setup, discovery, the device), and the
+  setup texts say "Yeelight Cube".
+- **Fewer database writes:** the Estimated power sensor updates at once for a change of 0.5 W or more and at most
+  every 10 seconds for smaller ones; the Estimated energy sensor counts every change and writes its total once a
+  minute. With both sensors disabled, nothing is computed for them.
+- **The preview cameras read the lamp's state once per frame**, and a streamed frame is encoded once for every card
+  watching it.
+- The Wheel and Album galleries draw full previews only near the centred item, so large collections (hundreds of pixel
+  arts) stay smooth.
+- Cards showing the same palettes or pixel arts now share one download of the list instead of one each.
+- Frontend diagnostics save at most once a second, always when the page is hidden or closed, and count a repeating
+  error instead of filling the log with it.
+- The card picker names every card "Yeelight Cube …" and links each one to its section of the README.
+- The cards and editors work out the page's Cube lamps once per Home Assistant update, instead of each scanning
+  every entity.
+- Log messages and descriptions say "Yeelight Cube" where they apply to both lamps.
+- SERVICES.md documents the light's `text_scrolls` and `text_scrolling` attributes.
 
 ### Fixed
 - **The Text card knows how much text fits the lamp.** A Cube Matrix with more or fewer than 4 modules, or with a
   Panel or a Spot, gets its scroll options for the text that really scrolls on it.
 - **In the Grid and Mosaic galleries and the Colors card's grid, the Up and Down arrow keys go to the item above or
   below**, not to the previous or next one.
+- **A brightness still on its way to the lamp no longer replaces a newer one**, or the one `restore_state` brings back.
 - **`set_matrix_modules` takes up to 8 modules**, as documented; it refused more than 6.
 - **Colors card:** a palette that can't be saved shows an error, the hint "Click to change color" no longer appears
   when the color picker is off, and in the Rows and Grid layouts the remove button is a button of its own next to the
@@ -99,30 +121,6 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Lamp Preview card:** when an adjustment can't be sent, every slider it moved (Tint Strength too) goes back to the
   lamp's value.
 - **Dragging a color in the Colors card's hand layout keeps the rows as shown**, at every Size.
-
-### Changed
-- **Far fewer history rows while a text scrolls:** the light's state keeps the scroll's first picture and is written
-  again when the scroll stops, instead of once a second; the cards follow every step live as before, and the
-  preview cameras and power sensors stay up to date. A new `text_scrolling` attribute says whether the text scrolls
-  now. `text_colors` and `last_command_error` are no longer kept in the history (still shown and usable in
-  automations).
-- **Cube Lite and Cube Matrix are recognized by one shared rule** everywhere (setup, discovery, the device), and the
-  setup texts say "Yeelight Cube".
-- **Fewer database writes:** the Estimated power sensor updates at once for a change of 0.5 W or more and at most
-  every 10 seconds for smaller ones; the Estimated energy sensor counts every change and writes its total once a
-  minute. With both sensors disabled, nothing is computed for them.
-- **The preview cameras read the lamp's state once per frame**, and a streamed frame is encoded once for every card
-  watching it.
-- The Wheel and Album galleries draw full previews only near the centred item, so large collections (hundreds of pixel
-  arts) stay smooth.
-- Cards showing the same palettes or pixel arts now share one download of the list instead of one each.
-- Frontend diagnostics save at most once a second, always when the page is hidden or closed, and count a repeating
-  error instead of filling the log with it.
-- The card picker names every card "Yeelight Cube …" and links each one to its section of the README.
-- The cards and editors work out the page's Cube lamps once per Home Assistant update, instead of each scanning
-  every entity.
-- Log messages and descriptions say "Yeelight Cube" where they apply to both lamps.
-- SERVICES.md documents the light's `text_scrolls` and `text_scrolling` attributes.
 
 ## [2.3.0] - 2026-12-12
 
