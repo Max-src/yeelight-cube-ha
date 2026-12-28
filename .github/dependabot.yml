@@ -18,9 +18,10 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # The version Home Assistant pins for itself (tests/ha/requirements.txt):
-      # it moves with the Home Assistant version tested, not on its own.
+      # The versions Home Assistant pins for itself (tests/ha/requirements.txt):
+      # they move with the Home Assistant version tested, not on their own.
       - dependency-name: habluetooth
+      - dependency-name: pyturbojpeg
   - package-ecosystem: npm
     directory: /
     schedule:
